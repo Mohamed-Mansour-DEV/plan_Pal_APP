@@ -1,6 +1,6 @@
 # DC-001 Part A handoff — Arda to Erny
 
-Date: 3 November 2026, Europe/Istanbul. Task: Repository and executable baseline. Original owner role C, reviewer role B. The user explicitly authorized Arda to implement a bounded part and hand the remaining work to Erny. This is a work-package split, not a claim that 50% of elapsed effort or final acceptance has been measured.
+Date: 3 November 2026, Europe/Istanbul. Task: Repository and executable baseline. Original owner role C, reviewer role B. Agreed split: Arda implements the web/API/tooling work package and Erny completes the remaining foundation. This is a work-package split, not a claim that 50% of elapsed effort or final acceptance has been measured.
 
 Base: `Project-SENG/plan_Pal_APP`, `main`, commit `0c97474ff576a18362d0746707c198b44e2b5560` (only the initial README at inspection). Working branch: `arda-dc-001-foundation`. Main and other people's branches are not implementation targets.
 
@@ -13,6 +13,14 @@ Base: `Project-SENG/plan_Pal_APP`, `main`, commit `0c97474ff576a18362d0746707c19
 - Canonical directories for shared packages, API modules, future native/workers, tests, DB and infrastructure. Reserved directories are not represented as implemented services.
 - Build, error/configuration and process-start checks for this foundation slice; exact outputs in the evidence files once verification is complete.
 - Setup README, version manifest, source review and this continuation checklist.
+
+## Actual local verification
+
+A fresh local Git clone of source commit `d66e9d8` passed `npm ci --no-fund`, `npm run build`, `npm run typecheck`, `npm run lint` and `npm test` (**17 tests / 3 files**). The built API was started as a real process and checked over HTTP. Missing required configuration produced a nonzero exit without exposing the synthetic secret.
+
+The four unfinished DB/integration/E2E commands were also invoked and returned the expected nonzero code 2, confirming that they do not falsely report success. These are **pending**, not passed acceptance criteria. The temporary checkout was removed after verification.
+
+See [verification.json](verification.json) for exact source commit, timestamps and exit codes, and the adjacent command logs for the actual outputs. Log paths are normalized to `<clean-checkout>`; no `.env` or credentials are included. The available production-dependency npm audit returned zero findings; the full development-tool installation reported 11 moderate entries, which remain for toolchain maintenance and are not a complete product-security assessment.
 
 ## Part B assigned for Erny to complete
 

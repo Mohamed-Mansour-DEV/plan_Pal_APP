@@ -19,4 +19,3 @@ Reviewed again on 3 November 2026 before implementation. Seven files were read/r
 - All app features remain in their named tickets. Native files are reserved directories, not a working Expo application. The previous DC-002 work is not copied into this branch.
 - Free manual planning and paid AI/voice boundaries remain unchanged. This slice makes no provider calls, grants no quotas/entitlements and adds no advertisements or paywall.
 - The missing START-HERE, Sprint Roadmap, manager/owner runbooks and reference PNG boards cannot establish additional facts here. The available Blueprint fully defines this bounded foundation work.
-- User authorization to perform a part of DC-001 supersedes the parent workspace's earlier local-preparation-only restriction for this specific handoff. It does not authorize production publication, paid provider use, Jira edits or sending the draft message to Erny.

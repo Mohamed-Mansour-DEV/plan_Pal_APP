@@ -1,0 +1,5 @@
+
+> plan-pal@0.0.0 db:seed
+> node scripts/pending.mjs db:seed
+
+NOT IMPLEMENTED: db:seed. DC-001 Part B is assigned for Erny to complete. This command does not claim success.

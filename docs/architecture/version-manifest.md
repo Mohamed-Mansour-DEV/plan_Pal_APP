@@ -1,6 +1,6 @@
 # DC-001 Part A version manifest
 
-Status: local foundation verification pending until evidence is generated. This manifest distinguishes selected/pinned packages from external runtime/provider integrations that have not been verified.
+Status: Part A clean Git checkout verification passed on 3 November 2026: install, build, typecheck, lint and 17 foundation tests. [Actual evidence](../evidence/dc001/verification.json) records the source commit and command results. The full DC-001 outcome remains incomplete. This manifest distinguishes selected/pinned packages from external integrations that have not been verified.
 
 | Component | Exact selected version | Reason / validation boundary |
 |---|---|---|
