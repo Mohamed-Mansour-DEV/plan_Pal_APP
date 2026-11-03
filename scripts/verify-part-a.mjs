@@ -46,10 +46,14 @@ try {
 } finally {
   const resolved = realpathSync(scratch);
   const allowedPrefix = `${realpathSync(tmpdir())}${path.sep}plan-pal-dc001-check-`;
-  if (!resolved.startsWith(allowedPrefix)) throw new Error('Refusing to remove an unexpected checkout path.');
-  console.log(`Removing own temporary checkout: ${path.basename(resolved)}`);
-  rmSync(resolved, { recursive: true, force: false });
-  report.cleanCheckoutRemoved = true;
+  if (!resolved.startsWith(allowedPrefix)) {
+    process.exitCode = 1;
+    report.cleanupError = 'Unexpected checkout path; no recursive removal attempted.';
+  } else {
+    console.log(`Removing own temporary checkout: ${path.basename(resolved)}`);
+    rmSync(resolved, { recursive: true, force: false });
+    report.cleanCheckoutRemoved = true;
+  }
   report.finishedAt = new Date().toISOString();
   writeFileSync(path.join(evidence, 'verification.json'), JSON.stringify(report, null, 2) + '\n');
 }
