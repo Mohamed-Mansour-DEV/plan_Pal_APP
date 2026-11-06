@@ -1,0 +1,17 @@
+{
+  "name": "@plan-pal/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DC-002 domain and API contracts; final upstream acceptance pending",
+  "scripts": {
+    "build": "node ../../scripts/contracts/build.mjs",
+    "typecheck": "node --check src/definitions.mjs && node --check src/semantics.mjs && node --check src/validation.mjs"
+  },
+  "exports": {
+    "./definitions": "./src/definitions.mjs",
+    "./schema": "./schemas/contracts.schema.json",
+    "./semantics": "./src/semantics.mjs",
+    "./validation": "./src/validation.mjs"
+  }
+}
