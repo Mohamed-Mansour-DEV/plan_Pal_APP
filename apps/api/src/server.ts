@@ -1,9 +1,10 @@
 import { createApp } from './app.js';
 import { ConfigurationError, readApiConfig } from './config.js';
+import { PostgresDatabase } from './database.js';
 
 async function main() {
   const config = readApiConfig(process.env);
-  const app = createApp();
+  const app = createApp({ database: new PostgresDatabase(config.databaseUrl) });
   const stop = () => { void app.close().catch(() => { process.exitCode = 1; }); };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);

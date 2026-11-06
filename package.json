@@ -18,15 +18,19 @@
     "test": "vitest run",
     "pretest:startup": "npm run build --workspace @plan-pal/api",
     "test:startup": "vitest run tests/foundation/startup.test.ts",
-    "test:integration": "node scripts/pending.mjs test:integration",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "node scripts/pending.mjs test:e2e",
-    "db:migrate": "node scripts/pending.mjs db:migrate",
-    "db:seed": "node scripts/pending.mjs db:seed",
+    "db:migrate": "node scripts/db/migrate.mjs",
+    "db:seed": "node scripts/db/seed.mjs",
     "verify:part-a": "node scripts/verify-part-a.mjs"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.2",
+    "@types/pg": "8.23.1",
     "concurrently": "10.0.6",
     "eslint": "10.14.0",
     "globals": "17.14.0",

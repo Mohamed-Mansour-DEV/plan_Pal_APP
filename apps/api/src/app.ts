@@ -1,7 +1,10 @@
 import Fastify from 'fastify';
+import { type DatabaseDependency, unavailableDatabase } from './database.js';
 
-export function createApp() {
+export function createApp(dependencies: { database?: DatabaseDependency } = {}) {
+  const database = dependencies.database ?? unavailableDatabase;
   const app = Fastify({ logger: false });
+  app.addHook('onClose', async () => database.close());
   app.setNotFoundHandler(async (request, reply) => reply.code(404).send({
     error: { code: 'NOT_FOUND', message: 'Resource not found.', requestId: request.id },
   }));
@@ -15,9 +18,18 @@ export function createApp() {
     schema: { response: { 200: { type: 'object', required: ['status'], additionalProperties: false, properties: { status: { const: 'ok', type: 'string' } } } } },
   }, async () => ({ status: 'ok' }));
 
-  // Liveness is implemented; full readiness awaits Part B's real dependency checks.
   app.get('/health/ready', {
-    schema: { response: { 503: { type: 'object', required: ['status', 'pending'], additionalProperties: false, properties: { status: { const: 'not_ready', type: 'string' }, pending: { type: 'array', items: { type: 'string' } } } } } },
-  }, async (_request, reply) => reply.code(503).send({ status: 'not_ready', pending: ['database_integration'] }));
+    schema: { response: {
+      200: { type: 'object', required: ['status'], additionalProperties: false, properties: { status: { const: 'ready', type: 'string' } } },
+      503: { type: 'object', required: ['status', 'pending'], additionalProperties: false, properties: { status: { const: 'not_ready', type: 'string' }, pending: { type: 'array', items: { type: 'string' } } } },
+    } },
+  }, async (_request, reply) => {
+    try {
+      await database.ping();
+      return { status: 'ready' };
+    } catch {
+      return reply.code(503).send({ status: 'not_ready', pending: ['database'] });
+    }
+  });
   return app;
 }

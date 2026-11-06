@@ -1,26 +1,47 @@
-# Plan Pal — DC-001 shared foundation, Part A
+# Plan Pal — DC-001 shared foundation
 
-**Partial handoff to Erny. DC-001 is not complete.** This branch implements the web/API workspace and local quality commands. PostgreSQL, migration/seed, infrastructure and CI are still assigned to the continuation described in [the handoff](docs/evidence/dc001/part-a-handoff.md).
+**Erny's continuation is in progress; DC-001 is not complete yet.** This branch implements the web/API workspace, PostgreSQL connection and readiness logic, versioned migrations, an idempotent seed command, and database integration tests. Docker execution, end-to-end testing and CI evidence must still be completed before DC-001 can be marked Done.
 
 ## Requirements
 
 Tested runtime: Node.js **24.21.0**, npm **11.19.0**. Use `.nvmrc` or your existing Node version manager. All direct dependencies are exact versions; commit and retain `package-lock.json`. The [version manifest](docs/architecture/version-manifest.md) records the compatibility decisions and unverified external dependencies.
 
-## Install and start
+## Install dependencies
 
 ```powershell
 npm ci
 Copy-Item .env.example .env
+```
+
+On macOS/Linux copy with `cp .env.example .env`.
+
+## Start PostgreSQL and prepare the database
+
+Install and start Docker Desktop, then run these commands from the repository root:
+
+```powershell
+docker compose up -d postgres
+docker compose ps
+npm run db:migrate
+npm run db:seed
+npm run test:integration
+```
+
+The Compose service binds PostgreSQL only to `127.0.0.1:5432` and persists local data in the `planpal-postgres-data` volume. The migration runner records each migration and checksum in `schema_migrations`; it rejects a changed migration that has already been applied. The seed is synthetic and safe to run repeatedly.
+
+## Start the application
+
+```powershell
 npm run dev
 ```
 
-On macOS/Linux copy with `cp .env.example .env`. Web: `http://127.0.0.1:5173`. API liveness: `http://127.0.0.1:3001/health/live`.
+Web: `http://127.0.0.1:5173`. API liveness: `http://127.0.0.1:3001/health/live`. API readiness: `http://127.0.0.1:3001/health/ready`.
 
-The web application is a buildable entry point with React Router and TanStack Query providers. It does not claim implemented task screens or finalized design. The API has real liveness/error handling but no task/auth/provider services. It makes no database/provider requests. `/health/ready` intentionally returns **503** until Erny wires real dependency readiness.
+The web application is a buildable entry point with React Router and TanStack Query providers. It does not claim implemented task screens or finalized design. The API has real liveness/error handling and checks PostgreSQL for readiness, but it has no task/auth/provider services yet. `/health/ready` returns **200** only when the database responds; otherwise it safely returns **503**.
 
-The API reads `.env` through Node at root startup. Missing/invalid `NODE_ENV`, `API_HOST` or `API_PORT` stops the process with variable names only. Secrets and malformed values are not printed. Database/auth/provider settings are intentionally blank and unused by Part A. Never put secrets or model IDs in `VITE_*` variables.
+The API reads `.env` through Node at root startup. Missing/invalid `NODE_ENV`, `API_HOST`, `API_PORT` or `DATABASE_URL` stops the process with variable names only. Secrets and malformed values are not printed. Auth/provider settings remain unverified. Never put secrets or model IDs in `VITE_*` variables.
 
-## Commands implemented by Part A
+## Implemented commands
 
 ```powershell
 npm run build
@@ -29,20 +50,20 @@ npm run lint
 npm test
 npm run test:startup
 npm run start:api
+npm run db:migrate
+npm run db:seed
+npm run test:integration
 ```
 
 `npm test` rebuilds the API first and runs only the DC-001 foundation checks. The startup tests launch the **built API process** on a loopback port and verify real HTTP responses, safe missing-env failure and shutdown. This is not proof of database, provider, native or complete-product operation.
 
-## Commands Erny must finish
+## Command still to finish
 
 ```text
-npm run db:migrate
-npm run db:seed
-npm run test:integration
 npm run test:e2e
 ```
 
-These commands currently exit **2** with an explicit `NOT IMPLEMENTED` message. They are visible handoff points, not passing placeholder tests. Erny must replace them with real commands, integrate PostgreSQL/Docker and add the GitHub Actions workflow and failing-test CI proof. Do not mark DC-001 Done until all original acceptance criteria pass together.
+`npm run test:e2e` still exits **2** with an explicit `NOT IMPLEMENTED` message. It is a visible handoff point, not a passing placeholder. Erny must add the real browser test, GitHub Actions workflow and deliberate failing-test CI proof. Do not mark DC-001 Done until all original acceptance criteria pass together.
 
 ## Canonical structure
 

@@ -10,10 +10,10 @@ it('reports process liveness without needing a paid provider or database', async
   expect(response.statusCode).toBe(200);
   expect(response.json()).toEqual({ status: 'ok' });
 });
-it('does not report full dependency readiness before Erny integrates the database', async () => {
+it('does not report readiness when the database dependency is unavailable', async () => {
   const response = await app().inject({ method: 'GET', url: '/health/ready' });
   expect(response.statusCode).toBe(503);
-  expect(response.json()).toEqual({ status: 'not_ready', pending: ['database_integration'] });
+  expect(response.json()).toEqual({ status: 'not_ready', pending: ['database'] });
 });
 it('does not expose a fake task API and returns the shared not-found envelope', async () => {
   const response = await app().inject({ method: 'GET', url: '/api/v1/tasks' });

@@ -18,9 +18,20 @@ async function freePort() {
   return port;
 }
 
-it('starts the built API and serves real HTTP liveness; readiness remains explicitly incomplete', async () => {
+it('starts the built API and serves liveness while an unavailable database keeps readiness false', async () => {
   const port = await freePort();
-  const child = spawn(process.execPath, [entry], { cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NODE_ENV: 'test', API_HOST: '127.0.0.1', API_PORT: String(port) } });
+  const child = spawn(process.execPath, [entry], {
+    cwd: root,
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      NODE_ENV: 'test',
+      API_HOST: '127.0.0.1',
+      API_PORT: String(port),
+      DATABASE_URL: 'postgresql://planpal:local-only@127.0.0.1:1/planpal',
+    },
+  });
   const exited = once(child, 'exit');
   let output = '';
   child.stdout.on('data', chunk => { output += String(chunk); });
@@ -45,7 +56,7 @@ it('starts the built API and serves real HTTP liveness; readiness remains explic
 
 it('the built process fails on missing environment configuration without printing secrets', async () => {
   const env: NodeJS.ProcessEnv = { ...process.env, OPENAI_API_KEY: 'synthetic-secret-must-not-leak' };
-  for (const name of ['NODE_ENV', 'API_HOST', 'API_PORT']) delete env[name];
+  for (const name of ['NODE_ENV', 'API_HOST', 'API_PORT', 'DATABASE_URL']) delete env[name];
   const child = spawn(process.execPath, [entry], { cwd: root, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   const exited = once(child, 'exit');
   let output = '';
@@ -53,6 +64,6 @@ it('the built process fails on missing environment configuration without printin
   child.stderr.on('data', chunk => { output += String(chunk); });
   const [code] = await exited;
   expect(code).toBe(1);
-  expect(output).toContain('Invalid environment configuration: NODE_ENV, API_HOST, API_PORT.');
+  expect(output).toContain('Invalid environment configuration: NODE_ENV, API_HOST, API_PORT, DATABASE_URL.');
   expect(output).not.toContain('synthetic-secret-must-not-leak');
 });
