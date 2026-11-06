@@ -1,0 +1,5 @@
+
+> plan-pal@0.0.0 db:migrate
+> node scripts/pending.mjs db:migrate
+
+NOT IMPLEMENTED: db:migrate. DC-001 Part B is assigned for Erny to complete. This command does not claim success.

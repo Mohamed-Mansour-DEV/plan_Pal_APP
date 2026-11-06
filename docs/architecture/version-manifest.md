@@ -1,0 +1,30 @@
+# DC-001 Part A version manifest
+
+Status: Part A clean Git checkout verification passed on 3 November 2026: install, build, typecheck, lint and 17 foundation tests. [Actual evidence](../evidence/dc001/verification.json) records the source commit and command results. The full DC-001 outcome remains incomplete. This manifest distinguishes selected/pinned packages from external integrations that have not been verified.
+
+| Component | Exact selected version | Reason / validation boundary |
+|---|---|---|
+| Node.js | 24.21.0 | Existing LTS-major runtime; pinned in `.nvmrc`; tested locally, no system update performed |
+| npm | 11.19.0 | Existing runtime package manager; `packageManager` and lockfile |
+| TypeScript | 6.0.3 | Compatible with typescript-eslint 8.72.1's declared `<6.1.0` range; not an arbitrary upgrade to incompatible TypeScript 7 |
+| Fastify | 5.12.8 | Single modular API; compiled and startup tested in Part A |
+| React / React DOM | 19.3.1 | Matched exact pair |
+| Vite | 8.3.5 | Declared Node requirement permits tested Node 24.21.0 |
+| React Vite plugin | 6.2.1 | Declared Vite 8 peer range |
+| OXC React transform | 0.156.0 | Within plugin's declared optional peer range |
+| React Router DOM | 7.18.5 | Web router foundation only |
+| TanStack React Query | 5.105.3 | Declared React 18/19 peer range; no fake API data |
+| Vitest | 5.1.0 | Declared Node range includes Node 24 |
+| ESLint / typescript-eslint | 10.14.0 / 8.72.1 | Matched declared peer ranges; local lint verification |
+
+Other direct pins are in the root and workspace manifests. The generated lockfile fixes transitive versions; do not replace it with floating latest tags during handoff. See [Vite's runtime requirements](https://vite.dev/guide/) and [Fastify's validation interface](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/); exact package peer metadata was checked through npm before pinning.
+
+## External settings — not verified by Part A
+
+- PostgreSQL version, Docker image/digest, migration runner and DB driver: Erny must select/test and record them. The previous local DC-002 scratch database is not this project's integrated DB.
+- Supabase issuer/JWKS and actual identity integration: not configured; later identity task remains separate.
+- `OPENAI_MODEL_ID`, `OPENAI_TRANSCRIPTION_MODEL_ID`: **unset / NOT VERIFIED**. Configuration names exist in `.env.example`; no compatibility, quality, price or live-call result is fabricated.
+- Native Expo/React Native/EAS/OS SDK matrix: reserved for DC-035 and native tasks; not installed or certified by this slice.
+- CI runner version, real failing/passing run URLs: pending Erny's workflow work.
+
+Erny must update this manifest with actual tested results and source/build IDs before claiming the complete DC-001 outcome. This document does not grant publication or live provider spending authorization.
