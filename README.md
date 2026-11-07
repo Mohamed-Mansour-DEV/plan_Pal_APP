@@ -1,6 +1,6 @@
 # Plan Pal — DC-001 shared foundation
 
-**Erny's continuation is in progress; DC-001 is not complete yet.** This branch implements the web/API workspace, PostgreSQL connection and readiness logic, versioned migrations, an idempotent seed command, and database integration tests. Local Docker/PostgreSQL execution passed on 7 November 2026. End-to-end testing and CI evidence must still be completed before DC-001 can be marked Done.
+**Erny's continuation is in progress; DC-001 is not complete yet.** This branch implements the web/API workspace, PostgreSQL connection and readiness logic, versioned migrations, an idempotent seed command, database integration tests and real-browser foundation tests. Local Docker/PostgreSQL and Chrome E2E execution passed on 7 November 2026. Live CI and provider/model evidence must still be completed before DC-001 can be marked Done.
 
 ## Requirements
 
@@ -25,6 +25,7 @@ docker compose ps
 npm run db:migrate
 npm run db:seed
 npm run test:integration
+npm run test:e2e
 ```
 
 The Compose service binds PostgreSQL only to `127.0.0.1:5432` and persists local data in the `planpal-postgres-data` volume. The migration runner records each migration and checksum in `schema_migrations`; it rejects a changed migration that has already been applied. The seed is synthetic and safe to run repeatedly.
@@ -57,13 +58,15 @@ npm run test:integration
 
 `npm test` rebuilds the API first and runs only the DC-001 foundation checks. The startup tests launch the **built API process** on a loopback port and verify real HTTP responses, safe missing-env failure and shutdown. This is not proof of database, provider, native or complete-product operation.
 
-## Command still to finish
+## Verification commands
 
-```text
-npm run test:e2e
+```powershell
+npm run test:intentional-failure # expected to exit nonzero; CI proof only
+npm run verify:models            # requires funded access and explicit approval
+npm run verify:dc001             # clean-checkout repository acceptance
 ```
 
-`npm run test:e2e` still exits **2** with an explicit `NOT IMPLEMENTED` message. It is a visible handoff point, not a passing placeholder. Erny must add the real browser test, GitHub Actions workflow and deliberate failing-test CI proof. Do not mark DC-001 Done until all original acceptance criteria pass together.
+Normal CI never spends AI credits. The live model workflow is manually dispatched and requires both the `OPENAI_API_KEY` repository secret and the exact `I_APPROVE` confirmation. Do not mark DC-001 Done until GitHub Actions has recorded a deliberate failing-test run, the restored workflow passes, live model evaluation passes and the final acceptance evidence is recorded.
 
 ## Canonical structure
 

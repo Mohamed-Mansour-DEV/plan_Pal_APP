@@ -1,0 +1,33 @@
+name: Live model evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_live_spend:
+        description: Type I_APPROVE to authorize the small live provider evaluation.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    if: inputs.confirm_live_spend == 'I_APPROVE'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      OPENAI_MODEL_ID: gpt-6.1-sol
+      OPENAI_TRANSCRIPTION_MODEL_ID: gpt-transcribe
+      OPENAI_LIVE_EVAL_APPROVED: I_APPROVE
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up exact Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.21.0
+          cache: npm
+      - run: npm ci --no-fund
+      - run: npm run verify:models

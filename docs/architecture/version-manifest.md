@@ -15,11 +15,14 @@ Status: Part A clean Git checkout verification passed on 3 November 2026. Erny's
 | React Router DOM | 7.18.5 | Web router foundation only |
 | TanStack React Query | 5.105.3 | Declared React 18/19 peer range; no fake API data |
 | Vitest | 5.1.0 | Declared Node range includes Node 24 |
+| Playwright Test | 1.65.0 | Exact pinned browser-test runner; two real Chrome foundation flows pass locally |
 | ESLint / typescript-eslint | 10.14.0 / 8.72.1 | Matched declared peer ranges; local lint verification |
 | PostgreSQL | 18.6 | Healthy local server; migration, seed and real integration checks passed on 7 November 2026 |
 | PostgreSQL Docker image | `postgres:18.6-alpine3.24` | Tested digest `sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395` |
 | node-postgres (`pg`) | 8.23.1 | Exact API/database dependency; build, typecheck, lint and foundation tests pass |
 | `@types/pg` | 8.23.1 | Exact TypeScript declarations paired with `pg` |
+| GitHub checkout action | `3d3c42e5aac5ba805825da76410c181273ba90b1` | Exact commit for `actions/checkout` v7.0.1 |
+| GitHub Node setup action | `949feb2413d6458794dcd2491c4babbbce0c15c1` | Exact commit for `actions/setup-node` v7.1.0 |
 
 Other direct pins are in the root and workspace manifests. The generated lockfile fixes transitive versions; do not replace it with floating latest tags during handoff. See [Vite's runtime requirements](https://vite.dev/guide/) and [Fastify's validation interface](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/); exact package peer metadata was checked through npm before pinning.
 
@@ -27,8 +30,8 @@ Other direct pins are in the root and workspace manifests. The generated lockfil
 
 - PostgreSQL 18.6, `postgres:18.6-alpine3.24`, `pg` 8.23.1, the migration runner and seed are selected, implemented and locally execution-verified. Production infrastructure, backups and high availability are separate deployment work.
 - Supabase issuer/JWKS and actual identity integration: not configured; later identity task remains separate.
-- `OPENAI_MODEL_ID`, `OPENAI_TRANSCRIPTION_MODEL_ID`: **unset / NOT VERIFIED**. Configuration names exist in `.env.example`; no compatibility, quality, price or live-call result is fabricated.
+- Candidate `OPENAI_MODEL_ID=gpt-6.1-sol` and `OPENAI_TRANSCRIPTION_MODEL_ID=gpt-transcribe` follow current official OpenAI documentation. They remain **NOT LIVE VERIFIED** until the guarded evaluation passes with funded project access. No live-call result is fabricated.
 - Native Expo/React Native/EAS/OS SDK matrix: reserved for DC-035 and native tasks; not installed or certified by this slice.
-- CI runner version, real failing/passing run URLs: pending Erny's workflow work.
+- CI workflow and deliberate failing-test mechanism are implemented. Real failing/passing GitHub Actions run URLs remain pending until the workflow is pushed and observed.
 
 Erny must update this manifest with actual tested results and source/build IDs before claiming the complete DC-001 outcome. This document does not grant publication or live provider spending authorization.
