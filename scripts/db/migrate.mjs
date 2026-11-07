@@ -25,7 +25,8 @@ try {
 
   for (const file of files) {
     const sql = await readFile(resolve(migrationsDirectory, file), 'utf8');
-    const checksum = createHash('sha256').update(sql).digest('hex');
+    const portableSql = sql.replaceAll('\r\n', '\n');
+    const checksum = createHash('sha256').update(portableSql).digest('hex');
     const existing = await client.query(
       'SELECT checksum FROM schema_migrations WHERE version = $1',
       [file],
