@@ -1,0 +1,13 @@
+
+> plan-pal@0.0.0 test:integration
+> vitest run --config vitest.integration.config.ts
+
+
+ RUN  v5.1.0 <clean-checkout>
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  20:46:01
+   Duration  1.31s (tests 59%, import 33%, transform 8%, worker 1%)
+

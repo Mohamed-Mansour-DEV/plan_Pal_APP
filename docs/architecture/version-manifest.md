@@ -1,6 +1,6 @@
 # DC-001 Part A version manifest
 
-Status: Part A clean Git checkout verification passed on 3 November 2026. Erny's continuation passed install, build, typecheck, lint and 18 foundation tests on 3 November 2026. On 7 November 2026, Docker/PostgreSQL health, the migration, repeat migration, repeatable seed and two real PostgreSQL integration tests passed. [Part A evidence](../evidence/dc001/verification.json) records the original source commit; [continuation evidence](../evidence/dc001/database-verification-2026-11-07.md) records the database results. The full DC-001 outcome remains incomplete.
+Status: On 7 November 2026, a temporary clean checkout of commit `8227d04` passed locked install, build, typecheck, lint, 18 foundation tests, migration, seed, two real PostgreSQL integration tests and two real-browser E2E tests. The temporary checkout was removed safely after verification. [Machine-readable evidence](../evidence/dc001/verification.json) and [database evidence](../evidence/dc001/database-verification-2026-11-07.md) record the results. The full DC-001 outcome remains incomplete only where explicitly blocked or awaiting external evidence.
 
 | Component | Exact selected version | Reason / validation boundary |
 |---|---|---|

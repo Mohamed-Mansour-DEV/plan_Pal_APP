@@ -1,6 +1,6 @@
 # Plan Pal — DC-001 shared foundation
 
-**Erny's continuation is in progress; DC-001 is not complete yet.** This branch implements the web/API workspace, PostgreSQL connection and readiness logic, versioned migrations, an idempotent seed command, database integration tests and real-browser foundation tests. Local Docker/PostgreSQL and Chrome E2E execution passed on 7 November 2026. Live CI and provider/model evidence must still be completed before DC-001 can be marked Done.
+**Erny's continuation is in progress; DC-001 is not complete yet.** This branch implements the web/API workspace, PostgreSQL connection and readiness logic, versioned migrations, an idempotent seed command, database integration tests and real-browser foundation tests. Local Docker/PostgreSQL, Chrome E2E and a complete temporary clean-checkout acceptance passed on 7 November 2026. Live provider/model evidence remains a release blocker.
 
 ## Requirements
 

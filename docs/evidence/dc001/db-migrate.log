@@ -1,0 +1,6 @@
+
+> plan-pal@0.0.0 db:migrate
+> node scripts/db/migrate.mjs
+
+Already applied 001_dc001_baseline.sql.
+Database migrations completed.
