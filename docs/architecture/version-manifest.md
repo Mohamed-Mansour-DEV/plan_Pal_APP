@@ -1,6 +1,6 @@
 # DC-001 Part A version manifest
 
-Status: Part A clean Git checkout verification passed on 3 November 2026. Erny's continuation passed install, build, typecheck, lint and 18 foundation tests on 3 November 2026. Database execution still requires Docker Desktop. [Part A evidence](../evidence/dc001/verification.json) records the original source commit and command results. The full DC-001 outcome remains incomplete.
+Status: Part A clean Git checkout verification passed on 3 November 2026. Erny's continuation passed install, build, typecheck, lint and 18 foundation tests on 3 November 2026. On 7 November 2026, Docker/PostgreSQL health, the migration, repeat migration, repeatable seed and two real PostgreSQL integration tests passed. [Part A evidence](../evidence/dc001/verification.json) records the original source commit; [continuation evidence](../evidence/dc001/database-verification-2026-11-07.md) records the database results. The full DC-001 outcome remains incomplete.
 
 | Component | Exact selected version | Reason / validation boundary |
 |---|---|---|
@@ -16,8 +16,8 @@ Status: Part A clean Git checkout verification passed on 3 November 2026. Erny's
 | TanStack React Query | 5.105.3 | Declared React 18/19 peer range; no fake API data |
 | Vitest | 5.1.0 | Declared Node range includes Node 24 |
 | ESLint / typescript-eslint | 10.14.0 / 8.72.1 | Matched declared peer ranges; local lint verification |
-| PostgreSQL | 18.6 | Exact server release selected for the local DC-001 baseline; execution pending Docker installation |
-| PostgreSQL Docker image | `postgres:18.6-alpine3.24` | Exact non-floating local image tag; execution pending Docker installation |
+| PostgreSQL | 18.6 | Healthy local server; migration, seed and real integration checks passed on 7 November 2026 |
+| PostgreSQL Docker image | `postgres:18.6-alpine3.24` | Tested digest `sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395` |
 | node-postgres (`pg`) | 8.23.1 | Exact API/database dependency; build, typecheck, lint and foundation tests pass |
 | `@types/pg` | 8.23.1 | Exact TypeScript declarations paired with `pg` |
 
@@ -25,7 +25,7 @@ Other direct pins are in the root and workspace manifests. The generated lockfil
 
 ## External settings — not verified by Part A
 
-- PostgreSQL 18.6, `postgres:18.6-alpine3.24`, `pg` 8.23.1, the migration runner and seed are selected and implemented. They remain **NOT EXECUTION-VERIFIED** until Docker is installed and the documented database/integration commands pass.
+- PostgreSQL 18.6, `postgres:18.6-alpine3.24`, `pg` 8.23.1, the migration runner and seed are selected, implemented and locally execution-verified. Production infrastructure, backups and high availability are separate deployment work.
 - Supabase issuer/JWKS and actual identity integration: not configured; later identity task remains separate.
 - `OPENAI_MODEL_ID`, `OPENAI_TRANSCRIPTION_MODEL_ID`: **unset / NOT VERIFIED**. Configuration names exist in `.env.example`; no compatibility, quality, price or live-call result is fabricated.
 - Native Expo/React Native/EAS/OS SDK matrix: reserved for DC-035 and native tasks; not installed or certified by this slice.
