@@ -21,8 +21,8 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "node scripts/run-e2e.mjs",
     "test:intentional-failure": "vitest run --config vitest.failure-proof.config.ts",
-    "db:migrate": "node scripts/db/migrate.mjs",
-    "db:seed": "node scripts/db/seed.mjs",
+    "db:migrate": "node --env-file-if-exists=.env scripts/db/migrate.mjs",
+    "db:seed": "node --env-file-if-exists=.env scripts/db/seed.mjs",
     "verify:models": "node --env-file-if-exists=.env scripts/verify-models.mjs",
     "verify:dc001": "node scripts/verify-part-a.mjs",
     "verify:part-a": "node scripts/verify-part-a.mjs"

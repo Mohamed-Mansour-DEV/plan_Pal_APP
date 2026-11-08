@@ -28,7 +28,7 @@ npm run test:integration
 npm run test:e2e
 ```
 
-The Compose service binds PostgreSQL only to `127.0.0.1:5432` and persists local data in the `planpal-postgres-data` volume. The migration runner records each migration and checksum in `schema_migrations`; it rejects a changed migration that has already been applied. The seed is synthetic and safe to run repeatedly.
+The Compose service binds PostgreSQL only to `127.0.0.1:5432` and persists local data in the `planpal-postgres-data` volume. Both database commands load the repository-root `.env` when it exists, while CI and shell-provided environment variables remain supported. The migration runner records each migration and checksum in `schema_migrations`; it rejects a changed migration that has already been applied. The seed is synthetic and safe to run repeatedly.
 
 ## Start the application
 
@@ -40,7 +40,7 @@ Web: `http://127.0.0.1:5173`. API liveness: `http://127.0.0.1:3001/health/live`.
 
 The web application is a buildable entry point with React Router and TanStack Query providers. It does not claim implemented task screens or finalized design. The API has real liveness/error handling and checks PostgreSQL for readiness, but it has no task/auth/provider services yet. `/health/ready` returns **200** only when the database responds; otherwise it safely returns **503**.
 
-The API reads `.env` through Node at root startup. Missing/invalid `NODE_ENV`, `API_HOST`, `API_PORT` or `DATABASE_URL` stops the process with variable names only. Secrets and malformed values are not printed. Auth/provider settings remain unverified. Never put secrets or model IDs in `VITE_*` variables.
+The API and database maintenance commands read `.env` through Node from the repository root. Missing/invalid `NODE_ENV`, `API_HOST`, `API_PORT` or `DATABASE_URL` stops API startup with variable names only. Database command failures and background pool failures are reported without connection details or credentials. A failed readiness check returns **503** instead of crashing the API. Auth/provider settings remain unverified. Never put secrets or model IDs in `VITE_*` variables.
 
 ## Implemented commands
 
@@ -66,7 +66,7 @@ npm run verify:models            # requires funded access and explicit approval
 npm run verify:dc001             # clean-checkout repository acceptance
 ```
 
-Normal CI never spends AI credits. The live model workflow is manually dispatched and requires both the `OPENAI_API_KEY` repository secret and the exact `I_APPROVE` confirmation. Do not mark DC-001 Done until GitHub Actions has recorded a deliberate failing-test run, the restored workflow passes, live model evaluation passes and the final acceptance evidence is recorded.
+Normal CI runs locked install, build, typecheck, lint, foundation tests, migrations, seed, PostgreSQL integration tests and Chromium E2E tests; it never spends AI credits. The deliberate failure was recorded in the [CI verification evidence](docs/evidence/dc001/ci-verification-2026-11-07.md). The separate live model workflow is manually dispatched and requires both the `OPENAI_API_KEY` repository secret and the exact `I_APPROVE` confirmation. Do not mark DC-001 Done until the latest review-fix commit is green, reviewer approval is recorded, live model evaluation passes (or its external blocker is formally accepted), and final acceptance evidence is updated.
 
 ## Canonical structure
 

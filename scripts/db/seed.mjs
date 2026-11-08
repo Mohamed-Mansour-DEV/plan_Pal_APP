@@ -1,8 +1,9 @@
 import { createDatabaseClient, reportDatabaseFailure } from './shared.mjs';
 
-const client = createDatabaseClient();
+let client;
 
 try {
+  client = createDatabaseClient();
   await client.connect();
   await client.query('BEGIN');
   await client.query(
@@ -14,9 +15,9 @@ try {
   await client.query('COMMIT');
   process.stdout.write('Synthetic development seed completed.\n');
 } catch (error) {
-  await client.query('ROLLBACK').catch(() => undefined);
+  await client?.query('ROLLBACK').catch(() => undefined);
   reportDatabaseFailure('Database seed', error);
   process.exitCode = 1;
 } finally {
-  await client.end().catch(() => undefined);
+  await client?.end().catch(() => undefined);
 }

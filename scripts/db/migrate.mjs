@@ -4,9 +4,10 @@ import { resolve } from 'node:path';
 import { createDatabaseClient, reportDatabaseFailure } from './shared.mjs';
 
 const migrationsDirectory = resolve(process.cwd(), 'db/migrations');
-const client = createDatabaseClient();
+let client;
 
 try {
+  client = createDatabaseClient();
   const files = (await readdir(migrationsDirectory))
     .filter(file => /^\d{3}_[a-z0-9_]+\.sql$/.test(file))
     .sort((left, right) => left.localeCompare(right));
@@ -49,9 +50,9 @@ try {
   await client.query('COMMIT');
   process.stdout.write('Database migrations completed.\n');
 } catch (error) {
-  await client.query('ROLLBACK').catch(() => undefined);
+  await client?.query('ROLLBACK').catch(() => undefined);
   reportDatabaseFailure('Database migration', error);
   process.exitCode = 1;
 } finally {
-  await client.end().catch(() => undefined);
+  await client?.end().catch(() => undefined);
 }

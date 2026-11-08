@@ -32,6 +32,6 @@ Other direct pins are in the root and workspace manifests. The generated lockfil
 - Supabase issuer/JWKS and actual identity integration: not configured; later identity task remains separate.
 - Candidate `OPENAI_MODEL_ID=gpt-6.1-sol` and `OPENAI_TRANSCRIPTION_MODEL_ID=gpt-transcribe` follow current official OpenAI documentation. They remain **NOT LIVE VERIFIED** until the guarded evaluation passes with funded project access. No live-call result is fabricated.
 - Native Expo/React Native/EAS/OS SDK matrix: reserved for DC-035 and native tasks; not installed or certified by this slice.
-- CI workflow and deliberate failing-test mechanism are implemented. Real failing/passing GitHub Actions run URLs remain pending until the workflow is pushed and observed.
+- CI workflow and deliberate failing-test mechanism are implemented. GitHub Actions recorded the required red proof for commit `c80e5d6`, and the marker-free passing state was restored in `0154ebb`. The exact failed job and the status that must be rechecked after review fixes are recorded in the [CI verification evidence](../evidence/dc001/ci-verification-2026-11-07.md).
 
 Erny must update this manifest with actual tested results and source/build IDs before claiming the complete DC-001 outcome. This document does not grant publication or live provider spending authorization.
