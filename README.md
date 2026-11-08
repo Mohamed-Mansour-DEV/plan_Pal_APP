@@ -87,3 +87,7 @@ infra
 Only `apps/api` and `apps/web` are executable npm workspaces in this part. The other directories are clearly reserved for their assigned tickets; no empty package is advertised as a working native client or worker.
 
 Follow the supplied Execution Blueprint Sections 3–8 and its latest appended requirements. [Source review](docs/architecture/source-review.md) records all seven supplied files and the difference between the modular API baseline and the GitHub issue's gateway/service wording. No independent microservices or push-notification feature is introduced.
+
+## DC-002 contract package
+
+The contracts workspace adds the source-backed JSON Schemas/OpenAPI, synthetic fixtures, migration 002 and acceptance checks. Run npm run contracts:check and npm run test:contracts. With a loopback test DATABASE_URL configured, npm run test:contracts:db creates and removes its own isolated database through the shared runner. npm run verify:contracts verifies a fresh Git checkout and saves evidence. See docs/evidence/dc002/handoff.md for scope and reviewer acceptance. No product endpoint is implemented by this contract ticket.

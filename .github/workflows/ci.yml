@@ -43,9 +43,15 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - name: Check generated DC-002 contracts
+        run: npm run contracts:check
+      - name: Validate DC-002 request and response examples
+        run: npm run test:contracts
       - run: npm run db:migrate
       - run: npm run db:seed
       - run: npm run test:integration
+      - name: Verify DC-002 migrations and invariants on an isolated database
+        run: npm run test:contracts:db
       - name: Install the pinned Playwright Chromium build
         run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

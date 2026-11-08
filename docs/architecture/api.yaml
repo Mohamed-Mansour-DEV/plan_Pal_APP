@@ -4,9 +4,9 @@ info:
   title: Plan Pal DC-002 contract
   version: 0.1.0
   description: >-
-    Contract provisionally integrated with DC-001 commit 6aa33a5. No deployed routes, final upstream verification,
-    provider evaluation or independent acceptance claimed. Section 8 plus explicit list/classification and Section 18
-    additions. Concrete field choices require reviewer A and C baseline integration.
+    Contract integrated with reviewed DC-001 commit d62968c. No deployed routes, live provider evaluation or independent
+    acceptance claimed. Section 8 plus explicit list/classification and Section 18 additions. Independent reviewer A
+    acceptance is pending.
 servers:
   - url: /api/v1
 paths:

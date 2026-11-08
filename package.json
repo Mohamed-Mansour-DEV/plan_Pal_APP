@@ -36,7 +36,8 @@
     "test:contracts:db": "node --env-file-if-exists=.env scripts/contracts/test-db.mjs",
     "contracts:build": "node scripts/contracts/build.mjs",
     "contracts:check": "node scripts/contracts/build.mjs --check",
-    "test:contracts": "vitest run --config vitest.contracts.config.mjs"
+    "test:contracts": "vitest run --config vitest.contracts.config.mjs",
+    "verify:contracts": "node --env-file-if-exists=.env scripts/contracts/verify.mjs"
   },
   "dependencies": {
     "pg": "8.23.1"
