@@ -68,6 +68,8 @@ npm run verify:dc001             # clean-checkout repository acceptance
 
 Normal CI runs locked install, build, typecheck, lint, foundation tests, migrations, seed, PostgreSQL integration tests and Chromium E2E tests; it never spends AI credits. The deliberate failure was recorded in the [CI verification evidence](docs/evidence/dc001/ci-verification-2026-11-07.md). The separate live model workflow is manually dispatched and requires both the `OPENAI_API_KEY` repository secret and the exact `I_APPROVE` confirmation. Do not mark DC-001 Done until the latest review-fix commit is green, reviewer approval is recorded, live model evaluation passes (or its external blocker is formally accepted), and final acceptance evidence is updated.
 
+The [simulated OpenAI API setup](docs/evidence/dc001/simulated-openai-api-setup.md) defines placeholder ownership, access and budget roles for mock development. It creates no account, credential, funding or live usage and must not be reported as live verification.
+
 ## Canonical structure
 
 ```text

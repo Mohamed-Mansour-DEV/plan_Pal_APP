@@ -25,4 +25,4 @@ The evaluator requires a schema-valid evidence result with the expected supporte
 
 ## Current status
 
-**BLOCKED / NOT LIVE VERIFIED:** no API project key or spending approval is available on this machine as of 7 November 2026. Code and documentation do not substitute for a live result.
+**BLOCKED / NOT LIVE VERIFIED:** no API project key or spending approval is available on this machine as of 8 November 2026. The [simulated ownership, access and budget plan](simulated-openai-api-setup.md) authorizes mock development only. No account, credential, funding or live usage was created, and code, mocks and documentation do not substitute for a live result.
