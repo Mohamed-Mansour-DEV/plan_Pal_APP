@@ -1,6 +1,6 @@
 # Plan Pal — DC-001 shared foundation
 
-**Erny's continuation is in progress; DC-001 is not complete yet.** This branch implements the web/API workspace, PostgreSQL connection and readiness logic, versioned migrations, an idempotent seed command, and database integration tests. Docker execution, end-to-end testing and CI evidence must still be completed before DC-001 can be marked Done.
+**Erny's continuation is in progress; DC-001 is not complete yet.** This branch implements the web/API workspace, PostgreSQL connection and readiness logic, versioned migrations, an idempotent seed command, database integration tests and real-browser foundation tests. Local Docker/PostgreSQL, Chrome E2E and a complete temporary clean-checkout acceptance passed on 7 November 2026. Live provider/model evidence remains a release blocker.
 
 ## Requirements
 
@@ -25,9 +25,10 @@ docker compose ps
 npm run db:migrate
 npm run db:seed
 npm run test:integration
+npm run test:e2e
 ```
 
-The Compose service binds PostgreSQL only to `127.0.0.1:5432` and persists local data in the `planpal-postgres-data` volume. The migration runner records each migration and checksum in `schema_migrations`; it rejects a changed migration that has already been applied. The seed is synthetic and safe to run repeatedly.
+The Compose service binds PostgreSQL only to `127.0.0.1:5432` and persists local data in the `planpal-postgres-data` volume. `db:migrate`, `db:seed` and `test:integration` all load the repository-root `.env` when it exists, while CI and shell-provided environment variables remain supported. The migration runner records each migration and checksum in `schema_migrations`; it rejects a changed migration that has already been applied. The seed is synthetic and safe to run repeatedly.
 
 ## Start the application
 
@@ -39,7 +40,7 @@ Web: `http://127.0.0.1:5173`. API liveness: `http://127.0.0.1:3001/health/live`.
 
 The web application is a buildable entry point with React Router and TanStack Query providers. It does not claim implemented task screens or finalized design. The API has real liveness/error handling and checks PostgreSQL for readiness, but it has no task/auth/provider services yet. `/health/ready` returns **200** only when the database responds; otherwise it safely returns **503**.
 
-The API reads `.env` through Node at root startup. Missing/invalid `NODE_ENV`, `API_HOST`, `API_PORT` or `DATABASE_URL` stops the process with variable names only. Secrets and malformed values are not printed. Auth/provider settings remain unverified. Never put secrets or model IDs in `VITE_*` variables.
+The API and database maintenance commands read `.env` through Node from the repository root. Missing/invalid `NODE_ENV`, `API_HOST`, `API_PORT` or `DATABASE_URL` stops API startup with variable names only. Database command failures and background pool failures are reported without connection details or credentials. A failed readiness check returns **503** instead of crashing the API. Auth/provider settings remain unverified. Never put secrets or model IDs in `VITE_*` variables.
 
 ## Implemented commands
 
@@ -57,13 +58,17 @@ npm run test:integration
 
 `npm test` rebuilds the API first and runs only the DC-001 foundation checks. The startup tests launch the **built API process** on a loopback port and verify real HTTP responses, safe missing-env failure and shutdown. This is not proof of database, provider, native or complete-product operation.
 
-## Command still to finish
+## Verification commands
 
-```text
-npm run test:e2e
+```powershell
+npm run test:intentional-failure # expected to exit nonzero; CI proof only
+npm run verify:models            # requires funded access and explicit approval
+npm run verify:dc001             # clean-checkout repository acceptance
 ```
 
-`npm run test:e2e` still exits **2** with an explicit `NOT IMPLEMENTED` message. It is a visible handoff point, not a passing placeholder. Erny must add the real browser test, GitHub Actions workflow and deliberate failing-test CI proof. Do not mark DC-001 Done until all original acceptance criteria pass together.
+Normal CI runs locked install, build, typecheck, lint, foundation tests, migrations, seed, PostgreSQL integration tests and Chromium E2E tests; it never spends AI credits. The deliberate failure was recorded in the [CI verification evidence](docs/evidence/dc001/ci-verification-2026-11-07.md). The separate live model workflow is manually dispatched and requires both the `OPENAI_API_KEY` repository secret and the exact `I_APPROVE` confirmation. Do not mark DC-001 Done until the latest review-fix commit is green, reviewer approval is recorded, live model evaluation passes (or its external blocker is formally accepted), and final acceptance evidence is updated.
+
+The [simulated OpenAI API setup](docs/evidence/dc001/simulated-openai-api-setup.md) defines placeholder ownership, access and budget roles for mock development. It creates no account, credential, funding or live usage and must not be reported as live verification.
 
 ## Canonical structure
 

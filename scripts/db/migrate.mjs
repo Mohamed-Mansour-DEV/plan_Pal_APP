@@ -4,9 +4,10 @@ import { resolve } from 'node:path';
 import { createDatabaseClient, reportDatabaseFailure } from './shared.mjs';
 
 const migrationsDirectory = resolve(process.cwd(), 'db/migrations');
-const client = createDatabaseClient();
+let client;
 
 try {
+  client = createDatabaseClient();
   const files = (await readdir(migrationsDirectory))
     .filter(file => /^\d{3}_[a-z0-9_]+\.sql$/.test(file))
     .sort((left, right) => left.localeCompare(right));
@@ -25,7 +26,8 @@ try {
 
   for (const file of files) {
     const sql = await readFile(resolve(migrationsDirectory, file), 'utf8');
-    const checksum = createHash('sha256').update(sql).digest('hex');
+    const portableSql = sql.replaceAll('\r\n', '\n');
+    const checksum = createHash('sha256').update(portableSql).digest('hex');
     const existing = await client.query(
       'SELECT checksum FROM schema_migrations WHERE version = $1',
       [file],
@@ -48,9 +50,9 @@ try {
   await client.query('COMMIT');
   process.stdout.write('Database migrations completed.\n');
 } catch (error) {
-  await client.query('ROLLBACK').catch(() => undefined);
+  await client?.query('ROLLBACK').catch(() => undefined);
   reportDatabaseFailure('Database migration', error);
   process.exitCode = 1;
 } finally {
-  await client.end().catch(() => undefined);
+  await client?.end().catch(() => undefined);
 }

@@ -9,8 +9,12 @@
   "include": [
     "tests/foundation/**/*.ts",
     "tests/integration/**/*.ts",
+    "tests/e2e/**/*.ts",
+    "tests/ci/**/*.ts",
     "apps/api/src/**/*.ts",
     "vitest.config.ts",
-    "vitest.integration.config.ts"
+    "vitest.integration.config.ts",
+    "vitest.failure-proof.config.ts",
+    "playwright.config.ts"
   ]
 }
