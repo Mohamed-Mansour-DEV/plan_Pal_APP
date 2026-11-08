@@ -7,7 +7,10 @@
 - Workflow triggers: every push and pull request.
 - Verification job: locked install, build, typecheck, lint, foundation tests, migration, seed, PostgreSQL integration tests and pinned Chromium E2E tests.
 - PostgreSQL service: `postgres:18.6-alpine3.24` with an explicit health check.
-- The initial normal run reported two successful checks in the authenticated GitHub pull-request UI. Each later review-fix commit must produce a new green run before merge; an older green run is not evidence for changed code.
+- The reviewer independently observed two successful checks after locked install, build, typecheck, lint, 18 foundation tests and two Chrome E2E tests:
+  - [Passing job 128479545283](https://github.com/Project-SENG/plan_Pal_APP/actions/runs/42398037147/job/128479545283?pr=3)
+  - [Passing job 128479536947](https://github.com/Project-SENG/plan_Pal_APP/actions/runs/42398034390/job/128479536947?pr=3)
+- Each later review-fix commit must produce a new green run before merge; an older green run is not evidence for changed code.
 
 ## Deliberate failure proof
 
@@ -22,6 +25,7 @@
 - Cross-platform migration checksum fix: `8227d04`
 - The intentional failing test is excluded from all normal test configurations and executes only in the marked proof run.
 - Review follow-up: the database tools now load `.env`, the API pool handles background database errors, and this CI evidence no longer describes the observed failing proof as pending.
-- Final review-fix run URL: record the new GitHub Actions URL here after these changes are pushed and the job is green.
+- The two independently observed passing job URLs are recorded above. Record the new review-fix job after it is green; the older jobs do not cover the later `.env` and disconnect-recovery changes.
+- Local reproduction and the live PostgreSQL recovery scenario are recorded in the [8 November review-fix evidence](review-fix-verification-2026-11-08.md).
 
 Do not treat the intentional red run as a product defect. Its purpose is to prove that a real failing test makes the CI job fail before restoring the normal passing path. Do not merge solely from this document: GitHub's current PR status and reviewer approval are the merge gate.

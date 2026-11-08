@@ -28,7 +28,7 @@ npm run test:integration
 npm run test:e2e
 ```
 
-The Compose service binds PostgreSQL only to `127.0.0.1:5432` and persists local data in the `planpal-postgres-data` volume. Both database commands load the repository-root `.env` when it exists, while CI and shell-provided environment variables remain supported. The migration runner records each migration and checksum in `schema_migrations`; it rejects a changed migration that has already been applied. The seed is synthetic and safe to run repeatedly.
+The Compose service binds PostgreSQL only to `127.0.0.1:5432` and persists local data in the `planpal-postgres-data` volume. `db:migrate`, `db:seed` and `test:integration` all load the repository-root `.env` when it exists, while CI and shell-provided environment variables remain supported. The migration runner records each migration and checksum in `schema_migrations`; it rejects a changed migration that has already been applied. The seed is synthetic and safe to run repeatedly.
 
 ## Start the application
 

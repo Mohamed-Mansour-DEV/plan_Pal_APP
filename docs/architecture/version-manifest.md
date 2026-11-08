@@ -1,6 +1,6 @@
 # DC-001 Part A version manifest
 
-Status: On 7 November 2026, a temporary clean checkout of commit `8227d04` passed locked install, build, typecheck, lint, 18 foundation tests, migration, seed, two real PostgreSQL integration tests and two real-browser E2E tests. The temporary checkout was removed safely after verification. [Machine-readable evidence](../evidence/dc001/verification.json) and [database evidence](../evidence/dc001/database-verification-2026-11-07.md) record the results. The full DC-001 outcome remains incomplete only where explicitly blocked or awaiting external evidence.
+Status: On 7 November 2026, a temporary clean checkout of commit `8227d04` passed locked install, build, typecheck, lint, 18 foundation tests, migration, seed, two real PostgreSQL integration tests and two real-browser E2E tests. On 8 November, the [review-fix verification](../evidence/dc001/review-fix-verification-2026-11-08.md) reproduced the README sequence from `.env` and passed a real idle-disconnect/recovery test. The full DC-001 outcome remains incomplete only where explicitly blocked or awaiting external evidence.
 
 | Component | Exact selected version | Reason / validation boundary |
 |---|---|---|
@@ -32,6 +32,6 @@ Other direct pins are in the root and workspace manifests. The generated lockfil
 - Supabase issuer/JWKS and actual identity integration: not configured; later identity task remains separate.
 - Candidate `OPENAI_MODEL_ID=gpt-6.1-sol` and `OPENAI_TRANSCRIPTION_MODEL_ID=gpt-transcribe` follow current official OpenAI documentation. They remain **NOT LIVE VERIFIED** until the guarded evaluation passes with funded project access. No live-call result is fabricated.
 - Native Expo/React Native/EAS/OS SDK matrix: reserved for DC-035 and native tasks; not installed or certified by this slice.
-- CI workflow and deliberate failing-test mechanism are implemented. GitHub Actions recorded the required red proof for commit `c80e5d6`, and the marker-free passing state was restored in `0154ebb`. The exact failed job and the status that must be rechecked after review fixes are recorded in the [CI verification evidence](../evidence/dc001/ci-verification-2026-11-07.md).
+- CI workflow and deliberate failing-test mechanism are implemented. GitHub Actions recorded the required red proof for commit `c80e5d6`; two later passing job URLs supplied by the independent reviewer are recorded in the [CI verification evidence](../evidence/dc001/ci-verification-2026-11-07.md). The latest review-fix commit still requires its own green run before merge.
 
 Erny must update this manifest with actual tested results and source/build IDs before claiming the complete DC-001 outcome. This document does not grant publication or live provider spending authorization.

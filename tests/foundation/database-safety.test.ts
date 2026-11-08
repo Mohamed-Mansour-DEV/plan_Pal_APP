@@ -9,13 +9,14 @@ afterEach(() => vi.restoreAllMocks());
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
-it('loads the local .env file for both database maintenance commands', async () => {
+it('loads the local .env file for the README database commands', async () => {
   const packageJson = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')) as {
     scripts: Record<string, string>;
   };
 
   expect(packageJson.scripts['db:migrate']).toContain('--env-file-if-exists=.env');
   expect(packageJson.scripts['db:seed']).toContain('--env-file-if-exists=.env');
+  expect(packageJson.scripts['test:integration']).toContain('--env-file-if-exists=.env');
 });
 
 it('handles background database failures without leaking their details', () => {

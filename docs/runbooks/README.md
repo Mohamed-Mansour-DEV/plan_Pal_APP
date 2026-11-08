@@ -1,6 +1,6 @@
 # DC-001 database and CI runbook
 
-Run commands from the repository root. Copy `.env.example` to `.env` for local work; `db:migrate` and `db:seed` load it automatically. Never commit `.env`.
+Run commands from the repository root. Copy `.env.example` to `.env` for local work; `db:migrate`, `db:seed` and `test:integration` load it automatically. Never commit `.env`.
 
 ```powershell
 docker compose up -d postgres

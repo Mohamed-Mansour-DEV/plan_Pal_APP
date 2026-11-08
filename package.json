@@ -18,7 +18,7 @@
     "test": "vitest run",
     "pretest:startup": "npm run build --workspace @plan-pal/api",
     "test:startup": "vitest run tests/foundation/startup.test.ts",
-    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:integration": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts",
     "test:e2e": "node scripts/run-e2e.mjs",
     "test:intentional-failure": "vitest run --config vitest.failure-proof.config.ts",
     "db:migrate": "node --env-file-if-exists=.env scripts/db/migrate.mjs",
