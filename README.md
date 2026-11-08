@@ -84,7 +84,7 @@ docs/{architecture,design,evidence,runbooks}
 infra
 ```
 
-Only `apps/api` and `apps/web` are executable npm workspaces in this part. The other directories are clearly reserved for their assigned tickets; no empty package is advertised as a working native client or worker.
+The executable application workspaces are `apps/api` and `apps/web`. DC-002 adds the `packages/contracts` asset workspace. Remaining reserved directories are not working native clients or workers.
 
 Follow the supplied Execution Blueprint Sections 3–8 and its latest appended requirements. [Source review](docs/architecture/source-review.md) records all seven supplied files and the difference between the modular API baseline and the GitHub issue's gateway/service wording. No independent microservices or push-notification feature is introduced.
 
