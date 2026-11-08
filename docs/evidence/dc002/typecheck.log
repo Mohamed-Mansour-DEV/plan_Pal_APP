@@ -13,4 +13,3 @@
 
 > @plan-pal/contracts@0.1.0 typecheck
 > node --check src/definitions.mjs && node --check src/semantics.mjs && node --check src/validation.mjs
-
