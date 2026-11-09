@@ -3,3 +3,5 @@
 *.sh text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+packages/contracts/schemas/contracts.schema.json text eol=lf
+docs/architecture/endpoint-inventory.md text eol=lf

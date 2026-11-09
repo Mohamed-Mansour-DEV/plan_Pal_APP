@@ -97,6 +97,20 @@ test('strict action drafts support exactly the agreed command set; preview never
   valid('CommandDraft', { ...draft, intent: null, payload: null, clarification_questions: [{ id: 'intent', question: 'Which task?' }] });
   invalid('CommandConfirm', { expected_version: 1 });
 });
+test('response collections reject invalid nested intervals', () => {
+  const invalidBlock = { ...block, end_at: block.start_at };
+  for (const [operation, body] of [
+    ['getSchedule', { ...responseExamples.SchedulePage, items: [invalidBlock] }],
+    ['listAvailability', { items: responseExamples.AvailabilityPage.items.map(item => ({ ...item, end_at: item.start_at })) }],
+    ['applyPlan', { ...responseExamples.AppliedPlan, blocks: [invalidBlock] }],
+  ]) assert.equal(v.response(operation, 200, body).valid, false);
+  invalid('TaskDetail', { task, classification, block: invalidBlock });
+  invalid('PlanProposal', { ...plan, unchanged_blocks: [invalidBlock] });
+});
+test('HTTP 500 accepts only the shared INTERNAL_ERROR envelope', () => {
+  assert.equal(v.response('getSchedule', 500, { error: { code: 'INTERNAL_ERROR', message: 'Internal server error.', requestId: 'req-1' } }).valid, true);
+  assert.equal(v.response('getSchedule', 500, error).valid, false);
+});
 test('list deletion target version pairs, archive/reorder and bounds', () => {
   invalid('ListCreate', { name: 'x'.repeat(81) }); invalid('ListPatch', { expected_version: 1 });
   invalid('ListDeleteQuery', { expected_version: 1, target_list_id: ids.list });
@@ -143,6 +157,7 @@ test('OpenAPI validates and references the same schemas without external network
   assert.deepEqual(Object.keys(doc.components.schemas).sort(), Object.keys(schemas).sort());
   for (const op of operations) {
     assert.equal(doc.paths[op.path][op.method].operationId, op.operationId);
+    assert.equal(doc.paths[op.path][op.method].responses[500].$ref, '#/components/responses/Error500');
     assert.deepEqual(doc.paths[op.path][op.method].security, op.public ? [] : [{ [op.receipt ? 'DeletionReceiptToken' : 'BearerAuth']: [] }]);
   }
 });

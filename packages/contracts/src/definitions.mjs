@@ -150,7 +150,8 @@ export const operations = [];
 export const statusErrorCodes = {
   401: ['UNAUTHENTICATED'], 404: ['NOT_FOUND'],
   409: ['VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED'],
-  422: ['VALIDATION_ERROR', 'CONSENT_REQUIRED'], 429: ['RATE_LIMITED', 'QUOTA_EXHAUSTED'], 503: ['PROVIDER_UNAVAILABLE'],
+  422: ['VALIDATION_ERROR', 'CONSENT_REQUIRED'], 429: ['RATE_LIMITED', 'QUOTA_EXHAUSTED'],
+  500: ['INTERNAL_ERROR'], 503: ['PROVIDER_UNAVAILABLE'],
 };
 function op(method, path, operationId, request, response, status = 200, options = {}) {
   operations.push({ method, path, operationId, request, response, status, ...options });

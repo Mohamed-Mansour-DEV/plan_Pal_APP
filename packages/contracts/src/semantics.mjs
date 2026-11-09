@@ -8,8 +8,8 @@ function wallTime(instant, timezone) {
 export function semanticErrors(schemaName, data, { timezone = 'UTC' } = {}) {
   const errors = [];
   const issue = (field, message) => errors.push({ field, message });
-  const interval = value => {
-    if (value?.start_at && value?.end_at && Date.parse(value.start_at) >= Date.parse(value.end_at)) issue('end_at', 'Must be later than start_at.');
+  const interval = (value, field = 'end_at') => {
+    if (value?.start_at && value?.end_at && Date.parse(value.start_at) >= Date.parse(value.end_at)) issue(field, 'Must be later than start_at.');
   };
   if (['DateRange', 'PlanCreate'].includes(schemaName)) {
     if (Boolean(data.from) !== Boolean(data.to)) issue('to', 'from and to must be supplied together.');
@@ -19,7 +19,14 @@ export function semanticErrors(schemaName, data, { timezone = 'UTC' } = {}) {
     }
   }
   if (['Availability', 'AvailabilityCreate', 'ScheduleBlock', 'ScheduleCreate', 'SchedulePatch', 'RescheduleAction', 'Placement'].includes(schemaName)) interval(data);
+  if (['SchedulePage', 'AvailabilityPage'].includes(schemaName)) {
+    data.items.forEach((item, index) => interval(item, `items.${index}.end_at`));
+  }
+  if (schemaName === 'AppliedPlan') {
+    data.blocks.forEach((block, index) => interval(block, `blocks.${index}.end_at`));
+  }
   if (schemaName === 'PlanProposal') {
+    data.unchanged_blocks.forEach((block, index) => interval(block, `unchanged_blocks.${index}.end_at`));
     const ids = new Set(), tasks = new Set();
     for (const placement of data.placements) {
       interval(placement);
@@ -41,6 +48,7 @@ export function semanticErrors(schemaName, data, { timezone = 'UTC' } = {}) {
   }
   if (schemaName === 'Job' && data.attempt > data.max_attempts) issue('attempt', 'Attempt exceeds configured bound.');
   if (schemaName === 'TaskDetail') {
+    interval(data.block, 'block.end_at');
     if (data.classification.task_id !== data.task.id) issue('classification.task_id', 'Must match task.');
     if (data.classification.state !== data.task.classification_status) issue('classification.state', 'Must match task classification_status.');
     if (data.block && (data.block.task_id !== data.task.id || data.block.owner_id !== data.task.owner_id)) issue('block', 'Must belong to this owned task.');
