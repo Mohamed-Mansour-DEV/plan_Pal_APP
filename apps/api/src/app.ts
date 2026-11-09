@@ -1,9 +1,12 @@
 import Fastify from 'fastify';
+import { registerIdentity } from './modules/identity/boundary.js';
+import type { IdentityVerifier } from './modules/identity/auth.js';
 import { type DatabaseDependency, unavailableDatabase } from './database.js';
 
-export function createApp(dependencies: { database?: DatabaseDependency } = {}) {
+export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[] } = {}) {
   const database = dependencies.database ?? unavailableDatabase;
   const app = Fastify({ logger: false });
+  registerIdentity(app, dependencies.identity, dependencies.allowedOrigins ?? [], database);
   app.addHook('onClose', async () => database.close());
   app.setNotFoundHandler(async (request, reply) => reply.code(404).send({
     error: { code: 'NOT_FOUND', message: 'Resource not found.', requestId: request.id },
