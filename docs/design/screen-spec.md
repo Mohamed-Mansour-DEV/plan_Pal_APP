@@ -1,6 +1,6 @@
 # Plan Pal screen specification (DC-005)
 
-111 states in 14 screen groups, each drawn at desktop (1040 px) and mobile (390 px) in the visual reference (HTML, light and dark). Flow map: `docs/design/screen-flows.md`. Tokens and components: DC-004.
+111 states in 14 screen groups. Each state was drawn at desktop (1040 px) and mobile (390 px), light and dark, in a separate visual reference page that is not stored in this repository (see the DC-005 Jira card, SCRUM-10, for the link). Flow map: `docs/design/screen-flows.md`. Tokens and components: DC-004.
 
 Status: draft for C review and owner visual approval. Allowances (150/300 AI calls, 20/40 audio minutes) and referral cap/expiry are proposals pending owner confirmation. Illustrative copy only.
 
@@ -130,7 +130,7 @@ Free is a complete product. Prices shown are USD reference; real prices come fro
 
 | ID | State | Kind | Components | Fields | CTAs | Behaviour |
 |---|---|---|---|---|---|---|
-| PAY-01 | Plans | default | Card x3, Button, Hint | Billing period toggle (monthly / yearly) | Choose Pro; Choose Pro Plus | Free column first. Equal visual weight; no 'best value' badge. USD reference: Pro $14.99/mo or $139.99/yr, Pro Plus $29.99/mo or $279.99/yr. |
+| PAY-01 | Plans | default | Card x3, Button, Hint | None (monthly and yearly prices are both shown on each card) | Choose Pro; Choose Pro Plus | Free column first. Equal visual weight; no 'best value' badge. USD reference: Pro $14.99/mo or $139.99/yr, Pro Plus $29.99/mo or $279.99/yr. |
 | PAY-02 | Compare features | default | Table with scope headers | None | None | Yes/No as text, never icons alone. Table scrolls horizontally on mobile with visible scroll hint. |
 | PAY-03 | Upgrade from locked feature | default | Dialog, Button | None | See plans; Not now | Initial focus on Not now. Dismissal remembered for the session; no repeated nag. |
 | PAY-04 | Checkout hand-off | default | Dialog, Button | None | Continue; Cancel | No card or payment fields inside Plan Pal; payment is handled by the store/provider. |
