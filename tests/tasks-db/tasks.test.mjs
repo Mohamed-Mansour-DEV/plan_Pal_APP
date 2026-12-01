@@ -26,7 +26,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await app?.close();
-  if (created) await admin.query(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
+  if (created) await admin.query(`DROP DATABASE "${databaseName}"`);
   await admin?.end();
 });
 async function request(owner, method, path, status, payload) {
@@ -72,6 +72,33 @@ it('atomically reassigns an owned list and preserves Inbox', async () => {
   const detail = await request(a,'GET','/tasks/'+moved.id,200);
   expect(detail.task.list_id).toBe(inbox.id);
   expect(detail.task.version).toBe(moved.version+1);
+});
+
+it('rejects version-only edits, null task lists, and invalid page sizes', async () => {
+  const list = await request(a,'POST','/lists',201,{name:'Validation list'});
+  const task = await request(a,'POST','/tasks',201,{title:'Validation task',list_id:list.id});
+  await request(a,'PATCH','/lists/'+list.id,422,{expected_version:list.version});
+  await request(a,'PATCH','/tasks/'+task.id,422,{expected_version:task.version});
+  await request(a,'PATCH','/tasks/'+task.id,422,{expected_version:task.version,list_id:null});
+  await request(a,'POST','/tasks',422,{title:'Null list',list_id:null});
+  expect((await request(a,'GET','/tasks/'+task.id,200)).task).toEqual(task);
+  expect((await request(a,'GET','/lists',200)).items).toContainEqual(list);
+  for (const limit of ['-1','0','1.5','51']) {
+    await request(a,'GET','/tasks?limit='+limit,422);
+  }
+  await request(a,'GET','/tasks?limit=50',200);
+});
+
+it('rejects a goal from another account on create and edit', async () => {
+  const profile = await request(b,'GET','/me',200);
+  const goal = { id:randomUUID(), title:'Private goal', description:null, active:true };
+  await request(b,'PATCH','/me',200,{expected_version:profile.version,goals:[goal]});
+  const own = await request(b,'POST','/tasks',201,{title:'Own goal',goal_id:goal.id});
+  expect(own.goal_id).toBe(goal.id);
+  await request(a,'POST','/tasks',404,{title:'Foreign goal',goal_id:goal.id});
+  const task = await request(a,'POST','/tasks',201,{title:'Keep original goal'});
+  await request(a,'PATCH','/tasks/'+task.id,404,{expected_version:task.version,goal_id:goal.id});
+  expect((await request(a,'GET','/tasks/'+task.id,200)).task).toEqual(task);
 });
 
 it('accepts only one of two concurrent edits with the same version', async () => {
