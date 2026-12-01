@@ -1,0 +1,125 @@
+/* Plan Pal component styles. Uses only tokens from packages/design-tokens/tokens.css.
+   Flat surfaces: no gradients, no translucency, shadow only on dialog/popover/toast.
+   Hover/pressed are DERIVED from existing tokens (no new palette entries) and only increase contrast. */
+
+.pp-root { font-family: var(--pp-font); font-size: 14px; line-height: 22px; color: var(--pp-text-primary); background: var(--pp-surface); }
+
+/* Focus: visible 2px ring with offset on every interactive element */
+.pp-btn:focus-visible, .pp-input:focus-visible, .pp-check:focus-visible, .pp-nav-item:focus-visible,
+.pp-row-title:focus-visible, .pp-icon-btn:focus-visible, .pp-link:focus-visible {
+  outline: var(--pp-focus-width) solid var(--pp-primary);
+  outline-offset: var(--pp-focus-offset);
+}
+.is-focus { outline: var(--pp-focus-width) solid var(--pp-primary); outline-offset: var(--pp-focus-offset); } /* static docs only */
+
+/* ---------- Button ---------- */
+.pp-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--pp-space-2);
+  min-height: var(--pp-control-h); padding: 0 var(--pp-space-4);
+  border-radius: var(--pp-radius-control); border: 1px solid var(--pp-control-border);
+  background: var(--pp-surface); color: var(--pp-text-primary);
+  font: inherit; font-weight: 600; cursor: pointer;
+  transition: background-color var(--pp-motion), border-color var(--pp-motion);
+}
+.pp-btn:hover, .pp-btn.is-hover { background: var(--pp-selected-surface); }
+.pp-btn--primary { background: var(--pp-primary); color: var(--pp-primary-on-fill); border-color: var(--pp-primary); }
+.pp-btn--primary:hover, .pp-btn--primary.is-hover {
+  background: color-mix(in srgb, var(--pp-primary) 85%, var(--pp-text-primary));
+  border-color: color-mix(in srgb, var(--pp-primary) 85%, var(--pp-text-primary));
+}
+.pp-btn--ghost { border-color: transparent; background: transparent; color: var(--pp-primary); }
+.pp-btn--danger { color: var(--pp-danger); border-color: var(--pp-danger); }
+.pp-btn[disabled], .pp-btn[aria-disabled="true"] {
+  background: var(--pp-canvas); color: var(--pp-text-secondary); border-color: var(--pp-divider); cursor: not-allowed;
+}
+.pp-btn[aria-busy="true"] { cursor: progress; }
+.pp-spinner {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent;
+  animation: pp-spin 700ms linear infinite;
+}
+@keyframes pp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pp-spinner { animation: none; border-right-color: currentColor; border-style: dotted; } }
+
+/* ---------- Icon button (44/48 touch target on touch devices) ---------- */
+.pp-icon-btn { width: var(--pp-control-h); height: var(--pp-control-h); display: inline-grid; place-items: center;
+  border: 1px solid transparent; border-radius: var(--pp-radius-control); background: transparent; color: var(--pp-text-primary); cursor: pointer; }
+.pp-icon-btn:hover { background: var(--pp-selected-surface); }
+.pp-icon-btn svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.75; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+@media (pointer: coarse) { .pp-icon-btn, .pp-btn, .pp-input { min-height: 44px; min-width: 44px; } }
+
+/* ---------- Input ---------- */
+.pp-field { display: grid; gap: var(--pp-space-1); }
+.pp-label { font-size: 12px; line-height: 18px; font-weight: 600; color: var(--pp-text-primary); }
+.pp-hint, .pp-error-text { font-size: 12px; line-height: 18px; color: var(--pp-text-secondary); }
+.pp-error-text { color: var(--pp-danger); }
+.pp-input {
+  box-sizing: border-box; width: 100%;
+  min-height: var(--pp-control-h); padding: 0 var(--pp-space-3);
+  border: 1px solid var(--pp-control-border); border-radius: var(--pp-radius-control);
+  background: var(--pp-surface); color: var(--pp-text-primary); font: inherit;
+}
+.pp-input::placeholder { color: var(--pp-text-secondary); }
+.pp-input:hover, .pp-input.is-hover { border-color: var(--pp-text-primary); }
+.pp-input[aria-invalid="true"] { border-color: var(--pp-danger); border-width: 2px; }
+.pp-input[disabled] { background: var(--pp-canvas); color: var(--pp-text-secondary); border-color: var(--pp-divider); cursor: not-allowed; }
+@media (max-width: 767px) { .pp-input { font-size: 16px; } }
+
+/* ---------- Checkbox: boundary uses control-border, never divider ---------- */
+.pp-check { appearance: none; width: 20px; height: 20px; margin: 0; border: 2px solid var(--pp-control-border);
+  border-radius: 4px; background: var(--pp-surface); display: inline-grid; place-items: center; cursor: pointer; }
+.pp-check:hover { border-color: var(--pp-primary); }
+.pp-check:checked { background: var(--pp-primary); border-color: var(--pp-primary); }
+.pp-check:checked::after { content: ""; width: 5px; height: 10px; border: solid var(--pp-primary-on-fill); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px,-1px); }
+.pp-check[disabled] { border-color: var(--pp-divider); background: var(--pp-canvas); cursor: not-allowed; }
+
+/* Checkbox hit area: 24px visual box in a 24px cell on desktop, 44px minimum on touch (48dp on Android native). */
+.pp-check-hit { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px; cursor: pointer; }
+@media (pointer: coarse) { .pp-check-hit { min-width: 44px; min-height: 44px; } }
+
+/* ---------- Task row: no card per ordinary task ---------- */
+.pp-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: var(--pp-space-3);
+  min-height: 48px; padding: var(--pp-space-2) var(--pp-space-3); border-bottom: 1px solid var(--pp-divider); background: var(--pp-surface); }
+.pp-row:hover, .pp-row.is-hover { background: var(--pp-canvas); }
+.pp-row[aria-current="true"] { background: var(--pp-selected-surface); box-shadow: inset 3px 0 0 var(--pp-primary); }
+.pp-row-title { color: var(--pp-text-primary); background: none; border: 0; text-align: left; font: inherit; padding: 0; cursor: pointer; }
+.pp-row-meta { font-size: 12px; line-height: 18px; color: var(--pp-text-secondary); }
+.pp-row.is-done .pp-row-title { text-decoration: line-through; color: var(--pp-text-secondary); }
+@media (max-width: 767px) { .pp-row-title { font-size: 16px; line-height: 24px; } } /* mobile primary task text >= 16px */
+.pp-row .is-overdue { color: var(--pp-danger); font-weight: 600; } /* always paired with the word "Overdue" */
+
+/* ---------- Priority tag: label always names quadrant and meaning ---------- */
+.pp-tag { display: inline-flex; align-items: center; gap: var(--pp-space-1); min-height: 24px; padding: 0 var(--pp-space-2);
+  border: 1px solid var(--pp-control-border); border-left-width: 3px; border-radius: 4px;
+  background: var(--pp-surface); color: var(--pp-text-primary); font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.pp-tag--q1, .pp-tag--q2 { border-left-color: var(--pp-primary); }
+.pp-tag--q3, .pp-tag--q4 { border-left-color: var(--pp-control-border); }
+.pp-tag--unknown { border-style: dashed; color: var(--pp-text-secondary); }
+
+/* ---------- Surfaces ---------- */
+.pp-card { background: var(--pp-surface); border: 1px solid var(--pp-divider); border-radius: var(--pp-radius-surface); padding: var(--pp-space-4); }
+.pp-panel-q { background: var(--pp-surface); border: 1px solid var(--pp-divider); border-radius: var(--pp-radius-surface); padding: var(--pp-space-4); }
+.pp-panel-q--edge-blue { border-left: 3px solid var(--pp-primary); }
+.pp-panel-q--edge-neutral { border-left: 3px solid var(--pp-control-border); }
+
+.pp-dialog { background: var(--pp-surface); border: 1px solid var(--pp-divider); border-radius: var(--pp-radius-dialog); padding: var(--pp-space-5); box-shadow: var(--pp-shadow-popover); max-width: 440px; }
+.pp-dialog h2 { margin: 0 0 var(--pp-space-2); font-size: 18px; line-height: 26px; }
+.pp-dialog-actions { display: flex; justify-content: flex-end; gap: var(--pp-space-2); margin-top: var(--pp-space-5); }
+
+.pp-drawer { background: var(--pp-surface); border-left: 1px solid var(--pp-divider); width: 320px; padding: var(--pp-space-5); }
+.pp-drawer--modal { box-shadow: var(--pp-shadow-popover); } /* only when it overlays content */
+
+.pp-toast { display: flex; align-items: center; gap: var(--pp-space-3); padding: var(--pp-space-3) var(--pp-space-4);
+  background: var(--pp-surface); color: var(--pp-text-primary); border: 1px solid var(--pp-control-border);
+  border-radius: var(--pp-radius-surface); box-shadow: var(--pp-shadow-popover); }
+.pp-toast--success { border-left: 3px solid var(--pp-success); }
+.pp-toast--error { border-left: 3px solid var(--pp-danger); }
+.pp-toast--warning { border-left: 3px solid var(--pp-warning); }
+
+/* ---------- Navigation ---------- */
+.pp-sidebar { width: 224px; background: var(--pp-sidebar); border-right: 1px solid var(--pp-divider); padding: var(--pp-space-3); }
+.pp-nav-item { display: flex; align-items: center; gap: var(--pp-space-3); min-height: var(--pp-control-h); padding: 0 var(--pp-space-3);
+  border-radius: var(--pp-radius-control); color: var(--pp-text-primary); text-decoration: none; }
+.pp-nav-item:hover { background: var(--pp-canvas); }
+.pp-nav-item[aria-current="page"] { background: var(--pp-selected-surface); font-weight: 600; box-shadow: inset 3px 0 0 var(--pp-primary); }
+.pp-link { color: var(--pp-primary); text-decoration: underline; }
