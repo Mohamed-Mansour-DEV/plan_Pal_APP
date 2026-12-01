@@ -1,3 +1,4 @@
+import { useIdentity } from '../features/identity/IdentityContext';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { APP_ROUTES, SAMPLE_LISTS, activeNavTarget, mobileTabs, navByGroup, pageTitle } from '../shell/routes';
@@ -73,6 +74,7 @@ function AddTaskForm({ onDone }: { onDone: (title: string | null) => void }) {
 }
 
 export function AppShell() {
+  const { session } = useIdentity();
   const { pathname } = useLocation();
   const [addOpen, setAddOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -123,7 +125,7 @@ export function AppShell() {
             <span className="sh-grow" />
             <Link className="sh-search" to="/tasks" aria-label="Search tasks"><Icon name="search" /><span>Search tasks</span></Link>
             <button type="button" className="pp-btn pp-btn--primary sh-add-head" onClick={api.openAddTask}><Icon name="plus" />Add task</button>
-            <Link className="sh-avatar" to="/account" aria-label="Account">AK</Link>
+            <Link className="sh-avatar" to="/account" aria-label="Account">{session?.user.email?.slice(0, 2).toUpperCase() ?? '?'}</Link>
           </header>
           <main id="main" ref={mainRef} tabIndex={-1} className="sh-main"><Outlet /></main>
           <button type="button" className="pp-btn pp-btn--primary sh-fab" onClick={api.openAddTask}><Icon name="plus" />Add task</button>

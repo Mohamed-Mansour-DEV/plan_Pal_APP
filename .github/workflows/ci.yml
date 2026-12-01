@@ -52,6 +52,8 @@ jobs:
       - run: npm run db:migrate
       - run: npm run db:seed
       - run: npm run test:integration
+      - name: Verify DC-007 profile persistence and ownership
+        run: npm run test:profile:db
       - name: Verify DC-003 owner boundaries on isolated PostgreSQL
         run: npm run test:identity:db
       - name: Verify DC-002 migrations and invariants on an isolated database

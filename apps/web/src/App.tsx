@@ -1,3 +1,5 @@
+import { AuthScreen } from './features/identity/AuthScreen';
+import { ProfilePage } from './features/identity/ProfilePage';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { PlainPage } from './features/PlainPage';
@@ -9,8 +11,9 @@ export function App() {
     <Routes>
       <Route path="/" element={<Navigate to={DEFAULT_ROUTE_PATH} replace />} />
       {PLAIN_ROUTES.map((r) => (
-        <Route key={r.id} path={r.path} element={<PlainPage kind={r.id} />} />
+        <Route key={r.id} path={r.path} element={r.id === 'onboarding' ? <ProfilePage onboarding /> : <AuthScreen />} />
       ))}
+      <Route path='/auth/recovery' element={<AuthScreen />} />
       <Route element={<AppShell />}>
         {APP_ROUTES.map((r) => (
           <Route key={r.id} path={r.path} element={<RoutePage route={r} />} />

@@ -14,6 +14,7 @@ export function reportBackgroundDatabaseError(error: unknown) {
 }
 
 export type DatabaseDependency = Readonly<{
+  transaction?<T>(run: (client: pg.PoolClient) => Promise<T>): Promise<T>;
   ping(): Promise<void>;
   close(): Promise<void>;
   ownsResource?(identity: Identity, kind: OwnedResource, id: string): Promise<boolean>;
@@ -30,6 +31,23 @@ export class PostgresDatabase implements DatabaseDependency {
       application_name: 'planpal-api',
     });
     this.#pool.on('error', reportBackgroundDatabaseError);
+  }
+
+  async transaction<T>(run: (client: pg.PoolClient) => Promise<T>) {
+    const client = await this.#pool.connect();
+    let discard = false;
+    try {
+      await client.query('BEGIN');
+      const result = await run(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      try { await client.query('ROLLBACK'); }
+      catch { discard = true; }
+      throw error;
+    } finally {
+      client.release(discard);
+    }
   }
 
   async ping() {

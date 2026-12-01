@@ -7,6 +7,7 @@ const viteCli = path.join(root, 'node_modules/vite/bin/vite.js');
 const playwrightCli = path.join(root, 'node_modules/@playwright/test/cli.js');
 const server = spawn(process.execPath, [viteCli, '--config', 'apps/web/vite.config.ts', '--host', '127.0.0.1'], {
   cwd: root,
+  env: { ...process.env, VITE_SUPABASE_URL: 'https://dc007-auth.example.test', VITE_SUPABASE_PUBLISHABLE_KEY: 'test-only-publishable-key' },
   windowsHide: true,
   stdio: ['ignore', 'pipe', 'pipe'],
 });

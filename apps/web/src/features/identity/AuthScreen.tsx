@@ -1,15 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import type { Session } from '@supabase/supabase-js';
+import { Link, useLocation } from 'react-router-dom';
+import { useIdentity } from './IdentityContext';
 import { authClient, authEvents, authStorage, authStorageKey } from './client';
 import { signOutOnDevice } from './logout';
-import { AccountSession } from './session';
+
 
 type Mode = 'signin' | 'signup' | 'recovery' | 'password';
 export function AuthScreen() {
-  const cache = useQueryClient();
-  const [session, setSession] = useState<Session | null>(null);
-  const [account] = useState(() => new AccountSession(cache, setSession));
+  const { session, account, recovering } = useIdentity();
+  const location = useLocation();
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,14 +17,10 @@ export function AuthScreen() {
   const [error, setError] = useState('');
   const [verified, setVerified] = useState(false);
   useEffect(() => {
-    if (!authClient) return;
-    const unsubscribe = authEvents.subscribe((value, recovering) => {
-      setVerified(false); setPassword(''); account.accept(value);
-      if (recovering) setMode('password');
-      if (!value) { setEmail(''); setMode('signin'); }
-    });
-    return () => { unsubscribe(); account.clear(); };
-  }, [account]);
+    setPassword(''); setError(''); setMessage('');
+    if (recovering) setMode('password');
+    else setMode(location.pathname === '/sign-up' ? 'signup' : location.pathname === '/reset-password' ? 'recovery' : 'signin');
+  }, [location.pathname, recovering]);
   useEffect(() => {
     if (!session) return;
     let active = true;
@@ -52,7 +47,7 @@ export function AuthScreen() {
         if (result.error) throw new Error();
       } else if (mode === 'signup') {
         account.allowSignIn();
-        const result = await authClient.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
+        const result = await authClient.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + '/sign-in' } });
         if (result.error) throw new Error();
         setMessage('Check your email to confirm your account before signing in.');
       } else if (mode === 'recovery') {
@@ -83,7 +78,7 @@ export function AuthScreen() {
       {session && mode !== 'password' ? <>
         <p className="eyebrow">YOUR ACCOUNT</p><h1 id="identity-title">{verified ? 'You’re signed in' : 'Verifying your account'}</h1>
         <p>{verified ? session.user.email : 'Please wait while we check your session.'}</p>
-        {verified && <p>Your private planning workspace will be available as planning features are added.</p>}
+        {verified && <Link className='pp-btn pp-btn--primary' to='/onboarding'>Continue to planning profile</Link>}
         {error && <p role="alert" className="error">{error}</p>}
         <button onClick={() => { void signOut(); }}>Sign out</button>
       </> : <>

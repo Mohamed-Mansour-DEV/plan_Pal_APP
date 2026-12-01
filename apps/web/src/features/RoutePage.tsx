@@ -1,3 +1,5 @@
+import { ProfilePage } from './identity/ProfilePage';
+import { Link as ProfileLink } from 'react-router-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Banner, EmptyState, LoadingRows } from '../components/Parts';
 import { SAMPLE_LISTS, parsePageState, type RouteDef } from '../shell/routes';
@@ -33,6 +35,8 @@ export function RoutePage({ route }: { route: RouteDef }) {
   const shell = useShell();
   const { listId, taskId } = useParams();
   const state = parsePageState(params.get('state'));
+
+  if (route.id === 'account') return <ProfilePage />;
 
   let title = route.title;
   let empty = route.empty;
@@ -74,7 +78,7 @@ export function RoutePage({ route }: { route: RouteDef }) {
       {state === 'offline' && <Banner kind="warn">You are offline. Changes are saved on this device and will sync later.</Banner>}
       {state === 'loading' ? <LoadingRows /> : (
         <>
-          {route.id === 'settings' && <AppearanceCard />}
+          {route.id === 'settings' && <><AppearanceCard /><ProfileLink className='pp-btn' to='/account'>Planning profile</ProfileLink><ProfileLink className='pp-btn' to='/sign-in'>Account and sign out</ProfileLink></>}
           {(route.id !== 'settings') && (
             <EmptyState title={empty.title} text={empty.text}>
               {empty.actions.filter((label) => !(showSchedule && label === 'Build schedule')).map((label, i) => {
