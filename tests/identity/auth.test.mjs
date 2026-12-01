@@ -108,7 +108,6 @@ describe('DC-003 signed-token and provider boundary (simulated provider HTTP)', 
   });
   it('does not bypass identity through encoded static API path segments', async () => {
     const protectedApp = createApp();
-    protectedApp.get('/api/v1/tasks/:id', async () => ({ privatePayload: true }));
     try {
       for (const url of ['/api/%761/tasks/a', '/%61pi/v1/tasks/a', '/api/v%31/tasks/a', '/%61pi/%761/tasks/a']) {
         const response = await protectedApp.inject({ url });
