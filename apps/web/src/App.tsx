@@ -11,7 +11,7 @@ export function App() {
     <Routes>
       <Route path="/" element={<Navigate to={DEFAULT_ROUTE_PATH} replace />} />
       {PLAIN_ROUTES.map((r) => (
-        <Route key={r.id} path={r.path} element={r.id === 'onboarding' ? <ProfilePage onboarding /> : <AuthScreen />} />
+        <Route key={r.id} path={r.path} element={r.id === 'onboarding' ? <main id="main" className="sh-plain"><ProfilePage onboarding /></main> : <AuthScreen />} />
       ))}
       <Route path='/auth/recovery' element={<AuthScreen />} />
       <Route element={<AppShell />}>

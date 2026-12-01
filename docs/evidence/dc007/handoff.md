@@ -6,7 +6,7 @@ Task and implementer — DC-007, Arda Fuat Gürel, group B. Source reviewer A. R
 
 GET/PATCH /api/v1/me persists the verified account's goals, responsibilities, timezone and planning gap. Versions protect concurrent edits. Semantic changes increment context_version and mark classified results stale. Reordered or identical context leaves versions unchanged. The exported readOwnedProfile service supplies owned context for subsequent classifier integration.
 
-The profile editor is connected to DC-006 at /account and from Settings. /onboarding offers optional context and Free continuation. Skipped context is sent explicitly as empty arrays. Referenced goals omitted from an edit are retained as inactive history, preserving existing task references. Active entries are limited to five per category. An invalid timezone, invalid gap, duplicate IDs and another account's context IDs are rejected.
+The profile editor is connected to DC-006 at /account and from Settings. /onboarding offers optional context and Free continuation. Skip omits context fields so existing goals and responsibilities are preserved. New profiles start with empty context arrays. Referenced goals omitted from an edit are retained as inactive history, preserving existing task references. Active entries are limited to five per category. An invalid timezone, invalid gap, duplicate IDs and another account's context IDs are rejected.
 
 The shared identity provider clears private query and form state on logout/account changes. The shell's auth pages use the managed DC-003 implementation. Identity styles use the existing shared tokens.
 
@@ -23,7 +23,7 @@ Use the existing DC-001 migration runner and migrations 001 then 002. DC-007 add
 ## Verification on 1 December 2026
 
 - npm run test:profile:db — 10 checks against an empty disposable local PostgreSQL database passed. The local invocation loaded the already configured ignored environment file with Node --env-file.
-- npm run test:e2e — 7 Chromium checks passed. The four profile cases cover save/reload, explicit skip, conflict input preservation/reload, and logout/sign-in persistence. Widths 390, 768 and 1440 have no horizontal page overflow. Light and dark screenshots are adjacent.
+- npm run test:e2e — 7 Chromium checks passed. The four profile cases cover save/reload, skip preserving existing context, conflict input preservation/reload, and logout/sign-in persistence. Widths 390, 768 and 1440 have no horizontal page overflow. Light and dark screenshots are adjacent.
 - npm test — 33 foundation/shell checks passed.
 - npm run test:identity — 68 checks passed.
 - npm run test:identity:db — 35 PostgreSQL ownership boundary checks passed.
