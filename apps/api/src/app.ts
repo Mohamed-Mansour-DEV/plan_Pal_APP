@@ -1,3 +1,4 @@
+import { registerTasks } from './modules/domain/tasks.js';
 import { registerProfiles } from './modules/domain/profiles.js';
 import { DomainError, invalid } from './modules/domain/http.js';
 import Fastify from 'fastify';
@@ -10,6 +11,7 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
   const app = Fastify({ logger: false });
   registerIdentity(app, dependencies.identity, dependencies.allowedOrigins ?? [], database);
   registerProfiles(app, database);
+  registerTasks(app, database);
   app.addHook('onClose', async () => database.close());
   app.setNotFoundHandler(async (request, reply) => reply.code(404).send({
     error: { code: 'NOT_FOUND', message: 'Resource not found.', requestId: request.id },
