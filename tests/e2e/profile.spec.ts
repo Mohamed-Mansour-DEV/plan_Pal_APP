@@ -32,8 +32,19 @@ test('saves profile fields in the shell and reloads persisted form data', async 
   await page.getByLabel('goal 1',{exact:true}).fill('Study calculus');
   await page.getByRole('button',{name:'Add responsibility',exact:true}).click();
   await page.getByLabel('responsibility 1',{exact:true}).fill('Family');
+  const feedback = page.locator('.profile-feedback').getByRole('status');
+  await expect(feedback).toBeAttached();
+  await expect(page.getByRole('button',{name:'Remove goal 1',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Add goal',exact:true}).click();
+  await page.getByRole('button',{name:'Remove goal 2',exact:true}).click();
+  const gap = page.getByLabel('Gap between tasks in minutes');
+  await gap.fill('');
   await page.getByRole('button',{name:'Save planning profile',exact:true}).click();
-  await expect(page.getByText('Planning profile saved.',{exact:true})).toBeVisible();
+  await expect(gap).toHaveValue('');
+  expect(profile.version).toBe(1);
+  await gap.fill('20');
+  await page.getByRole('button',{name:'Save planning profile',exact:true}).click();
+  await expect(feedback).toHaveText('Planning profile saved.');
   await page.reload();
   await expect(page.getByLabel('goal 1',{exact:true})).toHaveValue('Study calculus');
   await expect(page.getByLabel('responsibility 1',{exact:true})).toHaveValue('Family');
@@ -50,22 +61,33 @@ test('saves profile fields in the shell and reloads persisted form data', async 
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await page.screenshot({path:'test-results/profile-dark.png',fullPage:true});
 });
-test('skips context explicitly and continues to the free workspace', async ({ page }) => {
+test('skipping onboarding preserves previously saved context', async ({ page }) => {
   await signedIn(page);
   let skipped = false;
+  let profile = {
+    ...blank,
+    goals: [{id:owner,title:'Saved goal',description:null,active:true}],
+    responsibilities: [{id:owner,title:'Saved responsibility',description:null,active:true}],
+  };
   await page.route('**/api/v1/me',async route=>{
     if (route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON() as Record<string, unknown>;
-      expect(body.goals).toEqual([]);
-      expect(body.responsibilities).toEqual([]);
+      expect(body).not.toHaveProperty('goals');
+      expect(body).not.toHaveProperty('responsibilities');
+      profile = {...profile,...body};
       skipped = true;
     }
-    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(blank)});
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(profile)});
   });
   await page.goto('/onboarding');
+  await expect(page.getByRole('main').getByRole('heading',{name:'Set up your planning profile'})).toBeVisible();
+  await page.getByLabel('goal 1',{exact:true}).fill('Unsaved goal');
   await page.getByRole('button',{name:'Skip goals and responsibilities'}).click();
   await expect(page).toHaveURL(/\/today$/);
   expect(skipped).toBe(true);
+  await page.goto('/account');
+  await expect(page.getByLabel('goal 1',{exact:true})).toHaveValue('Saved goal');
+  await expect(page.getByLabel('responsibility 1',{exact:true})).toHaveValue('Saved responsibility');
 });
 test('preserves unsaved input on conflict and reloads only on request',async ({page})=>{
   await signedIn(page);

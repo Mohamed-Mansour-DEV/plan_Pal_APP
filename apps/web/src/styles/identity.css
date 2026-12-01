@@ -1,25 +1,25 @@
-* { box-sizing: border-box; }
-
 .identity-page { max-width: 480px; padding: 48px 24px; margin-inline: auto; }
 .brand { display: flex; align-items: center; gap: 12px; width: fit-content; margin-bottom: 32px; font-size: 22px; font-weight: 600; text-decoration: none; color: var(--pp-text-primary); }
-.brand-mark { display: grid; place-items: center; height: 36px; width: 36px; border-radius: 6px; background: var(--pp-primary); color: var(--pp-primary-on-fill); font-size: 22px; }
-.identity-panel { background: var(--pp-surface); border: 1px solid var(--pp-divider); border-radius: 8px; padding: 32px; }
+.brand-mark { display: grid; place-items: center; height: 36px; width: 36px; border-radius: var(--pp-radius-control); background: var(--pp-primary); color: var(--pp-primary-on-fill); font-size: 22px; }
+.identity-panel { background: var(--pp-surface); border: 1px solid var(--pp-divider); border-radius: var(--pp-radius-surface); padding: 32px; }
 .eyebrow { color: var(--pp-text-secondary); font-size: 12px; letter-spacing: .08em; font-weight: 600; margin: 0 0 12px; }
 .identity-panel h1 { font-size: 28px; line-height: 36px; font-weight: 600; margin: 0 0 12px; }
 .identity-panel p { font-size: 14px; line-height: 22px; overflow-wrap: anywhere; }
 .intro { color: var(--pp-text-secondary); margin: 0 0 24px; }
 .identity-panel form { display: grid; gap: 20px; }
 .identity-panel label { display: grid; gap: 8px; font-size: 14px; font-weight: 500; }
-.identity-panel input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--pp-control-border); border-radius: 6px; font: inherit; font-size: 16px; background: var(--pp-surface); color: var(--pp-text-primary); }
+.identity-panel input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--pp-control-border); border-radius: var(--pp-radius-control); font: inherit; font-size: 16px; background: var(--pp-surface); color: var(--pp-text-primary); }
 .identity-panel input::placeholder { color: var(--pp-text-secondary); }
-.identity-panel button { min-height: 44px; padding: 10px 16px; border: 1px solid transparent; border-radius: 6px; background: var(--pp-primary); color: var(--pp-primary-on-fill); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.identity-panel button { min-height: 44px; padding: 10px 16px; border: 1px solid transparent; border-radius: var(--pp-radius-control); background: var(--pp-primary); color: var(--pp-primary-on-fill); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .identity-panel button:hover:not(:disabled) { background: var(--pp-primary); }
 .identity-panel button:disabled { background: var(--pp-divider); color: var(--pp-text-secondary); cursor: not-allowed; }
 .identity-panel .text-button { background: transparent; color: var(--pp-primary); padding: 6px 0; font-weight: 500; text-align: left; }
 .identity-panel .text-button:hover:not(:disabled) { background: transparent; text-decoration: underline; }
 .identity-panel nav { display: grid; gap: 4px; margin-top: 16px; font-size: 14px; }
-.notice { background: var(--pp-selected-surface); color: var(--pp-text-primary); border-left: 3px solid var(--pp-primary); padding: 12px; border-radius: 4px; }
+.notice { background: var(--pp-selected-surface); color: var(--pp-text-primary); border-left: 3px solid var(--pp-primary); padding: 12px; border-radius: var(--pp-radius-control); }
 .error { color: var(--pp-danger); }
 .hint, .identity-footer { font-size: 12px; color: var(--pp-text-secondary); font-weight: 400; }
 .identity-footer { text-align: center; margin-top: 24px; }
 @media (max-width: 480px) { .identity-page { padding: 24px 16px; } .identity-panel { padding: 24px; } .identity-panel button { min-height: 48px; font-size: 16px; } }
+
+.profile-feedback > :not(:empty) { margin-block-start: var(--pp-space-2); }
