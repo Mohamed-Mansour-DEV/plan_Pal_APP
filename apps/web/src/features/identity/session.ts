@@ -1,0 +1,47 @@
+import type { QueryClient } from '@tanstack/react-query';
+import type { Session } from '@supabase/supabase-js';
+
+export class AccountSession {
+  #session: Session | null = null;
+  #epoch = 0;
+  #locked = false;
+  readonly #requests = new Set<AbortController>();
+  constructor(private readonly cache: QueryClient, private readonly changed: (session: Session | null) => void) {}
+  get current() { return this.#session; }
+  allowSignIn() { this.#locked = false; }
+  accept(session: Session | null) {
+    if (this.#locked && session) return;
+    // Late responses must never repopulate another account's UI/cache.
+    if (session?.access_token !== this.#session?.access_token || session?.user.id !== this.#session?.user.id) this.clear();
+    this.#session = session;
+    this.changed(session);
+  }
+  clear() {
+    this.#epoch++;
+    for (const request of this.#requests) request.abort();
+    this.#requests.clear();
+    void this.cache.cancelQueries();
+    this.cache.clear();
+    this.#session = null;
+    this.changed(null);
+  }
+  signOut() { this.#locked = true; this.clear(); }
+  async request(path: string, init: RequestInit = {}) {
+    if (!this.#session || this.#locked) throw new Error('Sign in to continue.');
+    if (!path.startsWith('/api/v1/') || path.includes('..')) throw new Error('Invalid API path.');
+    const epoch = this.#epoch;
+    const controller = new AbortController();
+    this.#requests.add(controller);
+    try {
+      const headers = new Headers(init.headers);
+      headers.set('Authorization', `Bearer ${this.#session.access_token}`);
+      const response = await fetch(path, { ...init, headers, cache: 'no-store', signal: controller.signal, redirect: 'error' });
+      if (epoch !== this.#epoch) throw new Error('Account changed.');
+      if (response.status === 401) { this.signOut(); throw new Error('Your session has expired. Please sign in again.'); }
+      if (!response.ok) throw new Error(response.status === 503 ? 'Sign-in service is unavailable. Try again later.' : 'The request could not be completed.');
+      const data: unknown = response.status === 204 ? null : await response.json();
+      if (epoch !== this.#epoch) throw new Error('Account changed.');
+      return data;
+    } finally { this.#requests.delete(controller); }
+  }
+}

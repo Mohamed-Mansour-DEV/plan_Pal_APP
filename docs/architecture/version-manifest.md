@@ -35,3 +35,7 @@ Other direct pins are in the root and workspace manifests. The generated lockfil
 - CI workflow and deliberate failing-test mechanism are implemented. GitHub Actions recorded the required red proof for commit `c80e5d6`; two later passing job URLs supplied by the independent reviewer are recorded in the [CI verification evidence](../evidence/dc001/ci-verification-2026-11-07.md). The latest review-fix commit still requires its own green run before merge.
 
 Erny must update this manifest with actual tested results and source/build IDs before claiming the complete DC-001 outcome. This document does not grant publication or live provider spending authorization.
+
+## DC-003 local dependency additions (8 November 2026)
+
+Pinned jose 6.2.15, @fastify/cors 11.4.1 and @supabase/supabase-js 2.119.0 using npm registry metadata. Existing Node/Fastify/React/TypeScript versions are preserved. Clean install, compilation, lint and local identity boundary checks passed; actual managed-provider compatibility/recovery remains pending provider configuration and reviewer acceptance. No live provider access or model gate is claimed by this addition.

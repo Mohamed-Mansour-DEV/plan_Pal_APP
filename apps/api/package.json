@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "fastify": "5.12.8",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "@fastify/cors": "11.4.1",
+    "jose": "6.2.15"
   }
 }

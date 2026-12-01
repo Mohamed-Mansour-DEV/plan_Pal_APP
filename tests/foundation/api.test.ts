@@ -15,10 +15,10 @@ it('does not report readiness when the database dependency is unavailable', asyn
   expect(response.statusCode).toBe(503);
   expect(response.json()).toEqual({ status: 'not_ready', pending: ['database'] });
 });
-it('does not expose a fake task API and returns the shared not-found envelope', async () => {
+it('requires identity before exposing a private task route', async () => {
   const response = await app().inject({ method: 'GET', url: '/api/v1/tasks' });
-  expect(response.statusCode).toBe(404);
-  expect(response.json()).toEqual({ error: { code: 'NOT_FOUND', message: 'Resource not found.', requestId: expect.any(String) } });
+  expect(response.statusCode).toBe(401);
+  expect(response.json()).toEqual({ error: { code: 'UNAUTHENTICATED', message: 'Sign in to continue.', requestId: expect.any(String) } });
 });
 it('redacts internal failure details from API responses', async () => {
   const instance = app();

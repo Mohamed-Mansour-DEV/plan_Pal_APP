@@ -1,4 +1,6 @@
 import pg from 'pg';
+import { ownsResource, type OwnedResource } from './modules/identity/ownership.js';
+import type { Identity } from './modules/identity/auth.js';
 
 const { Pool } = pg;
 
@@ -14,6 +16,7 @@ export function reportBackgroundDatabaseError(error: unknown) {
 export type DatabaseDependency = Readonly<{
   ping(): Promise<void>;
   close(): Promise<void>;
+  ownsResource?(identity: Identity, kind: OwnedResource, id: string): Promise<boolean>;
 }>;
 
 export class PostgresDatabase implements DatabaseDependency {
@@ -31,6 +34,10 @@ export class PostgresDatabase implements DatabaseDependency {
 
   async ping() {
     await this.#pool.query('SELECT 1');
+  }
+
+  async ownsResource(identity: Identity, kind: OwnedResource, id: string) {
+    return ownsResource(this.#pool, identity, kind, id);
   }
 
   async close() {

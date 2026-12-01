@@ -43,6 +43,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - name: Verify DC-003 identity boundaries with a simulated provider
+        run: npm run test:identity
       - name: Check generated DC-002 contracts
         run: npm run contracts:check
       - name: Validate DC-002 request and response examples
@@ -50,6 +52,8 @@ jobs:
       - run: npm run db:migrate
       - run: npm run db:seed
       - run: npm run test:integration
+      - name: Verify DC-003 owner boundaries on isolated PostgreSQL
+        run: npm run test:identity:db
       - name: Verify DC-002 migrations and invariants on an isolated database
         run: npm run test:contracts:db
       - name: Install the pinned Playwright Chromium build
