@@ -1,0 +1,13 @@
+
+> plan-pal@0.0.0 test:e2e
+> node scripts/run-e2e.mjs
+
+
+Running 2 tests using 1 worker
+
+  ok 1 [chromium] › tests\e2e\foundation.spec.ts:3:1 › loads the PlanPal web foundation in a real browser (1.3s)
+  ok 2 [chromium] › tests\e2e\foundation.spec.ts:11:1 › offers a recovery path for an unknown route (1.2s)
+
+  2 passed (4.5s)
+(node:27660) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)

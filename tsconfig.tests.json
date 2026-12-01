@@ -3,8 +3,21 @@
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "noEmit": true
   },
-  "include": ["tests/foundation/**/*.ts", "apps/api/src/**/*.ts", "apps/web/src/shell/routes.ts", "vitest.config.ts"]
+  "include": [
+    "tests/foundation/**/*.ts",
+    "tests/integration/**/*.ts",
+    "tests/e2e/**/*.ts",
+    "tests/ci/**/*.ts",
+    "apps/api/src/**/*.ts",
+    "vitest.config.ts",
+    "vitest.integration.config.ts",
+    "vitest.failure-proof.config.ts",
+    "playwright.config.ts",
+    "apps/web/src/shell/routes.ts"
+  ]
 }

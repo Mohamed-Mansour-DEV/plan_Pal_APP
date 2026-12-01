@@ -1,3 +1,4 @@
+import { IdentityProvider } from './features/identity/IdentityContext';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
@@ -24,8 +25,9 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <App />
+        <IdentityProvider><App /></IdentityProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,
 );
+import './styles/identity.css';

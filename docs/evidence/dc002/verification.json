@@ -1,0 +1,50 @@
+{
+  "task": "DC-002",
+  "checkedAt": "2026-11-08T11:53:15.121Z",
+  "sourceCommit": "68c68b667cace1910bba1e3d62ae0cb8ac66f09b",
+  "branch": "arda-dc-002-integration",
+  "node": "v24.21.0",
+  "platform": "win32",
+  "commands": [
+    {
+      "command": "npm ci --no-fund",
+      "exitCode": 0,
+      "status": "passed"
+    },
+    {
+      "command": "npm run build",
+      "exitCode": 0,
+      "status": "passed"
+    },
+    {
+      "command": "npm run typecheck",
+      "exitCode": 0,
+      "status": "passed"
+    },
+    {
+      "command": "npm run lint",
+      "exitCode": 0,
+      "status": "passed"
+    },
+    {
+      "command": "npm run contracts:check",
+      "exitCode": 0,
+      "status": "passed"
+    },
+    {
+      "command": "npm run test:contracts",
+      "exitCode": 0,
+      "status": "passed"
+    },
+    {
+      "command": "npm run test:contracts:db",
+      "exitCode": 0,
+      "status": "passed"
+    }
+  ],
+  "allPassed": true,
+  "checkoutRemoved": true,
+  "independentReview": "pending",
+  "lockfileSha256": "38ae695cb07539834adcffcf7d11fb45c05602bd9af435a731ebad9f9d1b2382",
+  "finishedAt": "2026-11-08T11:53:47.954Z"
+}

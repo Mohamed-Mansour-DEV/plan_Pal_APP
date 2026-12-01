@@ -1,0 +1,169 @@
+{
+  "task": "DC-002",
+  "kind": "dc001-runner-integration",
+  "startedAt": "2026-11-08T11:53:43.740Z",
+  "migrationSha256": "9ec983b37cbb2ee76068c6de6c47cf7fa782b0775cb1056660a4809e0bab3f8e",
+  "fixtureSha256": "f0782a536ad4e5dcd1f813259314f0c5df6b460b3253d9986574a977185c0233",
+  "checks": [
+    {
+      "label": "migration applies transactionally on an empty database",
+      "status": "passed"
+    },
+    {
+      "label": "fixtures load two synthetic owners, four quadrants and unresolved/stale data",
+      "status": "passed"
+    },
+    {
+      "label": "Inbox created for both owners and used by title-only inserts",
+      "status": "passed"
+    },
+    {
+      "label": "whitespace-only title rejected",
+      "status": "passed"
+    },
+    {
+      "label": "tab-only title rejected",
+      "status": "passed"
+    },
+    {
+      "label": "duration below 15 rejected",
+      "status": "passed"
+    },
+    {
+      "label": "duration above 480 rejected",
+      "status": "passed"
+    },
+    {
+      "label": "zero version rejected",
+      "status": "passed"
+    },
+    {
+      "label": "invalid timezone rejected",
+      "status": "passed"
+    },
+    {
+      "label": "gap beyond 60 rejected",
+      "status": "passed"
+    },
+    {
+      "label": "foreign list reference rejected",
+      "status": "passed"
+    },
+    {
+      "label": "foreign goal reference rejected",
+      "status": "passed"
+    },
+    {
+      "label": "Inbox deletion rejected",
+      "status": "passed"
+    },
+    {
+      "label": "Inbox archive rejected",
+      "status": "passed"
+    },
+    {
+      "label": "quadrant with unknown importance rejected",
+      "status": "passed"
+    },
+    {
+      "label": "incorrect quadrant mapping rejected",
+      "status": "passed"
+    },
+    {
+      "label": "known booleans cannot silently lose quadrant",
+      "status": "passed"
+    },
+    {
+      "label": "classified state requires resolved priority",
+      "status": "passed"
+    },
+    {
+      "label": "foreign task scheduling rejected",
+      "status": "passed"
+    },
+    {
+      "label": "one block per task enforced",
+      "status": "passed"
+    },
+    {
+      "label": "conflicting block fixture rejected",
+      "status": "passed"
+    },
+    {
+      "label": "overlapping availability rejected",
+      "status": "passed"
+    },
+    {
+      "label": "empty interval rejected",
+      "status": "passed"
+    },
+    {
+      "label": "half-open adjacent schedule blocks and availability remain valid",
+      "status": "passed"
+    },
+    {
+      "label": "optimistic-write predicate rejects the stale fixture without modifying the task",
+      "status": "passed"
+    },
+    {
+      "label": "sixth active goal constraint",
+      "status": "passed"
+    },
+    {
+      "label": "sixth active goal is rejected while five are supported",
+      "status": "passed"
+    },
+    {
+      "label": "idempotency result can be persisted and read under the owner/key",
+      "status": "passed"
+    },
+    {
+      "label": "changed-payload duplicate owner/key cannot create a second record",
+      "status": "passed"
+    },
+    {
+      "label": "replay retention shorter than 24 hours rejected",
+      "status": "passed"
+    },
+    {
+      "label": "a different owner has an independent idempotency key namespace",
+      "status": "passed"
+    },
+    {
+      "label": "task delete cascades the scheduled block atomically",
+      "status": "passed"
+    },
+    {
+      "label": "nonempty list is protected by its owned task FK",
+      "status": "passed"
+    },
+    {
+      "label": "nonempty list requires reassignment before deletion",
+      "status": "passed"
+    },
+    {
+      "label": "successful job must contain a result",
+      "status": "passed"
+    },
+    {
+      "label": "retry count cannot exceed configured max attempts",
+      "status": "passed"
+    },
+    {
+      "label": "profile deletion can erase owned rows without preserving an orphan Inbox",
+      "status": "passed"
+    },
+    {
+      "label": "overlap exclusion holds across two concurrent database transactions",
+      "status": "passed"
+    },
+    {
+      "label": "concurrent context writers cannot admit a sixth active goal",
+      "status": "passed"
+    }
+  ],
+  "scratchDatabaseRemoved": true,
+  "dc001IntegrationVerified": true,
+  "postgresqlVersion": "18.6",
+  "finishedAt": "2026-11-08T11:53:46.312Z"
+}

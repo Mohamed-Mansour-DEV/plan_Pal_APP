@@ -15,9 +15,10 @@
 
 
  Test Files  3 passed (3)
-      Tests  17 passed (17)
-   Start at  21:54:12
-   Duration  2.34s (tests 83%, import 12%, transform 4%, worker 1%)
+      Tests  18 passed (18)
+   Start at  20:45:54
+   Duration  3.50s (tests 78%, import 16%, transform 5%, worker 1%)
 
-    Isolate  3 workers spawned · ~157ms startup each (spawn + environment, per file)
-             at least ~315ms faster with isolate: false — reuses workers across files instead of one per file
+    Isolate  3 workers spawned · ~265ms startup each (spawn + environment, per file)
+             at least ~530ms faster with isolate: false — reuses workers across files instead of one per file
+

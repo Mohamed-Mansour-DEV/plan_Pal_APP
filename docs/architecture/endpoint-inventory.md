@@ -1,0 +1,41 @@
+# DC-002 endpoint coverage
+
+All paths are relative to `/api/v1`. Generated from the contract definitions. Examples are synthetic.
+
+| Method | Path | Input schema | Success schema | Source |
+|---|---|---|---|---|
+| GET | /me | No body / empty query | 200 UserProfile | Section 8 |
+| PATCH | /me | ProfilePatch | 200 UserProfile | Section 8 |
+| POST | /tasks | TaskCreate | 201 Task | Section 8 |
+| GET | /tasks | TaskQuery | 200 TaskPage | Section 8 |
+| GET | /tasks/{id} | No body / empty query | 200 TaskDetail | Section 8 |
+| PATCH | /tasks/{id} | TaskPatch | 200 Task | Section 8 |
+| DELETE | /tasks/{id} | DeleteQuery | 204 No body | Section 8 |
+| POST | /tasks/{id}/classify | ClassifyRequest | 200 Classification | Section 8 |
+| POST | /tasks/{id}/clarify | ClarifyRequest | 200 ClarifyResult | Section 8 |
+| PATCH | /tasks/{id}/priority | PriorityPatch | 200 Classification | Section 8 |
+| GET | /availability | DateRange | 200 AvailabilityPage | Section 8 |
+| POST | /availability | AvailabilityCreate | 201 Availability | Section 8 |
+| DELETE | /availability/{id} | DeleteQuery | 204 No body | Section 8 |
+| GET | /schedule | DateRange | 200 SchedulePage | Section 8 |
+| POST | /schedule | ScheduleCreate | 201 ScheduleBlock | Section 8 |
+| PATCH | /schedule/{id} | SchedulePatch | 200 ScheduleBlock | Section 8 |
+| DELETE | /schedule/{id} | ScheduleDeleteQuery | 204 No body | Section 8 |
+| POST | /plans | PlanCreate | 200 PlanProposal | Section 8 |
+| POST | /plans/{id}/apply | PlanApply | 200 AppliedPlan | Section 8 |
+| POST | /transcriptions | TranscriptionUpload | 200 Transcription | Section 8 |
+| POST | /commands/interpret | CommandInterpret | 200 CommandDraft | Section 8 |
+| PATCH | /commands/{id} | CommandPatch | 200 CommandDraft | Section 8 |
+| POST | /commands/{id}/confirm | CommandConfirm | 200 CommandResult | Section 8 |
+| GET | /lists | No body / empty query | 200 ListPage | List additions |
+| POST | /lists | ListCreate | 201 List | List additions |
+| PATCH | /lists/{id} | ListPatch | 200 List | List additions |
+| DELETE | /lists/{id} | ListDeleteQuery | 204 No body | List additions |
+| GET | /jobs/{id} | No body / empty query | 200 Job | Section 18 |
+| DELETE | /jobs/{id} | No body / empty query | 200 Job | Section 18 |
+| GET | /consents | No body / empty query | 200 Consent | Section 18 |
+| PATCH | /consents | ConsentPatch | 200 Consent | Section 18 |
+| POST | /account/deletion | DeletionRequest | 202 DeletionReceipt | Section 18 |
+| POST | /account/deletion-requests | PublicDeletionRequest | 202 PublicDeletionAcknowledgment | Section 18 |
+| POST | /account/deletion-requests/verify | PublicDeletionVerify | 202 DeletionReceipt | Section 18 |
+| GET | /account/deletion-requests/{receipt_id} | No body / empty query | 200 DeletionReceipt | Section 18 |

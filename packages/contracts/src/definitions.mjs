@@ -1,0 +1,195 @@
+// Pure schema definitions. No API, database, provider or UI implementation.
+export const ref = name => ({ $ref: `#/$defs/${name}` });
+const str = (maxLength, minLength = 0) => ({ type: 'string', minLength, maxLength });
+const integer = (minimum, maximum) => ({ type: 'integer', minimum, ...(maximum === undefined ? {} : { maximum }) });
+const bool = { type: 'boolean' };
+const nullable = schema => ({ anyOf: [schema, { type: 'null' }] });
+const array = (items, maxItems, uniqueItems = false) => ({ type: 'array', items, ...(maxItems === undefined ? {} : { maxItems }), ...(uniqueItems ? { uniqueItems } : {}) });
+const values = (...items) => ({ enum: items });
+export const object = (properties, required = Object.keys(properties), extra = {}) => ({ type: 'object', properties, required, additionalProperties: false, ...extra });
+const uuid = { type: 'string', format: 'uuid' };
+const utc = { type: 'string', format: 'date-time', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$' };
+const version = integer(1);
+const expected = { expected_version: ref('Version') };
+const title = { ...str(120, 1), pattern: '^\\S(?:[\\s\\S]*\\S)?$' };
+const quadrant = values('Q1', 'Q2', 'Q3', 'Q4');
+const state = values('manual_required', 'pending', 'classified', 'needs_clarification', 'failed');
+const timestamps = { created_at: utc, updated_at: utc };
+const idOwner = { id: uuid, owner_id: uuid };
+const interval = { start_at: utc, end_at: utc };
+const ownedVersioned = { ...idOwner, version };
+const taskFields = {
+  title, notes: str(2000), duration_minutes: nullable(integer(15, 480)), due_at: nullable(utc),
+  goal_id: nullable(uuid), consequence: nullable(str(500)), list_id: uuid,
+};
+const editFields = { ...taskFields, status: values('open', 'completed') };
+const priorityProperties = { important: nullable(bool), urgent: nullable(bool), quadrant: nullable(quadrant) };
+const result = (kind, schema) => object({ kind: { const: kind }, value: schema });
+export const schemas = {
+  UUID: uuid, UTCInstant: utc, Version: version, Quadrant: quadrant, ClassificationState: state,
+  IdempotencyKey: { ...str(200, 1), pattern: '^[A-Za-z0-9._:-]+$' },
+  Timezone: { ...str(100, 1), description: 'IANA timezone verified server-side against the runtime timezone database; UTC allowed.' },
+  Goal: object({ id: uuid, title: { ...str(120, 1), pattern: '\\S' }, description: nullable(str(2000)), active: bool }),
+  Responsibility: object({ id: uuid, title: { ...str(120, 1), pattern: '\\S' }, description: nullable(str(2000)), active: bool }),
+  UserProfile: object({ owner_id: uuid, version, timezone: ref('Timezone'), goals: array(ref('Goal')), responsibilities: array(ref('Responsibility')), context_version: version, planning_gap_minutes: integer(0, 60) }),
+  ProfilePatch: object({ ...expected, timezone: ref('Timezone'), goals: array(ref('Goal')), responsibilities: array(ref('Responsibility')), planning_gap_minutes: integer(0, 60) }, ['expected_version'], { minProperties: 2 }),
+  List: object({ ...ownedVersioned, name: { ...str(80, 1), pattern: '^\\S(?:[\\s\\S]*\\S)?$' }, sort_order: integer(0), archived_at: nullable(utc), is_inbox: bool }),
+  ListCreate: object({ name: { ...str(80, 1), pattern: '^\\S(?:[\\s\\S]*\\S)?$' }, sort_order: integer(0) }, ['name']),
+  ListPatch: object({ ...expected, name: { ...str(80, 1), pattern: '^\\S(?:[\\s\\S]*\\S)?$' }, sort_order: integer(0), archived_at: nullable(utc) }, ['expected_version'], { minProperties: 2 }),
+  ListDeleteQuery: object({ ...expected, target_list_id: uuid, expected_target_version: version }, ['expected_version'], { dependentRequired: { target_list_id: ['expected_target_version'], expected_target_version: ['target_list_id'] } }),
+  Task: object({ ...ownedVersioned, ...taskFields, status: values('open', 'completed'), classification_status: state, ...timestamps, completed_at: nullable(utc) }),
+  TaskCreate: object(taskFields, ['title']),
+  TaskEditFields: object(editFields, [], { minProperties: 1 }),
+  TaskPatch: object({ ...expected, ...editFields }, ['expected_version'], { minProperties: 2 }),
+  TaskQuery: object({ status: values('open', 'completed'), q: str(200, 1), quadrant, list_id: uuid, limit: integer(1, 50), cursor: str(2048, 1) }, []),
+  TaskPage: object({ items: array(ref('Task'), 50), nextCursor: nullable(str(2048, 1)) }),
+  PriorityPatch: object({ ...expected, important: bool, urgent: bool, important_lock: bool, urgent_lock: bool, quadrant }, ['expected_version'], {
+    anyOf: [{ required: ['important'] }, { required: ['urgent'] }, { required: ['quadrant'] }, { required: ['important_lock'] }, { required: ['urgent_lock'] }],
+  }),
+  GoalMatch: object({ goal_id: uuid, reason: str(500, 1) }),
+  EvidenceFlag: object({ value: nullable(bool), evidence: nullable(str(2000, 1)) }, undefined, {
+    if: { properties: { value: { const: true } }, required: ['value'] }, then: { properties: { evidence: str(2000, 1) } },
+  }),
+  Evidence: object({ goal_matches: array(ref('GoalMatch'), 5), critical_obligation: ref('EvidenceFlag'), explicit_low_impact: ref('EvidenceFlag'), deadline_candidate: nullable(utc), time_sensitive_consequence: ref('EvidenceFlag'), duration_candidate_minutes: nullable(integer(15, 480)), ambiguities: array(str(500, 1)) }),
+  Classification: object({ task_id: uuid, ...priorityProperties, state, source: nullable(values('manual', 'evidence_policy')), explanation: str(2000), reason_codes: array(str(100, 1), undefined, true), evidence_refs: array(str(2000, 1)), policy_version: nullable(str(100, 1)), context_version: version, model_id: nullable(str(200, 1)), classified_at: nullable(utc), important_lock: bool, urgent_lock: bool, stale: bool, evidence: nullable(ref('Evidence')) }),
+  ClassifyRequest: object(expected),
+  ClarificationAnswer: object({ question_id: str(100, 1), answer: str(2000, 1) }),
+  ClarifyRequest: object({ ...expected, answers: { ...array(ref('ClarificationAnswer')), minItems: 1 } }),
+  TaskDetail: object({ task: ref('Task'), classification: ref('Classification'), block: nullable(ref('ScheduleBlock')) }),
+  ClarifyResult: object({ task: ref('Task'), classification: ref('Classification') }),
+  Availability: object({ ...ownedVersioned, ...interval }),
+  AvailabilityCreate: object(interval),
+  AvailabilityPage: object({ items: array(ref('Availability')) }),
+  DateRange: object({ from: utc, to: utc }),
+  DeleteQuery: object(expected),
+  ScheduleBlock: object({ ...ownedVersioned, task_id: uuid, ...interval, source: values('manual', 'auto'), locked: bool }),
+  ScheduleCreate: object({ task_id: uuid, ...interval, expected_task_version: version, expected_schedule_version: version, late_acknowledged: bool }, ['task_id', 'start_at', 'end_at', 'expected_task_version', 'expected_schedule_version']),
+  SchedulePatch: object({ ...expected, ...interval, expected_task_version: version, expected_schedule_version: version, locked: bool, late_acknowledged: bool }, ['expected_version', 'expected_task_version', 'expected_schedule_version'], { anyOf: [{ required: ['start_at', 'end_at'] }, { required: ['locked'] }], dependentRequired: { start_at: ['end_at'], end_at: ['start_at'] } }),
+  ScheduleDeleteQuery: object({ ...expected, expected_schedule_version: version }),
+  SchedulePage: object({ items: array(ref('ScheduleBlock')), schedule_version: version }),
+  EntityVersion: object({ id: uuid, version }),
+  InputVersions: object({ profile: version, context: version, schedule: version, tasks: array(ref('EntityVersion')), availability: array(ref('EntityVersion')) }),
+  Placement: object({ id: uuid, task_id: uuid, ...interval, explanation: str(2000, 1) }),
+  Unplaced: object({ task_id: uuid, reason: values('no_availability', 'insufficient_contiguous_time', 'deadline_infeasible', 'missing_duration', 'needs_clarification', 'excluded_quadrant'), explanation: str(2000, 1) }),
+  PlanCreate: object({ from: utc, to: utc, include_Q3: bool, include_Q4: bool, replan_task_ids: array(uuid, undefined, true) }, []),
+  PlanProposal: object({ ...ownedVersioned, input_versions: ref('InputVersions'), placements: array(ref('Placement')), unchanged_blocks: array(ref('ScheduleBlock')), unplaced: array(ref('Unplaced')), warnings: array(str(2000, 1)), expires_at: utc }),
+  PlanApply: object({ ...expected, selected_placement_ids: array(uuid, undefined, true), idempotency_key: ref('IdempotencyKey') }),
+  AppliedPlan: object({ proposal_id: uuid, blocks: array(ref('ScheduleBlock')), schedule_version: version }),
+  TranscriptionUpload: object({ audio: { type: 'string', format: 'binary', description: 'Multipart file bytes, not JSON/base64. Decode and enforce actual duration <=30 seconds and configured byte limits on server.' } }),
+  Transcription: object({ text: str(2000) }),
+  CommandInterpret: object({ text: str(2000, 1), timezone_hint: ref('Timezone') }, ['text']),
+  TargetTask: object({ task_id: uuid, expected_task_version: version }),
+  EditTaskAction: object({ task_id: uuid, expected_task_version: version, changes: ref('TaskEditFields') }),
+  UnscheduleAction: object({ block_id: uuid, expected_block_version: version, expected_schedule_version: version }),
+  RescheduleAction: object({ block_id: uuid, ...interval, expected_block_version: version, expected_task_version: version, expected_schedule_version: version, late_acknowledged: bool }, ['block_id', 'start_at', 'end_at', 'expected_block_version', 'expected_task_version', 'expected_schedule_version']),
+  CommandCandidate: object({ task_id: uuid, title, version }),
+  CommandQuestion: object({ id: str(100, 1), question: str(500, 1) }),
+  CommandDraft: object({ ...ownedVersioned, intent: nullable(values('create_task', 'edit_task', 'complete_task', 'reopen_task', 'schedule', 'reschedule', 'unschedule', 'generate_plan')), payload: {}, candidates: array(ref('CommandCandidate')), clarification_questions: array(ref('CommandQuestion')), expires_at: utc }),
+  CommandPatch: object({ ...expected, edited_payload: ref('ActionPayload'), selected_task_id: uuid }, ['expected_version'], { minProperties: 2 }),
+  CommandConfirm: object({ ...expected, idempotency_key: ref('IdempotencyKey') }),
+  CommandResult: { oneOf: [result('task', ref('Task')), result('block', ref('ScheduleBlock')), result('plan', ref('PlanProposal')), object({ kind: { const: 'unscheduled' }, task_id: uuid })] },
+  ExecutionRecord: object({ owner_id: uuid, idempotency_key: ref('IdempotencyKey'), payload_hash: { type: 'string', pattern: '^[a-f0-9]{64}$' }, result: { oneOf: [ref('AppliedPlan'), ref('CommandResult'), ref('DeletionReceipt')] }, created_at: utc }),
+  FieldError: object({ field: str(300, 1), message: str(500, 1) }),
+  ErrorEnvelope: object({ error: object({ code: values('UNAUTHENTICATED', 'NOT_FOUND', 'VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'QUOTA_EXHAUSTED', 'CONSENT_REQUIRED', 'PROVIDER_UNAVAILABLE', 'INTERNAL_ERROR'), message: str(1000, 1), fieldErrors: array(ref('FieldError')), requestId: str(200, 1), reset_at: utc }, ['code', 'message', 'requestId']) }),
+  Consent: object({ owner_id: uuid, version, ai_sharing: bool, document_version: str(100, 1), granted_at: nullable(utc), revoked_at: nullable(utc) }),
+  ConsentPatch: object({ ...expected, ai_sharing: bool, document_version: str(100, 1) }),
+  JobReference: object({ job_id: uuid, status_url: { type: 'string', pattern: '^/api/v1/jobs/[0-9a-fA-F-]{36}$' } }),
+  Job: object({ ...ownedVersioned, kind: values('classification', 'transcription', 'planning'), state: values('queued', 'running', 'succeeded', 'failed', 'cancelled'), source_version: version, context_version: version, attempt: integer(0), max_attempts: integer(1), result: nullable(ref('JobResult')), error: nullable(ref('ErrorEnvelope')), ...timestamps }),
+  JobResult: { oneOf: [result('classification', ref('Classification')), result('transcription', ref('Transcription')), result('planning', ref('PlanProposal'))] },
+  DeletionRequest: object({ reauthentication_token: str(4096, 1), idempotency_key: ref('IdempotencyKey') }),
+  PublicDeletionRequest: object({ email: { type: 'string', format: 'email', maxLength: 254 } }),
+  PublicDeletionVerify: object({ verification_token: str(4096, 1), idempotency_key: ref('IdempotencyKey') }),
+  PublicDeletionAcknowledgment: object({ message: { const: 'If the request is eligible, verification instructions will be sent.' } }),
+  DeletionReceipt: object({ receipt_id: uuid, state: values('requested', 'processing', 'completed'), requested_at: utc, completed_at: nullable(utc) }),
+};
+
+// JSON Schema cannot silently accept an inconsistent quadrant/boolean tuple.
+const mappings = [['Q1', true, true], ['Q2', true, false], ['Q3', false, true], ['Q4', false, false]];
+schemas.Classification.allOf = [
+  ...mappings.map(([q, important, urgent]) => ({
+    if: { properties: { quadrant: { const: q } }, required: ['quadrant'] },
+    then: { properties: { important: { const: important }, urgent: { const: urgent } } },
+  })),
+  { if: { properties: { quadrant: { type: 'null' } }, required: ['quadrant'] }, then: { anyOf: [{ properties: { important: { type: 'null' } } }, { properties: { urgent: { type: 'null' } } }] } },
+  { if: { properties: { state: { const: 'classified' } }, required: ['state'] }, then: { properties: { quadrant, source: values('manual', 'evidence_policy'), classified_at: utc } } },
+  { if: { properties: { state: { const: 'manual_required' } }, required: ['state'] }, then: { properties: { quadrant: { type: 'null' }, source: { type: 'null' } } } },
+];
+schemas.PriorityPatch.allOf = mappings.map(([q, important, urgent]) => ({
+  if: { properties: { quadrant: { const: q } }, required: ['quadrant'] }, then: { properties: { important: { const: important }, urgent: { const: urgent } } },
+}));
+const actions = {
+  create_task: 'TaskCreate', edit_task: 'EditTaskAction', complete_task: 'TargetTask', reopen_task: 'TargetTask',
+  schedule: 'ScheduleCreate', reschedule: 'RescheduleAction', unschedule: 'UnscheduleAction', generate_plan: 'PlanCreate',
+};
+schemas.ActionPayload = { anyOf: [...new Set(Object.values(actions))].map(ref) };
+schemas.CommandDraft.properties.payload = nullable(ref('ActionPayload'));
+schemas.CommandDraft.allOf = [
+  ...Object.entries(actions).map(([intent, name]) => ({ if: { properties: { intent: { const: intent } } }, then: { properties: { payload: nullable(ref(name)) } } })),
+  { if: { properties: { payload: { type: 'null' } } }, then: { properties: { clarification_questions: { minItems: 1 } } } },
+  { if: { properties: { intent: { type: 'null' } } }, then: { properties: { payload: { type: 'null' } } } },
+];
+schemas.Job.allOf = [
+  { if: { properties: { state: { const: 'succeeded' } } }, then: { properties: { result: ref('JobResult'), error: { type: 'null' } } }, else: { properties: { result: { type: 'null' } } } },
+  { if: { properties: { state: { const: 'failed' } } }, then: { properties: { error: ref('ErrorEnvelope') } }, else: { properties: { error: { type: 'null' } } } },
+  ...['classification', 'transcription', 'planning'].map(kind => ({ if: { properties: { kind: { const: kind }, state: { const: 'succeeded' } } }, then: { properties: { result: { properties: { kind: { const: kind } } } } } })),
+];
+
+schemas.Task.allOf = [
+  { if: { properties: { status: { const: 'completed' } } }, then: { properties: { completed_at: utc } }, else: { properties: { completed_at: { type: 'null' } } } },
+];
+schemas.Consent.allOf = [
+  { if: { properties: { ai_sharing: { const: true } } }, then: { properties: { granted_at: utc, revoked_at: { type: 'null' } } } },
+];
+schemas.DeletionReceipt.allOf = [
+  { if: { properties: { state: { const: 'completed' } } }, then: { properties: { completed_at: utc } }, else: { properties: { completed_at: { type: 'null' } } } },
+];
+schemas.PlanCreate.dependentRequired = { from: ['to'], to: ['from'] };
+
+// Concrete route names and JSON fields are a reviewable DC-002 design, not claims of deployed endpoints.
+export const operations = [];
+export const statusErrorCodes = {
+  401: ['UNAUTHENTICATED'], 404: ['NOT_FOUND'],
+  409: ['VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED'],
+  422: ['VALIDATION_ERROR', 'CONSENT_REQUIRED'], 429: ['RATE_LIMITED', 'QUOTA_EXHAUSTED'],
+  500: ['INTERNAL_ERROR'], 503: ['PROVIDER_UNAVAILABLE'],
+};
+function op(method, path, operationId, request, response, status = 200, options = {}) {
+  operations.push({ method, path, operationId, request, response, status, ...options });
+}
+op('get', '/me', 'getMe', null, 'UserProfile');
+op('patch', '/me', 'patchMe', 'ProfilePatch', 'UserProfile');
+op('post', '/tasks', 'createTask', 'TaskCreate', 'Task', 201);
+op('get', '/tasks', 'listTasks', 'TaskQuery', 'TaskPage', 200, { input: 'query' });
+op('get', '/tasks/{id}', 'getTask', null, 'TaskDetail');
+op('patch', '/tasks/{id}', 'patchTask', 'TaskPatch', 'Task');
+op('delete', '/tasks/{id}', 'deleteTask', 'DeleteQuery', null, 204, { input: 'query' });
+op('post', '/tasks/{id}/classify', 'classifyTask', 'ClassifyRequest', 'Classification', 200, { async: true, paid: true });
+op('post', '/tasks/{id}/clarify', 'clarifyTask', 'ClarifyRequest', 'ClarifyResult', 200, { paid: true });
+op('patch', '/tasks/{id}/priority', 'patchPriority', 'PriorityPatch', 'Classification');
+op('get', '/availability', 'listAvailability', 'DateRange', 'AvailabilityPage', 200, { input: 'query' });
+op('post', '/availability', 'createAvailability', 'AvailabilityCreate', 'Availability', 201);
+op('delete', '/availability/{id}', 'deleteAvailability', 'DeleteQuery', null, 204, { input: 'query' });
+op('get', '/schedule', 'getSchedule', 'DateRange', 'SchedulePage', 200, { input: 'query' });
+op('post', '/schedule', 'createBlock', 'ScheduleCreate', 'ScheduleBlock', 201);
+op('patch', '/schedule/{id}', 'patchBlock', 'SchedulePatch', 'ScheduleBlock');
+op('delete', '/schedule/{id}', 'deleteBlock', 'ScheduleDeleteQuery', null, 204, { input: 'query' });
+op('post', '/plans', 'createPlan', 'PlanCreate', 'PlanProposal', 200, { async: true });
+op('post', '/plans/{id}/apply', 'applyPlan', 'PlanApply', 'AppliedPlan', 200, { idempotent: true });
+op('post', '/transcriptions', 'transcribe', 'TranscriptionUpload', 'Transcription', 200, { input: 'multipart', async: true, paid: true });
+op('post', '/commands/interpret', 'interpretCommand', 'CommandInterpret', 'CommandDraft', 200, { paid: true });
+op('patch', '/commands/{id}', 'patchCommand', 'CommandPatch', 'CommandDraft');
+op('post', '/commands/{id}/confirm', 'confirmCommand', 'CommandConfirm', 'CommandResult', 200, { idempotent: true });
+op('get', '/lists', 'listLists', null, 'ListPage');
+op('post', '/lists', 'createList', 'ListCreate', 'List', 201);
+op('patch', '/lists/{id}', 'patchList', 'ListPatch', 'List');
+op('delete', '/lists/{id}', 'deleteList', 'ListDeleteQuery', null, 204, { input: 'query' });
+op('get', '/jobs/{id}', 'getJob', null, 'Job');
+op('delete', '/jobs/{id}', 'cancelJob', null, 'Job', 200);
+op('get', '/consents', 'getConsent', null, 'Consent');
+op('patch', '/consents', 'patchConsent', 'ConsentPatch', 'Consent');
+op('post', '/account/deletion', 'requestAccountDeletion', 'DeletionRequest', 'DeletionReceipt', 202, { idempotent: true });
+op('post', '/account/deletion-requests', 'requestPublicDeletion', 'PublicDeletionRequest', 'PublicDeletionAcknowledgment', 202, { public: true });
+op('post', '/account/deletion-requests/verify', 'verifyPublicDeletion', 'PublicDeletionVerify', 'DeletionReceipt', 202, { public: true, idempotent: true });
+op('get', '/account/deletion-requests/{receipt_id}', 'getDeletionReceipt', null, 'DeletionReceipt', 200, { receipt: true });
+schemas.ListPage = object({ items: array(ref('List')) });
+export const contractBundle = { $schema: 'https://json-schema.org/draft/2020-12/schema', $id: 'urn:plan-pal:dc-002:contracts:0.1.0', $defs: schemas };
