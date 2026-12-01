@@ -8,7 +8,7 @@
 .intro { color: var(--pp-text-secondary); margin: 0 0 24px; }
 .identity-panel form { display: grid; gap: 20px; }
 .identity-panel label { display: grid; gap: 8px; font-size: 14px; font-weight: 500; }
-.identity-panel input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--pp-control-border); border-radius: var(--pp-radius-control); font: inherit; font-size: 16px; background: var(--pp-surface); color: var(--pp-text-primary); }
+.identity-panel input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--pp-control-border); border-radius: var(--pp-radius-control); font: inherit; font-size: 16px; background: var(--pp-surface); color: var(--pp-text-primary); }
 .identity-panel input::placeholder { color: var(--pp-text-secondary); }
 .identity-panel button { min-height: 44px; padding: 10px 16px; border: 1px solid transparent; border-radius: var(--pp-radius-control); background: var(--pp-primary); color: var(--pp-primary-on-fill); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .identity-panel button:hover:not(:disabled) { background: var(--pp-primary); }

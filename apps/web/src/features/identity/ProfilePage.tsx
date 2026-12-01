@@ -88,7 +88,7 @@ function ProfileForm({ owner, onboarding }: { owner: string; onboarding: boolean
             <label className="pp-label" htmlFor={kind + '-' + entry.id}>{singular} {index + 1}</label>
             <input id={kind + '-' + entry.id} className="pp-input" required pattern=".*\S.*" maxLength={120} value={entry.title}
               onChange={event => update(kind, entry.id, { title: event.target.value })} />
-            <label className="pp-label" htmlFor={kind + '-' + entry.id + '-description'}>Description</label>
+            <label className="pp-label" htmlFor={kind + '-' + entry.id + '-description'}>Description for {singular} {index + 1}</label>
             <textarea id={kind + '-' + entry.id + '-description'} className="pp-input" maxLength={2000} value={entry.description ?? ''}
               onChange={event => update(kind, entry.id, { description: event.target.value || null })} />
             <label className="sh-radio"><input type="checkbox" className="pp-check" checked={entry.active} disabled={!entry.active && activeCount >= 5}

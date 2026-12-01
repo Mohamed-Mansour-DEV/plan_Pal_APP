@@ -32,7 +32,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await app?.close();
-  if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+  if (created) await admin.query(`DROP DATABASE "${name}"`);
   await admin?.end();
 });
 async function call(owner, method, status, body) {

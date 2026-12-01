@@ -43,7 +43,8 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await app?.close(); await pool?.end();
-  if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+  // Let PostgreSQL wait for the closed pools to disconnect without terminating their sessions.
+  if (created) await admin.query(`DROP DATABASE "${name}"`);
   await admin?.end();
 });
 describe('DC-003 real PostgreSQL ownership boundary (test-only handler harness)', () => {
