@@ -1,0 +1,37 @@
+/**
+ * Public surface of the DC-009 module. Server-only.
+ *
+ * Production wiring:
+ *   const adapter = createAdapterFromEnv();
+ *   const result = await adapter({ task, context, now: new Date() });
+ */
+import OpenAI from "openai";
+import { classifyEvidence, DEFAULT_LIMITS, type AdapterConfig } from "./adapter.js";
+import { createOpenAIProvider } from "./provider.js";
+import type { AdapterResult, ClassifyInput } from "./types.js";
+
+export * from "./types.js";
+export { classifyEvidence, idempotencyKey, DEFAULT_LIMITS, type AdapterConfig, type AdapterDeps } from "./adapter.js";
+export { createOpenAIProvider, buildResponsesParams, type EvidenceProvider, type ProviderOutcome, type ProviderRequest } from "./provider.js";
+export { MODEL_OUTPUT_SCHEMA, RESPONSE_FORMAT, parseModelOutput } from "./schema.js";
+export { resolveDatePhrase } from "./dates.js";
+export { PROMPT_VERSION, SCHEMA_VERSION } from "./versions.js";
+
+/**
+ * Reads OPENAI_API_KEY and CLASSIFIER_MODEL from the server environment.
+ * There is deliberately no default model: the model is a configuration decision.
+ */
+export function createAdapterFromEnv(env: NodeJS.ProcessEnv = process.env) {
+  const apiKey = env.OPENAI_API_KEY;
+  const model = env.CLASSIFIER_MODEL;
+  if (!apiKey) throw new Error("OPENAI_API_KEY is not set");
+  if (!model) throw new Error("CLASSIFIER_MODEL is not set");
+  const config: AdapterConfig = {
+    model,
+    timeoutMs: Number(env.CLASSIFIER_TIMEOUT_MS ?? DEFAULT_LIMITS.timeoutMs),
+    maxOutputTokens: Number(env.CLASSIFIER_MAX_OUTPUT_TOKENS ?? DEFAULT_LIMITS.maxOutputTokens),
+    maxTaskChars: DEFAULT_LIMITS.maxTaskChars,
+  };
+  const provider = createOpenAIProvider(new OpenAI({ apiKey }));
+  return (input: ClassifyInput): Promise<AdapterResult> => classifyEvidence(input, { provider, config });
+}
