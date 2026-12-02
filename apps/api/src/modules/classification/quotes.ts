@@ -56,6 +56,13 @@ function locateIn(field: TextField, source: string, quote: string): Span | null 
   return { field, start, end, text: source.slice(start, end) };
 }
 
+/** The full text of one task field. */
+export function fieldText(task: TaskSnapshot, field: TextField): string {
+  if (field === "title") return task.title;
+  if (field === "notes") return task.notes ?? "";
+  return task.consequence ?? "";
+}
+
 export function locateQuote(task: TaskSnapshot, quote: string): LocateResult {
   const trimmed = quote.trim();
   if (trimmed.length < MIN_QUOTE_CHARS || trimmed.length > MAX_QUOTE_CHARS) {
@@ -66,6 +73,10 @@ export function locateQuote(task: TaskSnapshot, quote: string): LocateResult {
   if (task.notes) {
     const fromNotes = locateIn("notes", task.notes, trimmed);
     if (fromNotes) return { ok: true, span: fromNotes };
+  }
+  if (task.consequence) {
+    const fromConsequence = locateIn("consequence", task.consequence, trimmed);
+    if (fromConsequence) return { ok: true, span: fromConsequence };
   }
   return { ok: false, reason: "quote_not_found" };
 }

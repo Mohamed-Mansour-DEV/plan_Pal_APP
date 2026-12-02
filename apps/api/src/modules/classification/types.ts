@@ -1,13 +1,19 @@
 /**
  * DC-009 input/output types.
  *
- * INTEGRATION NOTE: these mirror what DC-007 (profile/context) and DC-008 (tasks)
- * provide. When packages/contracts (DC-002) already defines equivalent types,
- * replace these with imports from there and keep only the adapter-internal ones.
+ * OUTPUT: `SuccessResult.evidence` is exactly the DC-002 `Evidence` contract
+ * (packages/contracts/schemas/contracts.schema.json#/$defs/Evidence).
+ * Quadrant / important / urgent are NOT produced here; the deterministic
+ * policy in DC-010 derives them from this evidence.
+ *
+ * `trace` keeps the verified text spans behind every evidence value, so each
+ * value stays traceable to the exact words of the task.
  */
 
 // ---------------------------------------------------------------------------
-// Input (snapshot loaded by the caller through DC-007 / DC-008 owner-scoped services)
+// Input (snapshot loaded by the caller through DC-007 / DC-008 owner-scoped services).
+// Use contextFromProfile() / taskFromContract() in contract.ts to build these
+// from the DC-002 UserProfile and Task shapes.
 // ---------------------------------------------------------------------------
 
 export interface TaskSnapshot {
@@ -17,30 +23,30 @@ export interface TaskSnapshot {
   version: number;
   title: string;
   notes?: string | null;
-  // NOTE: list_id / list name are deliberately NOT part of the snapshot.
-  // Lists are private and are not needed to classify the task.
+  /** DC-002 Task.consequence: user-entered text, citable like title/notes. */
+  consequence?: string | null;
 }
 
 export interface GoalSnapshot {
   id: string;
   ownerId: string;
   title: string;
+  description?: string | null;
 }
 
 export interface ContextSnapshot {
   ownerId: string;
-  /** DC-007 context version; increments on semantic changes. */
+  /** DC-002 UserProfile.context_version. */
   version: number;
-  /** DC-007 represents skipped onboarding context explicitly. */
+  /** "skipped" = the user gave no goals or responsibilities (represented explicitly). */
   status: "provided" | "skipped";
   /** IANA timezone, already validated by DC-007 (re-checked defensively here). */
   timezone: string;
+  /** Active goals only. */
   goals: GoalSnapshot[];
+  /** Active responsibility titles. Context for the model; not citable as goal evidence. */
   responsibilities: string[];
-  /**
-   * Optional date-order preference used ONLY for resolving numeric dates like 03/04.
-   * If absent, numeric dates where both parts are <= 12 are treated as ambiguous.
-   */
+  /** Optional; only used for numeric dates like 03/04. Absent => such dates become questions. */
   dateOrder?: "DMY" | "MDY" | "YMD";
 }
 
@@ -52,12 +58,41 @@ export interface ClassifyInput {
 }
 
 // ---------------------------------------------------------------------------
-// Output
+// DC-002 contract shapes (mirrors #/$defs/Evidence; validated in contract.test.ts)
 // ---------------------------------------------------------------------------
 
-export type TextField = "title" | "notes";
+export interface ContractGoalMatch {
+  goal_id: string;
+  /** 1..500 chars; includes the quoted task words. */
+  reason: string;
+}
 
-/** A verified, traceable span of the task text. Offsets are [start, end) into that field. */
+export interface ContractEvidenceFlag {
+  value: boolean | null;
+  /** Required (non-null) when value is true. */
+  evidence: string | null;
+}
+
+export interface ContractEvidence {
+  goal_matches: ContractGoalMatch[];
+  critical_obligation: ContractEvidenceFlag;
+  explicit_low_impact: ContractEvidenceFlag;
+  /** UTC instant, e.g. 2026-12-04T20:59:59Z, or null. */
+  deadline_candidate: string | null;
+  time_sensitive_consequence: ContractEvidenceFlag;
+  /** 15..480 or null. */
+  duration_candidate_minutes: number | null;
+  /** Human-readable open questions (1..500 chars each). */
+  ambiguities: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Trace (DC-009 internal; for traceability, logging and the clarification UI)
+// ---------------------------------------------------------------------------
+
+export type TextField = "title" | "notes" | "consequence";
+
+/** A verified span of the task text. Offsets are [start, end) into that field. */
 export interface Span {
   field: TextField;
   start: number;
@@ -65,16 +100,15 @@ export interface Span {
   text: string;
 }
 
-export type Tristate = "yes" | "no" | "unknown";
+export type FlagName = "critical_obligation" | "explicit_low_impact" | "time_sensitive_consequence";
 
-export interface Signal {
-  value: Tristate;
-  /** Verified spans supporting a "yes". Empty for "no"/"unknown". */
+export interface FlagTrace {
+  value: boolean | null;
   evidence: Span[];
   reason: string;
 }
 
-export interface GoalMatch {
+export interface GoalMatchTrace {
   goalId: string;
   evidence: Span;
   rationale: string;
@@ -90,21 +124,29 @@ export interface DateCandidate {
   /** Local wall-clock time HH:mm if the text gave one, else null. */
   time: string | null;
   timezone: string;
+  /** The UTC instant used for deadline_candidate (end of local day when no time was given). */
+  utc: string;
+}
+
+export interface DurationTrace {
+  minutes: number;
+  evidence: Span;
 }
 
 export interface ClarifyingQuestion {
-  kind: "ambiguous_date" | "model_question";
+  kind: "ambiguous_date" | "unclear_deadline" | "conflicting_deadlines" | "unclear_duration" | "model_question";
   text: string;
   /** Span the question is about, when there is one. */
   evidence: Span | null;
 }
 
 export interface Rejection {
-  field: "importance" | "urgency" | "goal_matches" | "date_mentions" | "questions";
+  field: FlagName | "goal_matches" | "date_mentions" | "duration_mentions" | "questions";
   reason:
     | "quote_not_found"
     | "quote_invalid"
     | "goal_not_owned"
+    | "goal_not_supported"
     | "no_context"
     | "duplicate"
     | "unsupported_yes"
@@ -112,21 +154,18 @@ export interface Rejection {
   detail: string;
 }
 
-/**
- * Eisenhower-style quadrant derived IN CODE from the two signals, never taken
- * from the model, so the DC-002 quadrant/boolean invariant cannot be violated.
- * Map these to the DC-002 enum if it uses different names.
- */
-export type Quadrant = "Q1_important_urgent" | "Q2_important_not_urgent" | "Q3_not_important_urgent" | "Q4_not_important_not_urgent";
-
-export interface Evidence {
-  importance: Signal;
-  urgency: Signal;
-  /** null unless both signals are yes/no. */
-  quadrant: Quadrant | null;
-  goalMatches: GoalMatch[];
-  dateCandidates: DateCandidate[];
+export interface EvidenceTrace {
+  goalMatches: GoalMatchTrace[];
+  flags: Record<FlagName, FlagTrace>;
+  deadline: DateCandidate | null;
+  /** Other verified dates (start / scheduled / other); never used as the deadline. */
+  otherDates: DateCandidate[];
+  duration: DurationTrace | null;
 }
+
+// ---------------------------------------------------------------------------
+// Result
+// ---------------------------------------------------------------------------
 
 export interface ResultMeta {
   promptVersion: string;
@@ -152,20 +191,21 @@ export type FailureStatus =
 
 export interface SuccessResult {
   status: SuccessStatus;
-  evidence: Evidence;
+  /** Exactly the DC-002 Evidence contract. */
+  evidence: ContractEvidence;
+  trace: EvidenceTrace;
   questions: ClarifyingQuestion[];
-  /** Everything the model claimed that failed verification, for traceability. */
+  /** Everything the model claimed that failed verification. */
   rejected: Rejection[];
   meta: ResultMeta;
 }
 
-/**
- * INTEGRATION NOTE: `error` follows a {code, message, retryable} shape.
- * Map it onto the DC-002 error envelope at the API boundary.
- */
+/** DC-002 ErrorEnvelope.error.code values this adapter can produce. */
+export type ContractErrorCode = "VALIDATION_ERROR" | "PROVIDER_UNAVAILABLE";
+
 export interface FailureResult {
   status: FailureStatus;
-  error: { code: string; message: string; retryable: boolean };
+  error: { code: string; contractCode: ContractErrorCode; message: string; retryable: boolean };
   meta: ResultMeta;
 }
 

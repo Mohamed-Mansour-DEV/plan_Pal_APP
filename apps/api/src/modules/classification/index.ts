@@ -14,7 +14,9 @@ export * from "./types.js";
 export { classifyEvidence, idempotencyKey, DEFAULT_LIMITS, type AdapterConfig, type AdapterDeps } from "./adapter.js";
 export { createOpenAIProvider, buildResponsesParams, type EvidenceProvider, type ProviderOutcome, type ProviderRequest } from "./provider.js";
 export { MODEL_OUTPUT_SCHEMA, RESPONSE_FORMAT, parseModelOutput } from "./schema.js";
-export { resolveDatePhrase } from "./dates.js";
+export { resolveDatePhrase, localToUtc } from "./dates.js";
+export { resolveDuration } from "./durations.js";
+export { contextFromProfile, taskFromContract, type ContractTask, type ContractUserProfile } from "./contract.js";
 export { PROMPT_VERSION, SCHEMA_VERSION } from "./versions.js";
 
 /**

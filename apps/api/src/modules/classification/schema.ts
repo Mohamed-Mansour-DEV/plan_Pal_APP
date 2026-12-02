@@ -1,21 +1,14 @@
 /**
  * Model output schema (what the model is ALLOWED to say).
  *
- * This single JSON Schema is both:
- *   1. sent to the provider as a strict structured-output format, and
- *   2. re-validated locally with Ajv (never trust provider-side enforcement alone).
- *
- * Strict-mode rules followed: every object has additionalProperties:false and
- * lists all properties in `required`. Size limits are enforced in verify.ts,
- * not here, to stay inside the keyword subset strict mode supports.
- *
- * Design rule: the model never outputs a resolved date, a quadrant, or offsets.
- * It only POINTS at exact text; code verifies and resolves everything.
+ * Sent to the provider as a strict structured-output format AND re-validated
+ * locally with Ajv. The model only POINTS at exact text; code verifies it and
+ * builds the DC-002 Evidence (resolved dates, UTC instants, durations).
  */
 import { Ajv, type ErrorObject } from "ajv";
 import { SCHEMA_NAME } from "./versions.js";
 
-const signal = {
+const flag = {
   type: "object",
   additionalProperties: false,
   required: ["value", "quotes", "reason"],
@@ -29,10 +22,14 @@ const signal = {
 export const MODEL_OUTPUT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["importance", "urgency", "goal_matches", "date_mentions", "questions"],
+  required: [
+    "critical_obligation", "explicit_low_impact", "time_sensitive_consequence",
+    "goal_matches", "date_mentions", "duration_mentions", "questions",
+  ],
   properties: {
-    importance: signal,
-    urgency: signal,
+    critical_obligation: flag,
+    explicit_low_impact: flag,
+    time_sensitive_consequence: flag,
     goal_matches: {
       type: "array",
       items: {
@@ -58,21 +55,32 @@ export const MODEL_OUTPUT_SCHEMA = {
         },
       },
     },
+    duration_mentions: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["quote"],
+        properties: { quote: { type: "string" } },
+      },
+    },
     questions: { type: "array", items: { type: "string" } },
   },
 } as const;
 
-export interface ModelSignal {
+export interface ModelFlag {
   value: "yes" | "no" | "unknown";
   quotes: string[];
   reason: string;
 }
 
 export interface ModelOutput {
-  importance: ModelSignal;
-  urgency: ModelSignal;
+  critical_obligation: ModelFlag;
+  explicit_low_impact: ModelFlag;
+  time_sensitive_consequence: ModelFlag;
   goal_matches: { goal_id: string; quote: string; rationale: string }[];
   date_mentions: { quote: string; kind: "deadline" | "start" | "scheduled" | "other" }[];
+  duration_mentions: { quote: string }[];
   questions: string[];
 }
 
@@ -89,7 +97,6 @@ const validate = ajv.compile<ModelOutput>(MODEL_OUTPUT_SCHEMA);
 
 export type ParseResult = { ok: true; value: ModelOutput } | { ok: false; error: string };
 
-/** Parse raw model text and validate it against MODEL_OUTPUT_SCHEMA. */
 export function parseModelOutput(raw: string): ParseResult {
   let data: unknown;
   try {

@@ -1,67 +1,59 @@
 # DC-009: Classification / evidence adapter
 
-Takes the task text and the user's context and returns **schema-valid, traceable evidence**: importance and urgency signals, goal matches and date candidates. Every item points to an exact span of the task text. Nothing is accepted just because the model said it.
+Turns a task's text plus the user's context into **DC-002 `Evidence`**, with every value traceable to the exact words of the task. The adapter never invents goals or deadlines, and it **does not assign quadrants**. The deterministic policy in **DC-010** derives important, urgent and the quadrant from this evidence.
 
 ```
 classifyEvidence({ task, context, now }, { provider, config }) → AdapterResult
 ```
 
-## Where this goes in the repo
+## Output
 
-| This package | Your monorepo (suggested) |
+| Result field | What it is |
 |---|---|
-| `apps/api/src/modules/classification/*` | server-only module |
-| `tests/integration/classification/*`, `tests/evaluation/classification/live.test.ts` | fixture tests / live run |
-| `types.ts` input types | replace with imports from `packages/contracts` (DC-002) where equivalents exist |
-| `FailureResult.error` | map onto the DC-002 **error envelope** at the API boundary |
-| `test/fixtures.ts` | swap for the DC-002 two-account fixtures |
+| `evidence` | Exactly `contracts.schema.json#/$defs/Evidence`. Validated against the shared schema in `contract.test.ts`. |
+| `trace` | The verified text spans (field + offsets) behind every evidence value |
+| `questions` | Clarifying questions; their text is also in `evidence.ambiguities` |
+| `rejected` | Every model claim that failed verification, and why |
+| `meta` | Prompt/schema version, task and context version, model, idempotency key |
 
-Dependencies: `openai` (Responses API) and `ajv` (validates locally against the same JSON Schema the provider gets). Dev: `vitest`, `typescript`.
+`status` is `ok` or `needs_clarification` on success, or a failure (`refused`, `timeout`, `incomplete`, `malformed_output`, `provider_error`, `invalid_input`). Failures carry `error.contractCode`, which maps onto the DC-002 `ErrorEnvelope` (`PROVIDER_UNAVAILABLE` / `VALIDATION_ERROR`).
 
-```bash
-npm install
-npm run typecheck
-npm test            # 96 tests, no network
-npm run test:live   # optional: needs OPENAI_API_KEY and CLASSIFIER_MODEL
-```
+## How each Evidence field is produced
 
-## How the caller wires it in (not part of DC-009)
+| Evidence field | Rule (all checks are code, not the model) |
+|---|---|
+| `goal_matches` | `goal_id` must be one of the user's **active, owned** goals. The quote must be found in the task. The quote must share a meaningful word with the goal title/description (generic task words like "run", "send" or "plan" don't count). At most 5. |
+| `critical_obligation`, `explicit_low_impact`, `time_sensitive_consequence` | `true` only with at least one verified quote. An unsupported "yes" becomes `null`. `evidence` lists the quotes and their field. |
+| `deadline_candidate` | The model only points at a phrase. Code resolves it in the user's timezone. It counts as the task's deadline only with a deadline cue ("by", "due", "no later than", "deadline") **and** when its clause isn't about another event ("the office closes Friday"). Without a time, the deadline is 23:59:59 local, converted to UTC. If there are two different deadlines, the adapter asks. |
+| `duration_candidate_minutes` | Parsed from the quoted phrase. Must be 15–480. Ranges, vague phrases or conflicting values produce a question. |
+| `ambiguities` | Text of every clarifying question |
+
+Citable text: `title`, `notes` and `consequence` (DC-002 `Task.consequence`).
+
+## Integration
 
 ```ts
-// Inside the job that DC-008 creates ONLY for an entitled, funded paid operation:
-const task = await tasks.getOwned(ownerId, taskId);          // DC-008
-const context = await profile.getClassifierContext(ownerId); // DC-007
-const result = await classify({ task, context, now: new Date() });
-// Persisting `result` (and checking result.meta.taskVersion against the current
-// task version to drop stale results) is the caller's job.
+import { classifyEvidence, contextFromProfile, taskFromContract } from "./modules/classification/index.js";
+
+const result = await classifyEvidence(
+  { task: taskFromContract(task), context: contextFromProfile(profile), now: new Date() },
+  { provider, config },
+);
+// result.evidence → DC-002 Evidence, handed to DC-010
 ```
 
-The adapter never loads or writes data, and it never checks entitlement. Free/manual tasks get `manual_required` from DC-008 and never reach this code.
+The adapter has no database access and performs no writes. Entitlement is checked upstream (DC-008). The caller persists results and drops one if `meta.taskVersion` is stale.
 
-## Design
+## Decisions to confirm (shared)
+1. **Deadline without a time = end of local day (23:59:59) in UTC.** The contract needs an instant, and the text often gives only a day.
+2. **Flag definitions** for `critical_obligation`, `explicit_low_impact` and `time_sensitive_consequence` are in `prompt.ts`. Align them with Section 4 if it words them differently.
+3. **Goal support is lexical and conservative.** A synonym the text doesn't use ("jog" for "marathon") is rejected, not guessed.
+4. **Responsibilities** are context for the model but not citable as goal matches. The contract has no responsibility match field.
+5. **`dateOrder`.** Without a preference, dates like 03/04 always produce a question.
+6. **Skipped context** = no active goals and no responsibilities.
 
-| Concern | How it's handled | File |
-|---|---|---|
-| Server-only | Has a browser guard, reads the key only from server env, and has no default model | `adapter.ts`, `index.ts` |
-| Constrained schema | A strict `json_schema` is sent to the provider **and** checked again locally with Ajv | `schema.ts` |
-| Prompt version | `PROMPT_VERSION` and `SCHEMA_VERSION` go into every result's `meta` and into the idempotency key | `versions.ts` |
-| Quoted spans | The quote must be found in the title or notes (only whitespace and typographic punctuation are normalised; matching is case-sensitive). Returns `field/start/end` | `quotes.ts` |
-| Owned goal IDs | `goal_id` must be in the context's goals **and** owned by the task's owner. Foreign goals never reach the prompt | `verify.ts`, `prompt.ts` |
-| No made-up deadlines | The model only points at a phrase; `dates.ts` resolves it in the user's timezone. Zero or several readings → **question** | `dates.ts` |
-| Quadrant invariant | The quadrant is derived in code from the two signals. The model never outputs it. A `yes` with no verified quote becomes `unknown` | `verify.ts` |
-| Prompt injection | No `tools` in the request, delimiter spoofing neutralised, strict schema, every claim checked, and no DB imports (enforced by a test) | `prompt.ts`, `provider.ts`, tests |
-| Failures | `refused`, `timeout`, `incomplete`, `malformed_output`, `provider_error`, `invalid_input`, each with `retryable`. Never throws | `provider.ts`, `adapter.ts` |
-| Traceability | `meta`: prompt/schema version, task version, context version, model, response ID, idempotency key. `rejected[]` lists every dropped claim and why | `adapter.ts` |
-
-## Shared decisions to record (assumptions made here)
-
-These came up while implementing. Per the scope boundary, confirm them with B instead of treating them as settled:
-
-1. **Classification = important/urgent booleans → quadrant.** This is inferred from DC-002's "quadrant/boolean invariant". If Section 8 says otherwise, adjust `Signal`/`Quadrant` and the schema.
-2. **Quadrant names** (`Q1_important_urgent`, …) are placeholders. Map them to the DC-002 enum.
-3. **Only goals count as citable evidence.** Responsibilities go to the model as context but can't be matched.
-4. **`dateOrder` preference.** DC-007 doesn't list one. Without it, `03/04`-style dates always become questions. Option: add it to planning preferences.
-5. **Date rules:** a date with no year → nearest occurrence (ask if that's in the past); `next <weekday>` → always ask; a bare weekday that is today → ask; a time-only phrase that has already passed today → ask.
-6. **Model questions** are passed on as plain, capped text (at most 2, 200 chars).
-7. **Retries** are left to the job runner (`maxRetries: 0`, `retryable` flag on each failure).
-8. **Data minimisation:** only the title, notes, owned goal titles and responsibilities are sent. No list names, owner IDs or other preferences.
+## Limitations
+- Date and duration phrases are English only. Anything else becomes a question.
+- The deadline relationship uses clause and keyword rules, so unusual phrasing may produce an extra question. It never produces a wrong deadline silently.
+- Model questions are passed on as plain, capped text.
+- No retries in the adapter. The job runner uses `error.retryable`.

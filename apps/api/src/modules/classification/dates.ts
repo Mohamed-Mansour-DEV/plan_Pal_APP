@@ -68,6 +68,30 @@ export function localNow(now: Date, timezone: string): { today: LDate; minutes: 
   return { today: { y: get("year"), m: get("month"), d: get("day") }, minutes: get("hour") * 60 + get("minute") };
 }
 
+/** Offset (ms) of `timezone` from UTC at the given instant. */
+function tzOffsetMs(instantMs: number, timezone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(instantMs));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+  return asUtc - Math.floor(instantMs / 1000) * 1000;
+}
+
+/**
+ * Local wall-clock date/time in `timezone` -> UTC instant "YYYY-MM-DDTHH:MM:SSZ".
+ * Without a time, the deadline is the END of that local day (23:59:59).
+ */
+export function localToUtc(date: string, time: string | null, timezone: string): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const [hh, mm, ss] = time ? [...time.split(":").map(Number), 0] as [number, number, number] : [23, 59, 59];
+  const wall = Date.UTC(y, m - 1, d, hh, mm, ss);
+  let utc = wall - tzOffsetMs(wall, timezone);
+  utc = wall - tzOffsetMs(utc, timezone); // second pass corrects DST transitions
+  return new Date(utc).toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
 export function isValidTimezone(tz: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: tz });

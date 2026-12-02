@@ -51,7 +51,7 @@ function validateInput(input: ClassifyInput, cfg: AdapterConfig): string | null 
   if (!task?.id || !task.ownerId) return "task_missing_identity";
   if (context.ownerId !== task.ownerId) return "context_owner_mismatch";
   if (!task.title || task.title.trim() === "") return "task_title_blank";
-  if (task.title.length + (task.notes?.length ?? 0) > cfg.maxTaskChars) return "task_text_too_long";
+  if (task.title.length + (task.notes?.length ?? 0) + (task.consequence?.length ?? 0) > cfg.maxTaskChars) return "task_text_too_long";
   if (!isValidTimezone(context.timezone)) return "invalid_timezone";
   if (!(input.now instanceof Date) || Number.isNaN(input.now.getTime())) return "invalid_now";
   return null;
@@ -77,7 +77,8 @@ export async function classifyEvidence(input: ClassifyInput, deps: AdapterDeps):
 
   const fail = (status: FailureStatus, code: string, message: string, retryable: boolean, responseId: string | null = null): FailureResult => ({
     status,
-    error: { code, message, retryable },
+    // contractCode = DC-002 ErrorEnvelope.error.code for the API/job boundary.
+    error: { code, contractCode: status === "invalid_input" ? "VALIDATION_ERROR" : "PROVIDER_UNAVAILABLE", message, retryable },
     meta: meta(responseId),
   });
 
@@ -118,6 +119,7 @@ export async function classifyEvidence(input: ClassifyInput, deps: AdapterDeps):
       return {
         status: v.questions.length > 0 ? "needs_clarification" : "ok",
         evidence: v.evidence,
+        trace: v.trace,
         questions: v.questions,
         rejected: v.rejected,
         meta: meta(outcome.responseId),
