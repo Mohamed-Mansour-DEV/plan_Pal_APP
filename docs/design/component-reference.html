@@ -1,0 +1,322 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plan Pal component reference (DC-004)</title>
+<style>/* GENERATED from docs/design/tokens.json - do not edit by hand. */
+:root {
+  --pp-canvas: #F4F5F7;
+  --pp-surface: #FFFFFF;
+  --pp-sidebar: #FAFAFA;
+  --pp-text-primary: #242424;
+  --pp-text-secondary: #616161;
+  --pp-divider: #E0E0E0;
+  --pp-control-border: #767676;
+  --pp-primary: #0F6CBD;
+  --pp-primary-on-fill: #FFFFFF;
+  --pp-selected-surface: #EBF3FC;
+  --pp-danger: #A4262C;
+  --pp-success: #107C10;
+  --pp-warning: #805500;
+  --pp-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --pp-space-1: 4px;
+  --pp-space-2: 8px;
+  --pp-space-3: 12px;
+  --pp-space-4: 16px;
+  --pp-space-5: 24px;
+  --pp-space-6: 32px;
+  --pp-space-7: 48px;
+  --pp-radius-control: 6px;
+  --pp-radius-surface: 8px;
+  --pp-radius-dialog: 12px;
+  --pp-control-h: 40px;
+  --pp-focus-width: 2px;
+  --pp-focus-offset: 2px;
+  --pp-shadow-popover: 0 2px 8px rgba(0,0,0,0.14);
+  --pp-motion: 150ms;
+}
+
+[data-theme="light"] {
+  --pp-canvas: #F4F5F7;
+  --pp-surface: #FFFFFF;
+  --pp-sidebar: #FAFAFA;
+  --pp-text-primary: #242424;
+  --pp-text-secondary: #616161;
+  --pp-divider: #E0E0E0;
+  --pp-control-border: #767676;
+  --pp-primary: #0F6CBD;
+  --pp-primary-on-fill: #FFFFFF;
+  --pp-selected-surface: #EBF3FC;
+  --pp-danger: #A4262C;
+  --pp-success: #107C10;
+  --pp-warning: #805500;
+}
+
+[data-theme="dark"] {
+  --pp-canvas: #171717;
+  --pp-surface: #202020;
+  --pp-sidebar: #1B1B1B;
+  --pp-text-primary: #F5F5F5;
+  --pp-text-secondary: #BDBDBD;
+  --pp-divider: #454545;
+  --pp-control-border: #A3A3A3;
+  --pp-primary: #75B6E7;
+  --pp-primary-on-fill: #171717;
+  --pp-selected-surface: #16334A;
+  --pp-danger: #FFB3B8;
+  --pp-success: #8CD58C;
+  --pp-warning: #E4C36A;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --pp-canvas: #171717;
+    --pp-surface: #202020;
+    --pp-sidebar: #1B1B1B;
+    --pp-text-primary: #F5F5F5;
+    --pp-text-secondary: #BDBDBD;
+    --pp-divider: #454545;
+    --pp-control-border: #A3A3A3;
+    --pp-primary: #75B6E7;
+    --pp-primary-on-fill: #171717;
+    --pp-selected-surface: #16334A;
+    --pp-danger: #FFB3B8;
+    --pp-success: #8CD58C;
+    --pp-warning: #E4C36A;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --pp-motion: 0ms; }
+}
+
+/* Plan Pal component styles. Uses only tokens from packages/design-tokens/tokens.css.
+   Flat surfaces: no gradients, no translucency, shadow only on dialog/popover/toast.
+   Hover/pressed are DERIVED from existing tokens (no new palette entries) and only increase contrast. */
+
+.pp-root { font-family: var(--pp-font); font-size: 14px; line-height: 22px; color: var(--pp-text-primary); background: var(--pp-surface); }
+
+/* Focus: visible 2px ring with offset on every interactive element */
+.pp-btn:focus-visible, .pp-input:focus-visible, .pp-check:focus-visible, .pp-nav-item:focus-visible,
+.pp-row-title:focus-visible, .pp-icon-btn:focus-visible, .pp-link:focus-visible {
+  outline: var(--pp-focus-width) solid var(--pp-primary);
+  outline-offset: var(--pp-focus-offset);
+}
+.is-focus { outline: var(--pp-focus-width) solid var(--pp-primary); outline-offset: var(--pp-focus-offset); } /* static docs only */
+
+/* ---------- Button ---------- */
+.pp-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--pp-space-2);
+  min-height: var(--pp-control-h); padding: 0 var(--pp-space-4);
+  border-radius: var(--pp-radius-control); border: 1px solid var(--pp-control-border);
+  background: var(--pp-surface); color: var(--pp-text-primary);
+  font: inherit; font-weight: 600; cursor: pointer;
+  transition: background-color var(--pp-motion), border-color var(--pp-motion);
+}
+.pp-btn:hover, .pp-btn.is-hover { background: var(--pp-selected-surface); }
+.pp-btn--primary { background: var(--pp-primary); color: var(--pp-primary-on-fill); border-color: var(--pp-primary); }
+.pp-btn--primary:hover, .pp-btn--primary.is-hover {
+  background: color-mix(in srgb, var(--pp-primary) 85%, var(--pp-text-primary));
+  border-color: color-mix(in srgb, var(--pp-primary) 85%, var(--pp-text-primary));
+}
+.pp-btn--ghost { border-color: transparent; background: transparent; color: var(--pp-primary); }
+.pp-btn--danger { color: var(--pp-danger); border-color: var(--pp-danger); }
+.pp-btn[disabled], .pp-btn[aria-disabled="true"] {
+  background: var(--pp-canvas); color: var(--pp-text-secondary); border-color: var(--pp-divider); cursor: not-allowed;
+}
+.pp-btn[aria-busy="true"] { cursor: progress; }
+.pp-spinner {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent;
+  animation: pp-spin 700ms linear infinite;
+}
+@keyframes pp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pp-spinner { animation: none; border-right-color: currentColor; border-style: dotted; } }
+
+/* ---------- Icon button (44/48 touch target on touch devices) ---------- */
+.pp-icon-btn { width: var(--pp-control-h); height: var(--pp-control-h); display: inline-grid; place-items: center;
+  border: 1px solid transparent; border-radius: var(--pp-radius-control); background: transparent; color: var(--pp-text-primary); cursor: pointer; }
+.pp-icon-btn:hover { background: var(--pp-selected-surface); }
+.pp-icon-btn svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.75; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+@media (pointer: coarse) { .pp-icon-btn, .pp-btn, .pp-input { min-height: 44px; min-width: 44px; } }
+
+/* ---------- Input ---------- */
+.pp-field { display: grid; gap: var(--pp-space-1); }
+.pp-label { font-size: 12px; line-height: 18px; font-weight: 600; color: var(--pp-text-primary); }
+.pp-hint, .pp-error-text { font-size: 12px; line-height: 18px; color: var(--pp-text-secondary); }
+.pp-error-text { color: var(--pp-danger); }
+.pp-input {
+  box-sizing: border-box; width: 100%;
+  min-height: var(--pp-control-h); padding: 0 var(--pp-space-3);
+  border: 1px solid var(--pp-control-border); border-radius: var(--pp-radius-control);
+  background: var(--pp-surface); color: var(--pp-text-primary); font: inherit;
+}
+.pp-input::placeholder { color: var(--pp-text-secondary); }
+.pp-input:hover, .pp-input.is-hover { border-color: var(--pp-text-primary); }
+.pp-input[aria-invalid="true"] { border-color: var(--pp-danger); border-width: 2px; }
+.pp-input[disabled] { background: var(--pp-canvas); color: var(--pp-text-secondary); border-color: var(--pp-divider); cursor: not-allowed; }
+@media (max-width: 767px) { .pp-input { font-size: 16px; } }
+
+/* ---------- Checkbox: boundary uses control-border, never divider ---------- */
+.pp-check { appearance: none; width: 20px; height: 20px; margin: 0; border: 2px solid var(--pp-control-border);
+  border-radius: 4px; background: var(--pp-surface); display: inline-grid; place-items: center; cursor: pointer; }
+.pp-check:hover { border-color: var(--pp-primary); }
+.pp-check:checked { background: var(--pp-primary); border-color: var(--pp-primary); }
+.pp-check:checked::after { content: ""; width: 5px; height: 10px; border: solid var(--pp-primary-on-fill); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px,-1px); }
+.pp-check[disabled] { border-color: var(--pp-divider); background: var(--pp-canvas); cursor: not-allowed; }
+
+/* Checkbox hit area: 24px visual box in a 24px cell on desktop, 44px minimum on touch (48dp on Android native). */
+.pp-check-hit { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px; cursor: pointer; }
+@media (pointer: coarse) { .pp-check-hit { min-width: 44px; min-height: 44px; } }
+
+/* ---------- Task row: no card per ordinary task ---------- */
+.pp-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: var(--pp-space-3);
+  min-height: 48px; padding: var(--pp-space-2) var(--pp-space-3); border-bottom: 1px solid var(--pp-divider); background: var(--pp-surface); }
+.pp-row:hover, .pp-row.is-hover { background: var(--pp-canvas); }
+.pp-row[aria-current="true"] { background: var(--pp-selected-surface); box-shadow: inset 3px 0 0 var(--pp-primary); }
+.pp-row-title { color: var(--pp-text-primary); background: none; border: 0; text-align: left; font: inherit; padding: 0; cursor: pointer; }
+.pp-row-meta { font-size: 12px; line-height: 18px; color: var(--pp-text-secondary); }
+.pp-row.is-done .pp-row-title { text-decoration: line-through; color: var(--pp-text-secondary); }
+@media (max-width: 767px) { .pp-row-title { font-size: 16px; line-height: 24px; } } /* mobile primary task text >= 16px */
+.pp-row .is-overdue { color: var(--pp-danger); font-weight: 600; } /* always paired with the word "Overdue" */
+
+/* ---------- Priority tag: label always names quadrant and meaning ---------- */
+.pp-tag { display: inline-flex; align-items: center; gap: var(--pp-space-1); min-height: 24px; padding: 0 var(--pp-space-2);
+  border: 1px solid var(--pp-control-border); border-left-width: 3px; border-radius: 4px;
+  background: var(--pp-surface); color: var(--pp-text-primary); font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.pp-tag--q1, .pp-tag--q2 { border-left-color: var(--pp-primary); }
+.pp-tag--q3, .pp-tag--q4 { border-left-color: var(--pp-control-border); }
+.pp-tag--unknown { border-style: dashed; color: var(--pp-text-secondary); }
+
+/* ---------- Surfaces ---------- */
+.pp-card { background: var(--pp-surface); border: 1px solid var(--pp-divider); border-radius: var(--pp-radius-surface); padding: var(--pp-space-4); }
+.pp-panel-q { background: var(--pp-surface); border: 1px solid var(--pp-divider); border-radius: var(--pp-radius-surface); padding: var(--pp-space-4); }
+.pp-panel-q--edge-blue { border-left: 3px solid var(--pp-primary); }
+.pp-panel-q--edge-neutral { border-left: 3px solid var(--pp-control-border); }
+
+.pp-dialog { background: var(--pp-surface); border: 1px solid var(--pp-divider); border-radius: var(--pp-radius-dialog); padding: var(--pp-space-5); box-shadow: var(--pp-shadow-popover); max-width: 440px; }
+.pp-dialog h2 { margin: 0 0 var(--pp-space-2); font-size: 18px; line-height: 26px; }
+.pp-dialog-actions { display: flex; justify-content: flex-end; gap: var(--pp-space-2); margin-top: var(--pp-space-5); }
+
+.pp-drawer { background: var(--pp-surface); border-left: 1px solid var(--pp-divider); width: 320px; padding: var(--pp-space-5); }
+.pp-drawer--modal { box-shadow: var(--pp-shadow-popover); } /* only when it overlays content */
+
+.pp-toast { display: flex; align-items: center; gap: var(--pp-space-3); padding: var(--pp-space-3) var(--pp-space-4);
+  background: var(--pp-surface); color: var(--pp-text-primary); border: 1px solid var(--pp-control-border);
+  border-radius: var(--pp-radius-surface); box-shadow: var(--pp-shadow-popover); }
+.pp-toast--success { border-left: 3px solid var(--pp-success); }
+.pp-toast--error { border-left: 3px solid var(--pp-danger); }
+.pp-toast--warning { border-left: 3px solid var(--pp-warning); }
+
+/* ---------- Navigation ---------- */
+.pp-sidebar { width: 224px; background: var(--pp-sidebar); border-right: 1px solid var(--pp-divider); padding: var(--pp-space-3); }
+.pp-nav-item { display: flex; align-items: center; gap: var(--pp-space-3); min-height: var(--pp-control-h); padding: 0 var(--pp-space-3);
+  border-radius: var(--pp-radius-control); color: var(--pp-text-primary); text-decoration: none; }
+.pp-nav-item:hover { background: var(--pp-canvas); }
+.pp-nav-item[aria-current="page"] { background: var(--pp-selected-surface); font-weight: 600; box-shadow: inset 3px 0 0 var(--pp-primary); }
+.pp-link { color: var(--pp-primary); text-decoration: underline; }
+
+body{margin:0;background:#F4F5F7;font-family:var(--pp-font);}
+.wrap{max-width:1180px;margin:0 auto;padding:32px;}
+.head{margin-bottom:24px}.head h1{font-size:28px;line-height:36px;margin:0 0 4px;color:#242424}.head p{margin:0;color:#616161}
+.themes{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media(max-width:1000px){.themes{grid-template-columns:1fr}}
+.theme{border:1px solid #E0E0E0;border-radius:8px;padding:24px;background:var(--pp-canvas);color:var(--pp-text-primary)}
+.theme[data-theme="dark"]{border-color:#454545}
+.theme h2{margin:0 0 16px;font-size:18px;line-height:26px}
+section{margin-bottom:24px}section h3{font-size:12px;line-height:18px;text-transform:uppercase;letter-spacing:.04em;color:var(--pp-text-secondary);margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;align-items:start}
+.cell{background:var(--pp-surface);border:1px solid var(--pp-divider);border-radius:8px;padding:16px;display:grid;gap:8px;overflow:visible}
+.cap{font-size:12px;line-height:18px;color:var(--pp-text-secondary)}
+.rows{border:1px solid var(--pp-divider);border-radius:8px;overflow:hidden}
+.doc{margin-top:32px;background:#fff;border:1px solid #E0E0E0;border-radius:8px;padding:24px;color:#242424}
+.doc table{border-collapse:collapse;width:100%;margin-bottom:16px}.doc th,.doc td{border:1px solid #E0E0E0;padding:8px 12px;text-align:left;vertical-align:top;font-size:14px;line-height:22px}
+.doc th{background:#FAFAFA}
+</style></head><body><div class="wrap">
+<div class="head"><h1>Plan Pal component reference</h1><p>DC-004 &middot; tokens v1.0.0 &middot; Visual Identity Spec v1.1 &middot; every state in light and dark. Static state classes (is-hover, is-focus) are for documentation only.</p></div>
+<div class="themes">
+<div class="pp-root theme" data-theme="light">
+  <h2>Light theme</h2>
+
+  <section><h3>Button</h3><div class="grid"><div class="cell"><div class="cap">primary / default</div><button class="pp-btn pp-btn--primary">Add task</button></div><div class="cell"><div class="cap">primary / hover</div><button class="pp-btn pp-btn--primary is-hover">Add task</button></div><div class="cell"><div class="cap">primary / focus</div><button class="pp-btn pp-btn--primary is-focus">Add task</button></div><div class="cell"><div class="cap">primary / loading</div><button class="pp-btn pp-btn--primary" aria-busy="true"><span class="pp-spinner"></span>Saving</button></div><div class="cell"><div class="cap">primary / disabled</div><button class="pp-btn pp-btn--primary" disabled>Add task</button></div><div class="cell"><div class="cap">secondary / default</div><button class="pp-btn">Cancel</button></div><div class="cell"><div class="cap">secondary / hover</div><button class="pp-btn is-hover">Cancel</button></div><div class="cell"><div class="cap">secondary / disabled</div><button class="pp-btn" disabled>Cancel</button></div><div class="cell"><div class="cap">ghost</div><button class="pp-btn pp-btn--ghost">Build schedule</button></div><div class="cell"><div class="cap">danger (error)</div><button class="pp-btn pp-btn--danger">Delete task</button></div><div class="cell"><div class="cap">icon button</div><button class="pp-icon-btn" aria-label="More actions"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div></div></section>
+
+  <section><h3>Input</h3><div class="grid"><div class="cell"><div class="cap">default</div><div class="pp-field"><label class="pp-label" for="f1">Title</label><input id="f1" class="pp-input" placeholder="Task title"></div></div><div class="cell"><div class="cap">hover</div><div class="pp-field"><label class="pp-label" for="f2">Title</label><input id="f2" class="pp-input is-hover" placeholder="Task title" data-state="hover"></div></div><div class="cell"><div class="cap">focus</div><div class="pp-field"><label class="pp-label" for="f3">Title</label><input id="f3" class="pp-input is-focus" placeholder="Task title"></div></div><div class="cell"><div class="cap">error</div><div class="pp-field"><label class="pp-label" for="f4">Title</label><input id="f4" class="pp-input" aria-invalid="true" aria-describedby="err-4" value=""><span class="pp-error-text" id="err-4">Title is required (1-120 characters).</span></div></div><div class="cell"><div class="cap">disabled</div><div class="pp-field"><label class="pp-label" for="f5">Title</label><input id="f5" class="pp-input" disabled value="Locked"></div></div></div></section>
+
+  <section><h3>Checkbox</h3><div class="grid"><div class="cell"><div class="cap">unchecked</div><input type="checkbox" class="pp-check" aria-label="Complete task"></div><div class="cell"><div class="cap">checked</div><input type="checkbox" class="pp-check" checked aria-label="Completed task"></div><div class="cell"><div class="cap">focus</div><input type="checkbox" class="pp-check is-focus" aria-label="Complete task"></div><div class="cell"><div class="cap">disabled</div><input type="checkbox" class="pp-check" disabled aria-label="Unavailable"></div></div></section>
+
+  <section><h3>Priority tag (quadrant + meaning always in text)</h3><div class="grid"><div class="cell"><div class="cap">Q1</div><span class="pp-tag pp-tag--q1">Q1 Do first</span></div><div class="cell"><div class="cap">Q2</div><span class="pp-tag pp-tag--q2">Q2 Schedule</span></div><div class="cell"><div class="cap">Q3</div><span class="pp-tag pp-tag--q3">Q3 Handle quickly</span></div><div class="cell"><div class="cap">Q4</div><span class="pp-tag pp-tag--q4">Q4 Consider later</span></div><div class="cell"><div class="cap">needs clarification</div><span class="pp-tag pp-tag--unknown">Needs clarification</span></div></div></section>
+
+  <section><h3>Task row</h3><div class="rows">
+    <div class="pp-row"><span class="pp-check-hit"><input type="checkbox" class="pp-check" aria-label="Complete"></span><div><button class="pp-row-title">Submit assignment</button><div class="pp-row-meta">Study &middot; Tomorrow &middot; 90 min</div></div><span class="pp-tag pp-tag--q1">Q1 Do first</span><button class="pp-icon-btn" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div>
+    <div class="pp-row is-hover"><span class="pp-check-hit"><input type="checkbox" class="pp-check" aria-label="Complete"></span><div><button class="pp-row-title">Revise chapter 3 (hover)</button><div class="pp-row-meta">Study &middot; Friday &middot; 60 min</div></div><span class="pp-tag pp-tag--q2">Q2 Schedule</span><button class="pp-icon-btn" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div>
+    <div class="pp-row" aria-current="true"><span class="pp-check-hit"><input type="checkbox" class="pp-check" aria-label="Complete"></span><div><button class="pp-row-title">Pay invoice (selected)</button><div class="pp-row-meta"><span class="is-overdue">Overdue</span> &middot; Inbox</div></div><span class="pp-tag pp-tag--q3">Q3 Handle quickly</span><button class="pp-icon-btn" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div>
+    <div class="pp-row is-done"><span class="pp-check-hit"><input type="checkbox" class="pp-check" checked aria-label="Completed"></span><div><button class="pp-row-title">Reorganize wallpapers (completed)</button><div class="pp-row-meta">Personal</div></div><span class="pp-tag pp-tag--q4">Q4 Consider later</span><button class="pp-icon-btn" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div>
+  </div></section>
+
+  <section><h3>Card and quadrant panel</h3><div class="grid"><div class="cell"><div class="cap">card</div><div class="pp-card"><strong>Today</strong><div class="pp-row-meta">3 scheduled &middot; 120 min</div></div></div><div class="cell"><div class="cap">Q1/Q2 blue edge</div><div class="pp-panel-q pp-panel-q--edge-blue"><strong>Q1 Do first</strong><div class="pp-row-meta">Important and urgent</div></div></div><div class="cell"><div class="cap">Q3/Q4 neutral edge</div><div class="pp-panel-q pp-panel-q--edge-neutral"><strong>Q3 Handle quickly</strong><div class="pp-row-meta">Urgent, not important</div></div></div></div></section>
+
+  <section><h3>Dialog</h3><div class="pp-dialog" role="dialog" aria-labelledby="d-light"><h2 id="d-light">Delete this task?</h2><div class="pp-row-meta">Its scheduled block is removed too. This cannot be undone.</div><div class="pp-dialog-actions"><button class="pp-btn">Cancel</button><button class="pp-btn pp-btn--danger">Delete</button></div></div></section>
+
+  <section><h3>Drawer (task detail)</h3><aside class="pp-drawer pp-drawer--modal" style="width:320px"><div style="display:flex;justify-content:space-between;align-items:center"><strong>Task details</strong><button class="pp-icon-btn" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div style="margin-top:16px"><div class="pp-field"><label class="pp-label" for="f6">Title</label><input id="f6" class="pp-input" value="Submit assignment"></div></div></aside></section>
+
+  <section><h3>Toast</h3><div class="grid"><div class="cell"><div class="cap">success</div><div class="pp-toast pp-toast--success" role="status">Task completed <button class="pp-btn pp-btn--ghost">Undo</button></div></div><div class="cell"><div class="cap">error</div><div class="pp-toast pp-toast--error" role="alert">Could not save. Your text is kept.</div></div><div class="cell"><div class="cap">warning</div><div class="pp-toast pp-toast--warning" role="status">Capacity warning: 120 of 180 minutes free before due date.</div></div></div></section>
+
+  <section><h3>Sidebar navigation</h3><nav class="pp-sidebar" aria-label="Main">
+    <a class="pp-nav-item" href="#"><svg width="20" height="20" style="stroke:currentColor;stroke-width:1.75;fill:none" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Today</a>
+    <a class="pp-nav-item" aria-current="page" href="#"><svg width="20" height="20" style="stroke:currentColor;stroke-width:1.75;fill:none" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Tasks</a>
+    <a class="pp-nav-item" href="#"><svg width="20" height="20" style="stroke:currentColor;stroke-width:1.75;fill:none" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg>Matrix</a>
+    <a class="pp-nav-item" href="#"><svg width="20" height="20" style="stroke:currentColor;stroke-width:1.75;fill:none" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Schedule</a>
+  </nav></section>
+</div>
+<div class="pp-root theme" data-theme="dark">
+  <h2>Dark theme</h2>
+
+  <section><h3>Button</h3><div class="grid"><div class="cell"><div class="cap">primary / default</div><button class="pp-btn pp-btn--primary">Add task</button></div><div class="cell"><div class="cap">primary / hover</div><button class="pp-btn pp-btn--primary is-hover">Add task</button></div><div class="cell"><div class="cap">primary / focus</div><button class="pp-btn pp-btn--primary is-focus">Add task</button></div><div class="cell"><div class="cap">primary / loading</div><button class="pp-btn pp-btn--primary" aria-busy="true"><span class="pp-spinner"></span>Saving</button></div><div class="cell"><div class="cap">primary / disabled</div><button class="pp-btn pp-btn--primary" disabled>Add task</button></div><div class="cell"><div class="cap">secondary / default</div><button class="pp-btn">Cancel</button></div><div class="cell"><div class="cap">secondary / hover</div><button class="pp-btn is-hover">Cancel</button></div><div class="cell"><div class="cap">secondary / disabled</div><button class="pp-btn" disabled>Cancel</button></div><div class="cell"><div class="cap">ghost</div><button class="pp-btn pp-btn--ghost">Build schedule</button></div><div class="cell"><div class="cap">danger (error)</div><button class="pp-btn pp-btn--danger">Delete task</button></div><div class="cell"><div class="cap">icon button</div><button class="pp-icon-btn" aria-label="More actions"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div></div></section>
+
+  <section><h3>Input</h3><div class="grid"><div class="cell"><div class="cap">default</div><div class="pp-field"><label class="pp-label" for="f7">Title</label><input id="f7" class="pp-input" placeholder="Task title"></div></div><div class="cell"><div class="cap">hover</div><div class="pp-field"><label class="pp-label" for="f8">Title</label><input id="f8" class="pp-input is-hover" placeholder="Task title" data-state="hover"></div></div><div class="cell"><div class="cap">focus</div><div class="pp-field"><label class="pp-label" for="f9">Title</label><input id="f9" class="pp-input is-focus" placeholder="Task title"></div></div><div class="cell"><div class="cap">error</div><div class="pp-field"><label class="pp-label" for="f10">Title</label><input id="f10" class="pp-input" aria-invalid="true" aria-describedby="err-10" value=""><span class="pp-error-text" id="err-10">Title is required (1-120 characters).</span></div></div><div class="cell"><div class="cap">disabled</div><div class="pp-field"><label class="pp-label" for="f11">Title</label><input id="f11" class="pp-input" disabled value="Locked"></div></div></div></section>
+
+  <section><h3>Checkbox</h3><div class="grid"><div class="cell"><div class="cap">unchecked</div><input type="checkbox" class="pp-check" aria-label="Complete task"></div><div class="cell"><div class="cap">checked</div><input type="checkbox" class="pp-check" checked aria-label="Completed task"></div><div class="cell"><div class="cap">focus</div><input type="checkbox" class="pp-check is-focus" aria-label="Complete task"></div><div class="cell"><div class="cap">disabled</div><input type="checkbox" class="pp-check" disabled aria-label="Unavailable"></div></div></section>
+
+  <section><h3>Priority tag (quadrant + meaning always in text)</h3><div class="grid"><div class="cell"><div class="cap">Q1</div><span class="pp-tag pp-tag--q1">Q1 Do first</span></div><div class="cell"><div class="cap">Q2</div><span class="pp-tag pp-tag--q2">Q2 Schedule</span></div><div class="cell"><div class="cap">Q3</div><span class="pp-tag pp-tag--q3">Q3 Handle quickly</span></div><div class="cell"><div class="cap">Q4</div><span class="pp-tag pp-tag--q4">Q4 Consider later</span></div><div class="cell"><div class="cap">needs clarification</div><span class="pp-tag pp-tag--unknown">Needs clarification</span></div></div></section>
+
+  <section><h3>Task row</h3><div class="rows">
+    <div class="pp-row"><span class="pp-check-hit"><input type="checkbox" class="pp-check" aria-label="Complete"></span><div><button class="pp-row-title">Submit assignment</button><div class="pp-row-meta">Study &middot; Tomorrow &middot; 90 min</div></div><span class="pp-tag pp-tag--q1">Q1 Do first</span><button class="pp-icon-btn" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div>
+    <div class="pp-row is-hover"><span class="pp-check-hit"><input type="checkbox" class="pp-check" aria-label="Complete"></span><div><button class="pp-row-title">Revise chapter 3 (hover)</button><div class="pp-row-meta">Study &middot; Friday &middot; 60 min</div></div><span class="pp-tag pp-tag--q2">Q2 Schedule</span><button class="pp-icon-btn" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div>
+    <div class="pp-row" aria-current="true"><span class="pp-check-hit"><input type="checkbox" class="pp-check" aria-label="Complete"></span><div><button class="pp-row-title">Pay invoice (selected)</button><div class="pp-row-meta"><span class="is-overdue">Overdue</span> &middot; Inbox</div></div><span class="pp-tag pp-tag--q3">Q3 Handle quickly</span><button class="pp-icon-btn" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div>
+    <div class="pp-row is-done"><span class="pp-check-hit"><input type="checkbox" class="pp-check" checked aria-label="Completed"></span><div><button class="pp-row-title">Reorganize wallpapers (completed)</button><div class="pp-row-meta">Personal</div></div><span class="pp-tag pp-tag--q4">Q4 Consider later</span><button class="pp-icon-btn" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div>
+  </div></section>
+
+  <section><h3>Card and quadrant panel</h3><div class="grid"><div class="cell"><div class="cap">card</div><div class="pp-card"><strong>Today</strong><div class="pp-row-meta">3 scheduled &middot; 120 min</div></div></div><div class="cell"><div class="cap">Q1/Q2 blue edge</div><div class="pp-panel-q pp-panel-q--edge-blue"><strong>Q1 Do first</strong><div class="pp-row-meta">Important and urgent</div></div></div><div class="cell"><div class="cap">Q3/Q4 neutral edge</div><div class="pp-panel-q pp-panel-q--edge-neutral"><strong>Q3 Handle quickly</strong><div class="pp-row-meta">Urgent, not important</div></div></div></div></section>
+
+  <section><h3>Dialog</h3><div class="pp-dialog" role="dialog" aria-labelledby="d-dark"><h2 id="d-dark">Delete this task?</h2><div class="pp-row-meta">Its scheduled block is removed too. This cannot be undone.</div><div class="pp-dialog-actions"><button class="pp-btn">Cancel</button><button class="pp-btn pp-btn--danger">Delete</button></div></div></section>
+
+  <section><h3>Drawer (task detail)</h3><aside class="pp-drawer pp-drawer--modal" style="width:320px"><div style="display:flex;justify-content:space-between;align-items:center"><strong>Task details</strong><button class="pp-icon-btn" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div style="margin-top:16px"><div class="pp-field"><label class="pp-label" for="f12">Title</label><input id="f12" class="pp-input" value="Submit assignment"></div></div></aside></section>
+
+  <section><h3>Toast</h3><div class="grid"><div class="cell"><div class="cap">success</div><div class="pp-toast pp-toast--success" role="status">Task completed <button class="pp-btn pp-btn--ghost">Undo</button></div></div><div class="cell"><div class="cap">error</div><div class="pp-toast pp-toast--error" role="alert">Could not save. Your text is kept.</div></div><div class="cell"><div class="cap">warning</div><div class="pp-toast pp-toast--warning" role="status">Capacity warning: 120 of 180 minutes free before due date.</div></div></div></section>
+
+  <section><h3>Sidebar navigation</h3><nav class="pp-sidebar" aria-label="Main">
+    <a class="pp-nav-item" href="#"><svg width="20" height="20" style="stroke:currentColor;stroke-width:1.75;fill:none" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Today</a>
+    <a class="pp-nav-item" aria-current="page" href="#"><svg width="20" height="20" style="stroke:currentColor;stroke-width:1.75;fill:none" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Tasks</a>
+    <a class="pp-nav-item" href="#"><svg width="20" height="20" style="stroke:currentColor;stroke-width:1.75;fill:none" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg>Matrix</a>
+    <a class="pp-nav-item" href="#"><svg width="20" height="20" style="stroke:currentColor;stroke-width:1.75;fill:none" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Schedule</a>
+  </nav></section>
+</div></div>
+
+<section class="doc"><h2>Keyboard and focus behavior</h2>
+<table><thead><tr><th>Component</th><th>Keys</th><th>Focus rule</th></tr></thead><tbody>
+<tr><td>Button</td><td>Enter, Space activate</td><td>2px primary ring, 2px offset, never removed</td></tr>
+<tr><td>Input</td><td>Tab in/out; Esc clears nothing</td><td>Same ring; error text linked via aria-describedby</td></tr>
+<tr><td>Checkbox</td><td>Space toggles</td><td>Boundary uses control-border (never divider); completion offers Undo toast</td></tr>
+<tr><td>Task row</td><td>Tab to checkbox, title, overflow; Enter on title opens detail; Delete key opens confirmation, never deletes directly</td><td>Opening a drawer moves focus to its title field; closing returns focus to the row</td></tr>
+<tr><td>Dialog</td><td>Esc cancels; Tab cycles inside</td><td>Focus trapped; restores to the opener on close; initial focus on the safe action</td></tr>
+<tr><td>Drawer</td><td>Esc closes when modal</td><td>Modal below the width where the list gets cramped; restores focus on close</td></tr>
+<tr><td>Toast</td><td>Undo reachable by Tab</td><td>role=status for success, role=alert for errors; does not steal focus; no auto-dismiss while focused</td></tr>
+<tr><td>Navigation</td><td>Arrow keys optional; Enter follows link</td><td>Active route marked with aria-current=page plus a bar, not color alone</td></tr>
+<tr><td>Drag (matrix/schedule)</td><td>Every drag has a menu or keyboard alternative</td><td>Documented per feature in DC-013 / DC-018</td></tr>
+</tbody></table>
+<h2>Rules enforced</h2>
+<ul>
+<li>No gradients, no translucency, shadow only on dialog, popover, toast and modal drawer.</li>
+<li>Hover and pressed states are derived from existing tokens (no new palette values); derived states only increase contrast.</li>
+<li>Urgency and priority are always written in text; color is never the only signal.</li>
+<li>Touch targets: 44 pt iOS, 48 dp Android (coarse pointers get 44px minimum on web). Mobile input text at 16 px or more.</li>
+<li>Motion 120-180 ms; disabled under prefers-reduced-motion.</li>
+</ul></section>
+</div></body></html>

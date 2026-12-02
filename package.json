@@ -4,8 +4,15 @@
   "private": true,
   "type": "module",
   "packageManager": "npm@11.19.0",
-  "engines": { "node": ">=24.21.0 <25", "npm": ">=11.19.0 <12" },
-  "workspaces": ["apps/api", "apps/web"],
+  "engines": {
+    "node": ">=24.21.0 <25",
+    "npm": ">=11.19.0 <12"
+  },
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "packages/contracts"
+  ],
   "scripts": {
     "dev": "concurrently --kill-others --names api,web npm:dev:api npm:dev:web",
     "dev:api": "node --env-file-if-exists=.env --import tsx apps/api/src/server.ts",
@@ -18,21 +25,42 @@
     "test": "vitest run",
     "pretest:startup": "npm run build --workspace @plan-pal/api",
     "test:startup": "vitest run tests/foundation/startup.test.ts",
-    "test:integration": "node scripts/pending.mjs test:integration",
-    "test:e2e": "node scripts/pending.mjs test:e2e",
-    "db:migrate": "node scripts/pending.mjs db:migrate",
-    "db:seed": "node scripts/pending.mjs db:seed",
-    "verify:part-a": "node scripts/verify-part-a.mjs"
+    "test:integration": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts",
+    "test:e2e": "node scripts/run-e2e.mjs",
+    "test:intentional-failure": "vitest run --config vitest.failure-proof.config.ts",
+    "db:migrate": "node --env-file-if-exists=.env scripts/db/migrate.mjs",
+    "db:seed": "node --env-file-if-exists=.env scripts/db/seed.mjs",
+    "verify:models": "node --env-file-if-exists=.env scripts/verify-models.mjs",
+    "verify:dc001": "node scripts/verify-part-a.mjs",
+    "verify:part-a": "node scripts/verify-part-a.mjs",
+    "test:contracts:db": "node --env-file-if-exists=.env scripts/contracts/test-db.mjs",
+    "contracts:build": "node scripts/contracts/build.mjs",
+    "contracts:check": "node scripts/contracts/build.mjs --check",
+    "test:contracts": "vitest run --config vitest.contracts.config.mjs",
+    "verify:contracts": "node --env-file-if-exists=.env scripts/contracts/verify.mjs",
+    "test:identity": "vitest run --config vitest.identity.config.ts",
+    "test:identity:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.identity-db.config.ts",
+    "test:profile:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.profile-db.config.ts",
+    "test:tasks:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.tasks-db.config.ts"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.0",
     "@types/node": "24.19.2",
+    "@types/pg": "8.23.1",
     "concurrently": "10.0.6",
     "eslint": "10.14.0",
     "globals": "17.14.0",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.1",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "ajv-formats": "3.0.1",
+    "@apidevtools/swagger-parser": "13.1.0",
+    "js-yaml": "5.5.0",
+    "ajv": "8.20.0"
   }
 }

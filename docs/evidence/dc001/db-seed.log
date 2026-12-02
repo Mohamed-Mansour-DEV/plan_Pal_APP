@@ -1,0 +1,5 @@
+
+> plan-pal@0.0.0 db:seed
+> node scripts/db/seed.mjs
+
+Synthetic development seed completed.

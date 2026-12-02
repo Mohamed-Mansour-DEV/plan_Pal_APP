@@ -1,11 +1,25 @@
+import { registerTasks } from './modules/domain/tasks.js';
+import { registerProfiles } from './modules/domain/profiles.js';
+import { DomainError, invalid } from './modules/domain/http.js';
 import Fastify from 'fastify';
+import { registerIdentity } from './modules/identity/boundary.js';
+import type { IdentityVerifier } from './modules/identity/auth.js';
+import { type DatabaseDependency, unavailableDatabase } from './database.js';
 
-export function createApp() {
+export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[] } = {}) {
+  const database = dependencies.database ?? unavailableDatabase;
   const app = Fastify({ logger: false });
+  registerIdentity(app, dependencies.identity, dependencies.allowedOrigins ?? [], database);
+  registerProfiles(app, database);
+  registerTasks(app, database);
+  app.addHook('onClose', async () => database.close());
   app.setNotFoundHandler(async (request, reply) => reply.code(404).send({
     error: { code: 'NOT_FOUND', message: 'Resource not found.', requestId: request.id },
   }));
   app.setErrorHandler(async (error, request, reply) => {
+    const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+    const domain = error instanceof DomainError ? error : ['23514','22003','22007','22008'].includes(String(code)) ? invalid() : undefined;
+    if (domain) return reply.code(domain.status).send({ error: { code: domain.code, message: domain.message, requestId: request.id } });
     const validation = typeof error === 'object' && error !== null && 'validation' in error && Array.isArray(error.validation);
     return reply.code(validation ? 422 : 500).send({
       error: { code: validation ? 'VALIDATION_ERROR' : 'INTERNAL_ERROR', message: validation ? 'Invalid request.' : 'Internal server error.', requestId: request.id },
@@ -15,9 +29,18 @@ export function createApp() {
     schema: { response: { 200: { type: 'object', required: ['status'], additionalProperties: false, properties: { status: { const: 'ok', type: 'string' } } } } },
   }, async () => ({ status: 'ok' }));
 
-  // Liveness is implemented; full readiness awaits Part B's real dependency checks.
   app.get('/health/ready', {
-    schema: { response: { 503: { type: 'object', required: ['status', 'pending'], additionalProperties: false, properties: { status: { const: 'not_ready', type: 'string' }, pending: { type: 'array', items: { type: 'string' } } } } } },
-  }, async (_request, reply) => reply.code(503).send({ status: 'not_ready', pending: ['database_integration'] }));
+    schema: { response: {
+      200: { type: 'object', required: ['status'], additionalProperties: false, properties: { status: { const: 'ready', type: 'string' } } },
+      503: { type: 'object', required: ['status', 'pending'], additionalProperties: false, properties: { status: { const: 'not_ready', type: 'string' }, pending: { type: 'array', items: { type: 'string' } } } },
+    } },
+  }, async (_request, reply) => {
+    try {
+      await database.ping();
+      return { status: 'ready' };
+    } catch {
+      return reply.code(503).send({ status: 'not_ready', pending: ['database'] });
+    }
+  });
   return app;
 }

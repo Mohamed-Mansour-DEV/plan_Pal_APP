@@ -1,7 +1,7 @@
 
-added 222 packages, and audited 225 packages in 14s
+added 239 packages, and audited 242 packages in 45s
 
-11 moderate severity vulnerabilities
+10 moderate severity vulnerabilities
 
 To address all issues (including breaking changes), run:
   npm audit fix --force

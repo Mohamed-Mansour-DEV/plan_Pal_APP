@@ -1,9 +1,9 @@
 {
   "task": "DC-001",
-  "part": "A",
-  "checkedAt": "2026-11-03T18:53:41.720Z",
-  "sourceCommit": "d66e9d8a6e2ff543d89b1ed067c31cdeff54b270",
-  "branch": "arda-dc-001-foundation",
+  "scope": "repository clean-checkout acceptance",
+  "checkedAt": "2026-11-07T17:44:36.244Z",
+  "sourceCommit": "8227d04cda9861faef60860fcbf5975fcb27d8fe",
+  "branch": "erny-dc-001-completion",
   "runtime": {
     "node": "v24.21.0",
     "platform": "win32"
@@ -41,31 +41,35 @@
     },
     {
       "command": "npm run db:migrate",
-      "expectedExitCode": 2,
-      "exitCode": 2,
-      "status": "not_implemented_confirmed"
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed"
     },
     {
       "command": "npm run db:seed",
-      "expectedExitCode": 2,
-      "exitCode": 2,
-      "status": "not_implemented_confirmed"
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed"
     },
     {
       "command": "npm run test:integration",
-      "expectedExitCode": 2,
-      "exitCode": 2,
-      "status": "not_implemented_confirmed"
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed"
     },
     {
       "command": "npm run test:e2e",
-      "expectedExitCode": 2,
-      "exitCode": 2,
-      "status": "not_implemented_confirmed"
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed"
     }
   ],
   "cleanCheckoutRemoved": true,
+  "repositoryAcceptancePassed": true,
   "fullDc001Complete": false,
-  "lockfileSha256": "c5bda66fda5c5dd855d6d0e2574f82cdeb6e20b8daf5fde37a3a08c3d07efa05",
-  "finishedAt": "2026-11-03T18:54:17.960Z"
+  "blockers": [
+    "Live model verification needs funded API access and explicit spending approval."
+  ],
+  "lockfileSha256": "d9d6d4e9247add2598e82371374b2812671488e53cefbc4acac6d78e0ab3b052",
+  "finishedAt": "2026-11-07T17:46:15.910Z"
 }
