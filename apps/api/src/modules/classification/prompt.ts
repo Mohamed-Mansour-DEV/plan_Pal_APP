@@ -36,7 +36,9 @@ Rules:
    For rules 2-4, every answer other than "unknown" MUST include a quote whose
    words themselves show that answer (e.g. "pay the bill", "optional", "late
    fee"). A neutral description of the task ("Pick a wallpaper") is not
-   evidence: answer "unknown".
+   evidence: answer "unknown". Read negations: "not required" or "isn't
+   mandatory" is NOT a critical obligation, and "no late fee" is NOT a
+   time-sensitive consequence.
 5. goal_matches: only use goal_id values that appear in <goals>. Never invent,
    modify, or guess an ID. Only match when the quoted words are themselves
    about that goal (they name the same subject). A quote that is merely part of
@@ -50,7 +52,8 @@ Rules:
    a date (e.g. "asap", "urgent"). Use kind "deadline" only when the text says
    the task itself must be done by that date. A date that belongs to another
    event or another person (e.g. "the office closes Friday", "the vendor must
-   pay by Friday") is kind "other".
+   pay by Friday") is kind "other". A date attached to something the task says
+   NOT to do ("Do not send the build by Friday") is kind "other".
 7. duration_mentions: phrases that say how long the task takes (e.g. "about 2
    hours", "30 min"). Copy exactly. Do NOT estimate a duration yourself.
 8. questions: at most 2 short questions, only if something essential is unclear

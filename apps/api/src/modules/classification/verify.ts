@@ -184,6 +184,14 @@ export function verifyModelOutput(out: ModelOutput, input: ClassifyInput): Verif
         text: cleanText(`"${r.span.text}" seems to belong to something else ("${rel.clause}"). What is the deadline for this task?`, LIMITS.questionChars),
         evidence: r.span,
       });
+    } else if (rel.kind === "negated") {
+      // The text says NOT to do it by that date: never a deadline; ask what the deadline is.
+      otherDates.push({ ...candidate, kind: "other" });
+      questions.push({
+        kind: "unclear_deadline",
+        text: cleanText(`The task says not to do something "${r.span.text}" ("${rel.clause}"). Does this task have a deadline?`, LIMITS.questionChars),
+        evidence: r.span,
+      });
     } else {
       otherDates.push({ ...candidate, kind: "other" });
       questions.push({

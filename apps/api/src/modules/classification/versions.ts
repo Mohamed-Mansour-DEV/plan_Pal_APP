@@ -7,7 +7,7 @@
  * result's `meta` and into the idempotency key, so stored evidence can always
  * be traced back to the exact prompt + schema that produced it.
  */
-export const PROMPT_VERSION = "dc009-prompt-4" as const;
+export const PROMPT_VERSION = "dc009-prompt-5" as const;
 export const SCHEMA_VERSION = "dc009-schema-3" as const;
 
 /** Schema name sent to the provider (must match ^[a-zA-Z0-9_-]+$). */

@@ -134,7 +134,7 @@ function extractTime(s: string): TimeParse {
 // Main entry
 // ---------------------------------------------------------------------------
 
-const LEADING = /^(?:(?:no later than|due|by|on|before|until|till|til|for|from|starting|start|at|the)\s+)+/;
+const LEADING = /^(?:(?:no later than|not later than|due|by|on|before|until|till|til|for|from|starting|start|at|the)\s+)+/;
 
 function ask(phrase: string, detail?: string): DateResolution {
   return {

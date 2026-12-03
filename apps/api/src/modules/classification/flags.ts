@@ -30,7 +30,31 @@ const SUPPORT: Record<FlagName, { yes: RegExp; no: RegExp }> = {
   time_sensitive_consequence: { yes: TIME_CONSEQUENCE, no: NO_TIME_PRESSURE },
 };
 
-/** Does this clause contain wording that supports `value` for `flag`? */
+/**
+ * A signal word right after a negation does not count: "not required",
+ * "isn't mandatory", "no late fee". Reminders ("don't forget to pay") are not
+ * negations.
+ */
+const NEGATED_BEFORE = /(?:\b(?:not|no|never|without|nor|neither)|n't)\s+(?!forget\b|miss\b)(?:\w+\s+){0,2}$/i;
+
+/** True if `re` matches somewhere in `text` WITHOUT a negation right before it. */
+function hasUnnegated(re: RegExp, text: string): boolean {
+  const normalised = text.replace(/[\u2018\u2019]/g, "'");
+  for (const m of normalised.matchAll(new RegExp(re.source, "gi"))) {
+    const before = normalised.slice(Math.max(0, m.index! - 40), m.index!);
+    if (!NEGATED_BEFORE.test(before)) return true;
+  }
+  return false;
+}
+
+/**
+ * Does this clause support `value` for `flag`?
+ *   - it must contain un-negated wording for that value, and
+ *   - it must not ALSO contain un-negated wording for the opposite value
+ *     ("Picking wallpaper is not required" can never support critical_obligation = true).
+ */
 export function flagSupported(flag: FlagName, value: boolean, clause: string): boolean {
-  return (value ? SUPPORT[flag].yes : SUPPORT[flag].no).test(clause);
+  const own = value ? SUPPORT[flag].yes : SUPPORT[flag].no;
+  const opposite = value ? SUPPORT[flag].no : SUPPORT[flag].yes;
+  return hasUnnegated(own, clause) && !hasUnnegated(opposite, clause);
 }

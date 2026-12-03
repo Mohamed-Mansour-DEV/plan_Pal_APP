@@ -12,8 +12,8 @@ import type { Span, TaskSnapshot } from "./types.js";
 
 const CLAUSE_BREAK = /[.;!?\n,]|\b(?:but|however|although|though|while|whereas|and then|otherwise)\b/gi;
 
-const DEADLINE_CUE_BEFORE = /\b(?:by|due|before|until|till|til|no later than|deadline(?: is)?|due date(?: is)?)\s*(?:on|the)?\s*$/i;
-const DEADLINE_CUE_INSIDE = /^(?:by|due|before|until|till|til|no later than)\b/i;
+const DEADLINE_CUE_BEFORE = /\b(?:by|due|before|until|till|til|no later than|not later than|deadline(?: is)?|due date(?: is)?)\s*(?:on|the)?\s*$/i;
+const DEADLINE_CUE_INSIDE = /^(?:by|due|before|until|till|til|no later than|not later than)\b/i;
 const DEADLINE_CUE_AFTER = /^\s*(?:deadline|at the latest|latest)\b/i;
 
 /**
@@ -53,6 +53,13 @@ function otherActor(before: string): boolean {
   return OTHER_ACTOR_3RD.test(before);
 }
 
+/**
+ * A negated action before the date: "Do not send the build by Friday".
+ * The text says what must NOT happen by that date, so it is not a deadline.
+ * Reminders ("don't forget / don't miss") and "not later than" are not negations.
+ */
+const NEGATED_ACTION = /\b(?:do not|don't|dont|does not|doesn't|did not|didn't|never|should not|shouldn't|must not|mustn't|cannot|can't|will not|won't|no need to|not)\b(?!\s+(?:forget|miss|later|after)\b)/i;
+
 export interface Clause { start: number; end: number; text: string }
 
 /** The clause (between commas, sentence ends or contrast words) that contains the span. */
@@ -72,6 +79,7 @@ export function clauseAround(text: string, start: number, end: number): Clause {
 
 export type DeadlineRelation =
   | { kind: "task_deadline" }
+  | { kind: "negated"; clause: string }
   | { kind: "other_event"; clause: string }
   | { kind: "no_deadline_cue" };
 
@@ -82,6 +90,10 @@ export function deadlineRelation(task: TaskSnapshot, span: Span): DeadlineRelati
   const after = text.slice(span.end, clause.end);
 
   const clauseWithoutDate = `${before} ${after}`;
+
+  // "Do not send the build by Friday": the date is not a deadline for doing the task.
+  if (NEGATED_ACTION.test(before.replace(/[\u2018\u2019]/g, "'"))) return { kind: "negated", clause: clause.text };
+
   const cue = DEADLINE_CUE_BEFORE.test(before) || DEADLINE_CUE_INSIDE.test(span.text.trim()) || DEADLINE_CUE_AFTER.test(after);
 
   // Another subject doing something on that date wins over a cue:
