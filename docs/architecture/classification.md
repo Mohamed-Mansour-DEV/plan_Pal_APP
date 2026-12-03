@@ -22,9 +22,9 @@ classifyEvidence({ task, context, now }, { provider, config }) → AdapterResult
 
 | Evidence field | Rule (all checks are code, not the model) |
 |---|---|
-| `goal_matches` | `goal_id` must be one of the user's **active, owned** goals. The quote must be found in the task. The quote must share a meaningful word with the goal title/description (generic task words like "run", "send" or "plan" don't count). At most 5. |
-| `critical_obligation`, `explicit_low_impact`, `time_sensitive_consequence` | `true` only with at least one verified quote. An unsupported "yes" becomes `null`. `evidence` lists the quotes and their field. |
-| `deadline_candidate` | The model only points at a phrase. Code resolves it in the user's timezone. It counts as the task's deadline only with a deadline cue ("by", "due", "no later than", "deadline") **and** when its clause isn't about another event ("the office closes Friday"). Without a time, the deadline is 23:59:59 local, converted to UTC. If there are two different deadlines, the adapter asks. |
+| `goal_matches` | `goal_id` must be one of the user's **active, owned** goals. The quote must be found in the task. It must share **at least two** meaningful words with the goal title/description (one if the goal has only one); generic task words like "run", "send" or "plan" don't count. Nothing in the quote's clause may work against the goal ("cancel", "quit", "stop", "withdraw", "no longer"…). At most 5. |
+| `critical_obligation`, `explicit_low_impact`, `time_sensitive_consequence` | `true` or `false` only when a verified quote's clause contains wording that shows it (word lists in `flags.ts`). Otherwise the flag is `null`, never a guessed `true`/`false`. `evidence` lists the supporting quotes and their field. |
+| `deadline_candidate` | The model only points at a phrase. Code resolves it in the user's timezone. It counts as the task's deadline only with a deadline cue ("by", "due", "no later than", "deadline") **and** when its clause isn't about another event ("the office closes Friday") or another person's action ("the vendor must pay by Friday"). Those dates are kept as context, and the adapter asks only if the task has no clear deadline of its own. Without a time, the deadline is 23:59:59 local, converted to UTC. If there are two different deadlines, the adapter asks. |
 | `duration_candidate_minutes` | Parsed from the quoted phrase. Must be 15–480. Ranges, vague phrases or conflicting values produce a question. |
 | `ambiguities` | Text of every clarifying question |
 
@@ -47,7 +47,8 @@ The adapter has no database access and performs no writes. Entitlement is checke
 ## Decisions to confirm (shared)
 1. **Deadline without a time = end of local day (23:59:59) in UTC.** The contract needs an instant, and the text often gives only a day.
 2. **Flag definitions** for `critical_obligation`, `explicit_low_impact` and `time_sensitive_consequence` are in `prompt.ts`. Align them with Section 4 if it words them differently.
-3. **Goal support is lexical and conservative.** A synonym the text doesn't use ("jog" for "marathon") is rejected, not guessed.
+3. **Goal support is lexical and conservative.** It needs 2 shared words, and a synonym the text doesn't use ("jog" for "marathon") is rejected, not guessed. Some real links are therefore missed (e.g. "Spanish lesson" for "Learn Spanish"); adding a goal description adds words to match on.
+7. **Flag evidence word lists** (`flags.ts`) decide which quotes can support each flag. They're intentionally strict, and new wording needs adding there.
 4. **Responsibilities** are context for the model but not citable as goal matches. The contract has no responsibility match field.
 5. **`dateOrder`.** Without a preference, dates like 03/04 always produce a question.
 6. **Skipped context** = no active goals and no responsibilities.

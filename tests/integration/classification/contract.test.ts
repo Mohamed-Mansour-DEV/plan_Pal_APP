@@ -64,7 +64,7 @@ describe("Finding 1: evidence matches the DC-002 Evidence contract", () => {
     const r = await run();
     expect(r.evidence.goal_matches).toEqual([{ goal_id: GOAL_LAUNCH, reason: expect.stringContaining('"mobile app beta launch"') }]);
     expect(r.evidence.critical_obligation).toEqual({ value: true, evidence: expect.stringContaining("Needed for the mobile app beta launch") });
-    expect(r.evidence.explicit_low_impact).toEqual({ value: false, evidence: null });
+    expect(r.evidence.explicit_low_impact).toEqual({ value: null, evidence: null }); // "no" without supporting words => unknown
     expect(r.evidence.time_sensitive_consequence).toEqual({ value: null, evidence: null });
     // "by Friday" in Europe/Istanbul = Fri 4 Dec 2026, end of day 23:59:59 local = 20:59:59Z
     expect(r.evidence.deadline_candidate).toBe("2026-12-04T20:59:59Z");
@@ -114,13 +114,14 @@ describe("Finding 1: evidence matches the DC-002 Evidence contract", () => {
 
   it("never returns more than the contract's 5 goal matches", async () => {
     const goals = Array.from({ length: 7 }, (_, i) => ({
-      id: `00000000-0000-4000-8000-00000000010${i}`, ownerId: aliceContext.ownerId, title: `Beta milestone ${i}`, description: null,
+      id: `00000000-0000-4000-8000-00000000010${i}`, ownerId: aliceContext.ownerId, title: `Mobile app beta ${i}`, description: null,
     }));
     const r = success(await classifyEvidence(
       { task: task(), context: { ...aliceContext, goals }, now: NOW },
-      { provider: FakeProvider.returning(modelOut({ goal_matches: goals.map((g) => ({ goal_id: g.id, quote: "beta", rationale: "beta" })) })), config: testConfig },
+      { provider: FakeProvider.returning(modelOut({ goal_matches: goals.map((g) => ({ goal_id: g.id, quote: "mobile app beta", rationale: "beta" })) })), config: testConfig },
     ));
-    expect(r.evidence.goal_matches.length).toBeLessThanOrEqual(5);
+    expect(r.evidence.goal_matches).toHaveLength(5);
+    expect(r.rejected).toContainEqual(expect.objectContaining({ field: "goal_matches", reason: "limit_exceeded" }));
     expectValid(r.evidence);
   });
 

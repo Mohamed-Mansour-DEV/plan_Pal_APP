@@ -78,7 +78,7 @@ describe("Finding 2: unrelated goal evidence is rejected", () => {
 
   it("goalSupport: plurals and verb forms align; unrelated words do not", () => {
     expect(goalSupport("Ask QA first", health).supported).toBe(false);
-    expect(goalSupport("marathons this spring", health)).toEqual({ supported: true, shared: ["marathon"] });
+    expect(goalSupport("half marathons this spring", health)).toEqual({ supported: true, shared: ["half", "marathon"], reason: null });
     expect(goalSupport("launching the beta", launch).supported).toBe(true);
     expect(goalSupport("Ask QA first", launch).supported).toBe(false);
     expect(goalSupport("Read the contract", { id: "g", ownerId: "o", title: "Read more" }).supported).toBe(true);

@@ -29,6 +29,30 @@ const OTHER_EVENT_VERB = /\b(?:closes|closed|opens|opened|starts|started|begins|
  */
 const OTHER_EVENT_NOUN = /\b(?:holidays?|birthday|party|wedding|meeting|conference|flight|trip|vacation|exam|appointment|interview|event|launch|release)\b/i;
 
+/**
+ * Another actor's obligation or plan: a subject that is not the user ("the
+ * vendor", "John", "our client") followed by a modal + action verb.
+ *   "The vendor must pay by Friday"  -> other actor
+ *   "I must send the build by Friday" / "Send the build by Friday" -> the task
+ *   "The report must be submitted by Friday" (passive, about the task's object) -> the task
+ */
+const MODAL = String.raw`(?:must|will|would|should|shall|can|could|may|might|has to|have to|had to|needs to|need to|is going to|are going to|was going to|plans to|plan to|wants to|want to|is supposed to|are supposed to|is expected to|are expected to|promised to|agreed to)`;
+const OTHER_ACTOR_MODAL = new RegExp(String.raw`^\s*(?:please\s+)?([a-z][\w'.-]*(?:\s+[a-z][\w'.-]*){0,3})\s+${MODAL}\s+(?!be\b)[a-z]`, "i");
+const FIRST_OR_SECOND_PERSON = /\b(?:i|we|you|me|us|myself|ourselves|yourself)\b/i;
+const NOT_A_SUBJECT = /^(?:need|needs|have|has|must|should|will|want|plan|try|remember|make sure|don'?t|do not|please)\b/i;
+
+/** A determiner-led subject with a third-person verb: "The vendor pays by Friday". */
+const OTHER_ACTOR_3RD = /^\s*(?:the|a|an|our|their|his|her|its|this|that|my|your)\s+[a-z][\w'-]*(?:\s+[a-z][\w'-]*)?\s+(?!is\b|was\b|has\b|does\b|needs\b|goes\b)[a-z]+s\b/i;
+
+function otherActor(before: string): boolean {
+  const m = before.match(OTHER_ACTOR_MODAL);
+  if (m) {
+    const subject = m[1]!;
+    if (!FIRST_OR_SECOND_PERSON.test(subject) && !NOT_A_SUBJECT.test(subject)) return true;
+  }
+  return OTHER_ACTOR_3RD.test(before);
+}
+
 export interface Clause { start: number; end: number; text: string }
 
 /** The clause (between commas, sentence ends or contrast words) that contains the span. */
@@ -60,8 +84,9 @@ export function deadlineRelation(task: TaskSnapshot, span: Span): DeadlineRelati
   const clauseWithoutDate = `${before} ${after}`;
   const cue = DEADLINE_CUE_BEFORE.test(before) || DEADLINE_CUE_INSIDE.test(span.text.trim()) || DEADLINE_CUE_AFTER.test(after);
 
-  // Another subject doing something on that date wins over a cue: "the office closes by Friday".
-  if (OTHER_EVENT_VERB.test(clauseWithoutDate)) return { kind: "other_event", clause: clause.text };
+  // Another subject doing something on that date wins over a cue:
+  // "the office closes by Friday", "the vendor must pay by Friday".
+  if (OTHER_EVENT_VERB.test(clauseWithoutDate) || otherActor(before)) return { kind: "other_event", clause: clause.text };
   if (cue) return { kind: "task_deadline" };
   if (OTHER_EVENT_NOUN.test(clauseWithoutDate)) return { kind: "other_event", clause: clause.text };
   return { kind: "no_deadline_cue" };

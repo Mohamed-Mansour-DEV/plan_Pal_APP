@@ -39,7 +39,8 @@ describe("AC1: supported goal matches cite existing IDs", () => {
     const r = success(await run(FakeProvider.returning(modelOut())));
     expect(r.trace.flags.critical_obligation.value).toBe(true);
     expect(r.trace.flags.critical_obligation.evidence[0]!.text).toBe("Needed for the mobile app beta launch");
-    expect(r.trace.flags.explicit_low_impact.value).toBe(false);
+    // "no" without supporting wording is reported as unknown, never as false
+    expect(r.trace.flags.explicit_low_impact.value).toBeNull();
     expect(r.trace.flags.time_sensitive_consequence.value).toBeNull();
     expect(r.evidence).not.toHaveProperty("quadrant");
   });
@@ -157,7 +158,7 @@ describe("AC2: invented goal IDs and unsupported evidence are rejected", () => {
   });
 
   it("repeated matches for one goal collapse to one", async () => {
-    const many = Array.from({ length: 15 }, () => ({ goal_id: GOAL_LAUNCH, quote: "beta", rationale: "x" }));
+    const many = Array.from({ length: 15 }, () => ({ goal_id: GOAL_LAUNCH, quote: "mobile app beta", rationale: "x" }));
     const r = success(await run(FakeProvider.returning(modelOut({ goal_matches: many }))));
     expect(r.trace.goalMatches).toHaveLength(1);
     expect(r.rejected.filter((x) => x.reason === "duplicate")).toHaveLength(14);

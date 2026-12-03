@@ -147,6 +147,8 @@ export interface Rejection {
     | "quote_invalid"
     | "goal_not_owned"
     | "goal_not_supported"
+    | "goal_contradicted"
+    | "flag_not_supported"
     | "no_context"
     | "duplicate"
     | "unsupported_yes"

@@ -7,8 +7,9 @@
  */
 import { localToUtc, resolveDatePhrase } from "./dates.js";
 import { resolveDuration } from "./durations.js";
-import { locateQuote } from "./quotes.js";
-import { deadlineRelation } from "./relations.js";
+import { flagSupported } from "./flags.js";
+import { fieldText, locateQuote } from "./quotes.js";
+import { clauseAround, deadlineRelation } from "./relations.js";
 import type { ModelFlag, ModelOutput } from "./schema.js";
 import { goalSupport } from "./support.js";
 import type {
@@ -53,18 +54,32 @@ function overflow<T>(items: T[], max: number, field: Rejection["field"], rejecte
 }
 
 function verifyFlag(field: FlagName, flag: ModelFlag, input: ClassifyInput, rejected: Rejection[]): FlagTrace {
+  const claimed: boolean | null = flag.value === "yes" ? true : flag.value === "no" ? false : null;
+  const reason = cleanText(flag.reason, LIMITS.reasonChars);
+  if (claimed === null) return { value: null, evidence: [], reason };
+
+  // Each quote must exist in the task AND its clause must actually signal the claimed value.
   const spans: Span[] = [];
+  let found = 0;
   for (const q of overflow(flag.quotes, LIMITS.quotesPerFlag, field, rejected)) {
     const r = locateQuote(input.task, q);
-    if (r.ok) spans.push(r.span);
-    else rejected.push({ field, reason: r.reason, detail: q.slice(0, 120) });
+    if (!r.ok) {
+      rejected.push({ field, reason: r.reason, detail: q.slice(0, 120) });
+      continue;
+    }
+    found++;
+    const clause = clauseAround(fieldText(input.task, r.span.field), r.span.start, r.span.end).text;
+    if (flagSupported(field, claimed, `${clause} ${r.span.text}`)) spans.push(r.span);
+    else rejected.push({ field, reason: "flag_not_supported", detail: `"${r.span.text.slice(0, 120)}" does not show ${field} = ${claimed}` });
   }
-  let value: boolean | null = flag.value === "yes" ? true : flag.value === "no" ? false : null;
-  if (value === true && spans.length === 0) {
-    rejected.push({ field, reason: "unsupported_yes", detail: "'yes' without any verified quote; reported as unknown (null)" });
-    value = null;
+  if (spans.length === 0) {
+    if (found === 0 && claimed === true) {
+      rejected.push({ field, reason: "unsupported_yes", detail: "'yes' without any verified quote; reported as unknown (null)" });
+    }
+    // Insufficient evidence => unknown, never true/false.
+    return { value: null, evidence: [], reason };
   }
-  return { value, evidence: spans, reason: cleanText(flag.reason, LIMITS.reasonChars) };
+  return { value: claimed, evidence: spans, reason };
 }
 
 const quoteList = (spans: Span[]) => spans.map((s) => `"${s.text}" (${s.field})`).join("; ");
@@ -106,11 +121,16 @@ export function verifyModelOutput(out: ModelOutput, input: ClassifyInput): Verif
       rejected.push({ field: "goal_matches", reason: r.reason, detail: `goal_id=${gm.goal_id} quote=${gm.quote.slice(0, 120)}` });
       continue;
     }
-    if (!goalSupport(r.span.text, owned.get(gm.goal_id)!).supported) {
+    const clause = clauseAround(fieldText(task, r.span.field), r.span.start, r.span.end).text;
+    const support = goalSupport(r.span.text, owned.get(gm.goal_id)!, clause);
+    if (!support.supported) {
       rejected.push({
         field: "goal_matches",
-        reason: "goal_not_supported",
-        detail: `goal_id=${gm.goal_id} quote=${r.span.text.slice(0, 120)} shares no meaningful word with the goal`,
+        reason: support.reason === "contradicted" ? "goal_contradicted" : "goal_not_supported",
+        detail:
+          support.reason === "contradicted"
+            ? `goal_id=${gm.goal_id} clause "${clause.slice(0, 120)}" works against the goal`
+            : `goal_id=${gm.goal_id} quote "${r.span.text.slice(0, 120)}" shares too little with the goal (shared: ${support.shared.join(", ") || "none"})`,
       });
       continue;
     }
@@ -125,6 +145,7 @@ export function verifyModelOutput(out: ModelOutput, input: ClassifyInput): Verif
   // --- dates: resolved in code; a deadline must be tied to THIS task ---------
   const otherDates: DateCandidate[] = [];
   const deadlines: DateCandidate[] = [];
+  const otherEventQuestions: ClarifyingQuestion[] = [];
   const seenSpans = new Set<string>();
   for (const dm of overflow(out.date_mentions, LIMITS.dateMentions, "date_mentions", rejected)) {
     const r = locateQuote(task, dm.quote);
@@ -155,16 +176,19 @@ export function verifyModelOutput(out: ModelOutput, input: ClassifyInput): Verif
     const rel = deadlineRelation(task, r.span);
     if (rel.kind === "task_deadline") {
       deadlines.push(candidate);
+    } else if (rel.kind === "other_event") {
+      // Someone else's date. Kept as context; only asked about if the task's own deadline stays unclear.
+      otherDates.push({ ...candidate, kind: "other" });
+      otherEventQuestions.push({
+        kind: "unclear_deadline",
+        text: cleanText(`"${r.span.text}" seems to belong to something else ("${rel.clause}"). What is the deadline for this task?`, LIMITS.questionChars),
+        evidence: r.span,
+      });
     } else {
       otherDates.push({ ...candidate, kind: "other" });
       questions.push({
         kind: "unclear_deadline",
-        text: cleanText(
-          rel.kind === "other_event"
-            ? `"${r.span.text}" seems to belong to something else ("${rel.clause}"). What is the deadline for this task?`
-            : `Is "${r.span.text}" the deadline for this task?`,
-          LIMITS.questionChars,
-        ),
+        text: cleanText(`Is "${r.span.text}" the deadline for this task?`, LIMITS.questionChars),
         evidence: r.span,
       });
     }
@@ -180,6 +204,8 @@ export function verifyModelOutput(out: ModelOutput, input: ClassifyInput): Verif
       evidence: deadlines[0]!.evidence,
     });
   }
+  // Another actor's / event's date only needs a question when the task has no clear deadline of its own.
+  if (deadline === null) questions.push(...otherEventQuestions);
 
   // --- duration: parsed in code; must fit DC-002's 15..480 -------------------
   const durations: DurationTrace[] = [];

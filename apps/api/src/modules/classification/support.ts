@@ -63,17 +63,37 @@ export function tokens(text: string): Tokens {
   return { strong, weak };
 }
 
+/**
+ * Words that turn a mention of the goal's subject AGAINST the goal:
+ * "Cancel my marathon registration" mentions the marathon but does not serve
+ * "Run a half marathon". Checked across the whole clause around the quote.
+ * "Don't forget / don't miss" are reminders, not contradictions.
+ */
+const CONTRADICTION = /\b(?:cancel\w*|quit\w*|stop(?:s|ped|ping)?|drop(?:s|ped|ping)? out|withdraw\w*|abandon\w*|give up|gives up|giving up|gave up|skip(?:s|ped|ping)?|unsubscrib\w*|unregister\w*|deregister\w*|opt(?:s|ed|ing)? out|back(?:s|ed|ing)? out|pull(?:s|ed|ing)? out|call(?:s|ed|ing)? off|refund\w*|no longer|not going to|won'?t|will not|never|(?:don'?t|do not|doesn'?t|does not) (?!forget|miss)\w+|instead of)\b/i;
+
 export interface SupportResult {
   supported: boolean;
   shared: string[];
+  /** Why it is not supported. */
+  reason: "contradicted" | "insufficient_overlap" | null;
 }
 
-export function goalSupport(quote: string, goal: GoalSnapshot): SupportResult {
+/**
+ * A goal match is supported when the quoted words share enough of the goal's
+ * meaningful words AND nothing in the clause contradicts the goal.
+ *   - Goals with 2+ meaningful words need at least 2 shared ("half marathon",
+ *     not just "marathon"). A single shared word does not establish support.
+ *   - Goals with only 1 meaningful word need that word.
+ */
+export function goalSupport(quote: string, goal: GoalSnapshot, clause: string = quote): SupportResult {
   const q = tokens(quote);
   const g = tokens(`${goal.title} ${goal.description ?? ""}`);
   // A goal made only of generic words ("Read more") can only be matched on those words.
   const goalKeys = g.strong.size > 0 ? g.strong : g.weak;
   const quoteKeys = g.strong.size > 0 ? q.strong : new Set([...q.strong, ...q.weak]);
   const shared = [...goalKeys].filter((t) => quoteKeys.has(t));
-  return { supported: shared.length > 0, shared };
+  const needed = Math.min(2, goalKeys.size);
+  if (shared.length < needed || shared.length === 0) return { supported: false, shared, reason: "insufficient_overlap" };
+  if (CONTRADICTION.test(clause) || CONTRADICTION.test(quote)) return { supported: false, shared, reason: "contradicted" };
+  return { supported: true, shared, reason: null };
 }
