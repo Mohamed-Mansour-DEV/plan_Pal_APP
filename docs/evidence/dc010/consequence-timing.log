@@ -1,13 +1,13 @@
 ﻿# DC-010 evidence: Consequence timing (verbose)
 # command:   npx vitest run tests/integration/classification/consequence-timing.test.ts --reporter=verbose
-# started:   2026-12-07T18:20:51Z
+# started:   2026-12-07T21:58:10Z
 # exit code: 0
 
 
  RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
 
  ✓ tests/integration/classification/consequence-timing.test.ts > Case 1: 'late fee tomorrow' is found even when the provider omits the separate date entry > in the consequence field, provider lists NO date 24ms
- ✓ tests/integration/classification/consequence-timing.test.ts > Case 1: 'late fee tomorrow' is found even when the provider omits the separate date entry > in the title, provider quotes only 'late fee' and lists NO date 2ms
+ ✓ tests/integration/classification/consequence-timing.test.ts > Case 1: 'late fee tomorrow' is found even when the provider omits the separate date entry > in the title, provider quotes only 'late fee' and lists NO date 1ms
  ✓ tests/integration/classification/consequence-timing.test.ts > Case 1: 'late fee tomorrow' is found even when the provider omits the separate date entry > the date inside the quote itself ('late fee tomorrow') 1ms
  ✓ tests/integration/classification/consequence-timing.test.ts > Case 1: 'late fee tomorrow' is found even when the provider omits the separate date entry > the consequence as subject: 'a late fee applies from Friday' 1ms
  ✓ tests/integration/classification/consequence-timing.test.ts > Case 1: 'late fee tomorrow' is found even when the provider omits the separate date entry > other phrasings DC-009 resolves: 'tonight', 'in 3 days', 'December 10', '2026-12-10', with a time 4ms
@@ -17,13 +17,22 @@
  ✓ tests/integration/classification/consequence-timing.test.ts > Case 2: a nearby but unrelated date never becomes the consequence's time > same, with NO date listed (the scan stays inside the fee's own clause) 0ms
  ✓ tests/integration/classification/consequence-timing.test.ts > Case 2: a nearby but unrelated date never becomes the consequence's time > same, even if the provider ALSO quotes 'closes' as consequence evidence 0ms
  ✓ tests/integration/classification/consequence-timing.test.ts > Case 2: a nearby but unrelated date never becomes the consequence's time > a date in another sentence is never tied 0ms
- ✓ tests/integration/classification/consequence-timing.test.ts > Case 2: a nearby but unrelated date never becomes the consequence's time > another actor's obligation in the same clause is not the user's consequence 0ms
+ ✓ tests/integration/classification/consequence-timing.test.ts > Case 2: a nearby but unrelated date never becomes the consequence's time > another actor's obligation in the same clause is not the user's consequence 1ms
  ✓ tests/integration/classification/consequence-timing.test.ts > Ambiguous consequence dates are unresolved timing, never a guess > 'late fee after 03/04' without a date-order preference -> a question, no time 1ms
  ✓ tests/integration/classification/consequence-timing.test.ts > Ambiguous consequence dates are unresolved timing, never a guess > with the user's DMY preference, 03/04 resolves to 3 April 1ms
+ ✓ tests/integration/classification/consequence-timing.test.ts > Review round 3 (B, at f904f7d): each date is tied to the event it describes > B's case: 'today' is when the invoice arrived; the fee happens on December 18 (provider lists both dates) 1ms
+ ✓ tests/integration/classification/consequence-timing.test.ts > Review round 3 (B, at f904f7d): each date is tied to the event it describes > B's case with no provider date entries 1ms
+ ✓ tests/integration/classification/consequence-timing.test.ts > Review round 3 (B, at f904f7d): each date is tied to the event it describes > B's case with the whole fee phrase quoted 1ms
+ ✓ tests/integration/classification/consequence-timing.test.ts > Review round 3 (B, at f904f7d): each date is tied to the event it describes > B's control: the same fixture with only the December 18 fee date gives the same answer 1ms
+ ✓ tests/integration/classification/consequence-timing.test.ts > Review round 3 (B, at f904f7d): each date is tied to the event it describes > the event order does not matter: 'a late fee applies on December 18 but I only got the invoice today' 1ms
+ ✓ tests/integration/classification/consequence-timing.test.ts > Review round 3 (B, at f904f7d): each date is tied to the event it describes > unclear relationship -> no time is tied (the service then asks): 'Pay rent tomorrow and avoid the late fee' 0ms
+ ✓ tests/integration/classification/consequence-timing.test.ts > Review round 3 (B, at f904f7d): each date is tied to the event it describes > '<do it> ON Friday or <fee>' has no deadline cue -> unclear, not tied 1ms
+ ✓ tests/integration/classification/consequence-timing.test.ts > Review round 3 (B, at f904f7d): each date is tied to the event it describes > '<do it> BY Friday or <fee>' stays tied: the fee applies when that deadline is missed 1ms
+ ✓ tests/integration/classification/consequence-timing.test.ts > Review round 3 (B, at f904f7d): each date is tied to the event it describes > temporal words are not event connectors: 'late fee after December 18', 'late fee the day after tomorrow' 1ms
 
  Test Files  1 passed (1)
-      Tests  14 passed (14)
-   Start at  21:20:52
-   Duration  290ms (import 52%, tests 23%, transform 22%, worker 2%)
+      Tests  23 passed (23)
+   Start at  00:58:10
+   Duration  303ms (import 49%, tests 26%, transform 22%, worker 2%)
 
 

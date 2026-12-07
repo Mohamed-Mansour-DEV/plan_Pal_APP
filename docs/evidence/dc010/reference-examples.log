@@ -1,21 +1,21 @@
 ﻿# DC-010 evidence: Reference examples (verbose)
 # command:   npx vitest run tests/domain/classification/reference-examples.test.ts --reporter=verbose
-# started:   2026-12-07T18:20:47Z
+# started:   2026-12-07T21:58:06Z
 # exit code: 0
 
 
  RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
 
- ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 1: assessed assignment due tomorrow + 'pass the course' goal -> Q1 17ms
- ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 2: certification study next month + credential goal + ample time -> Q2 1ms
- ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 3: optional coupon expiring tonight, explicitly not needed -> Q3 0ms
+ ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 1: assessed assignment due tomorrow + 'pass the course' goal -> Q1 16ms
+ ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 2: certification study next month + credential goal + ample time -> Q2 2ms
+ ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 3: optional coupon expiring tonight, explicitly not needed -> Q3 1ms
  ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 4: optional wallpapers, user confirms no deadline or impact -> Q4 0ms
  ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 5: 'Study calculus' with no context -> clarification, then Q1-Q4 after the answer 1ms
  ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 6: important, due in five days, needs 180 min, only 120 free minutes -> Q1 with capacity warning 2ms
 
  Test Files  1 passed (1)
       Tests  6 passed (6)
-   Start at  21:20:48
-   Duration  186ms (tests 37%, transform 30%, import 27%, worker 6%)
+   Start at  00:58:07
+   Duration  197ms (tests 36%, transform 29%, import 27%, worker 7%)
 
 

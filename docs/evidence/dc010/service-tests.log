@@ -1,12 +1,12 @@
 ﻿# DC-010 evidence: Service tests (verbose)
 # command:   npx vitest run tests/integration/classification/policy-service.test.ts --reporter=verbose
-# started:   2026-12-07T18:20:48Z
+# started:   2026-12-07T21:58:07Z
 # exit code: 0
 
 
  RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
 
- ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > Reference 1 end to end: assessed assignment due tomorrow for the course goal -> Q1, persisted 29ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > Reference 1 end to end: assessed assignment due tomorrow for the course goal -> Q1, persisted 36ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > goal-linked far-deadline task -> Q2, using the agreed availability interface 2ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > capacity warning from availability + other tasks' saved blocks -> Q1 1ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > no context -> needs_clarification with targeted questions, never Q4 1ms
@@ -16,26 +16,29 @@
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > a snapshot belonging to another owner is ignored 1ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > locks are respected; both locked -> source manual, and no AI call is made 1ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > one dimension locked -> the AI call still runs, the locked value wins 1ms
- ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > provider failure never erases a value the user locked 0ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > provider failure never erases a value the user locked 1ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > a stale save (task edited meanwhile) is reported, not silently applied 0ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > another owner's task is not found and nothing is saved 0ms
- ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14: consequence timing and unresolved timing > a verified late fee TOMORROW is not ignored when the task's deadline is later (consequence field) 5ms
- ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14: consequence timing and unresolved timing > a late fee tomorrow in the same sentence of the title also counts 1ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14: consequence timing and unresolved timing > a verified late fee TOMORROW is not ignored when the task's deadline is later (consequence field) 6ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14: consequence timing and unresolved timing > a late fee tomorrow in the same sentence of the title also counts 2ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14: consequence timing and unresolved timing > a late fee with NO date and a later deadline stays pending (it could happen sooner); never Q2 1ms
- ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14: consequence timing and unresolved timing > a consequence date beyond 48h but before the deadline bounds the capacity check (availability fetched to the latest bound) 1ms
- ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14: consequence timing and unresolved timing > a consequence date with NO due date: availability is fetched up to the consequence and capacity decides 1ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14: consequence timing and unresolved timing > a consequence date beyond 48h but before the deadline bounds the capacity check (availability fetched to the latest bound) 2ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14: consequence timing and unresolved timing > a consequence date with NO due date: availability is fetched up to the consequence and capacity decides 2ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14: consequence timing and unresolved timing > '03/04' with a due date tomorrow: NOT saved as Q1 while asking; stays pending with the date question 1ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14: consequence timing and unresolved timing > a classified result never asks: non-timing DC-009 questions are follow-ups only 1ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14: consequence timing and unresolved timing > a locked urgency cannot be changed by an unresolved date: classified, the date question is a follow-up 1ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14: consequence timing and unresolved timing > 'no rush' counts only when timing evidence agrees 1ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14 round 2: each date is tied to the actual consequence > 'late fee tomorrow' is NOT missed when the provider omits the separate date entry -> Q1 1ms
- ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14 round 2: each date is tied to the actual consequence > B's sentence ('office closes tomorrow ... to avoid a late fee') is NOT a false Q1: the fee has no time -> pending 4ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14 round 2: each date is tied to the actual consequence > B's sentence ('office closes tomorrow ... to avoid a late fee') is NOT a false Q1: the fee has no time -> pending 3ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14 round 2: each date is tied to the actual consequence > B's sentence with a real due date tomorrow is Q1 because of the DEADLINE, not the office's date 1ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14 round 2: each date is tied to the actual consequence > an ambiguous date in the consequence clause ('late fee after 03/04') keeps urgency pending with that question 1ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14 round 3: each date is tied to the event it describes > B's case: 'invoice today and a late fee on December 18' -> Q2 (today is not the fee date) 2ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14 round 3: each date is tied to the event it describes > B's control: the same fixture with only the December 18 fee date -> the same Q2 1ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > review PR #14 round 3: each date is tied to the event it describes > unclear relationship ('Pay rent tomorrow and avoid the late fee') -> asks for clarification, never guesses 1ms
 
  Test Files  1 passed (1)
-      Tests  26 passed (26)
-   Start at  21:20:49
-   Duration  384ms (import 54%, tests 23%, transform 21%, worker 2%)
+      Tests  29 passed (29)
+   Start at  00:58:08
+   Duration  432ms (import 55%, tests 26%, transform 18%, worker 2%)
 
 
