@@ -485,4 +485,41 @@ describe("DC-010 service: evidence -> policy -> persisted Classification", () =>
       expect(r.classification.reason_codes).toContain("urgency.timing_unresolved");
     });
   });
+
+  // --- Review of PR #14, round 3 (B, at f904f7d) ------------------------------------------
+  describe("review PR #14 round 3: each date is tied to the event it describes", () => {
+    const fee = { value: "yes" as const, quotes: ["late fee"], reason: "A fee applies if late." };
+    const B_TEXT = "I received the invoice today and a late fee applies on December 18.";
+    const run = (notes: string, date_mentions: ModelOutput["date_mentions"]) => {
+      const h = harness({
+        task: task({ title: "Pay the supplier invoice", notes, goal_id: GOAL_COURSE, duration_minutes: 30 }),
+        output: model({ time_sensitive_consequence: fee, date_mentions }),
+      });
+      return classifyTask(h.deps, OWNER, TASK);
+    };
+
+    it("B's case: 'invoice today and a late fee on December 18' -> Q2 (today is not the fee date)", async () => {
+      const r = await run(B_TEXT, [{ quote: "today", kind: "other" }, { quote: "December 18", kind: "other" }]);
+      if (r.outcome !== "classified") throw new Error(r.outcome);
+      expect(r.classification.quadrant).toBe("Q2");
+      expect(r.classification.reason_codes).toContain("urgency.consequence_beyond_window");
+      expect(r.classification.explanation).toContain("18 Dec 2026");
+    });
+
+    it("B's control: the same fixture with only the December 18 fee date -> the same Q2", async () => {
+      const r = await run("A late fee applies on December 18.", [{ quote: "December 18", kind: "other" }]);
+      if (r.outcome !== "classified") throw new Error(r.outcome);
+      expect(r.classification.quadrant).toBe("Q2");
+    });
+
+    it("unclear relationship ('Pay rent tomorrow and avoid the late fee') -> asks for clarification, never guesses", async () => {
+      const h = harness({
+        task: task({ title: "Pay rent tomorrow and avoid the late fee", goal_id: GOAL_COURSE }),
+        output: model({ time_sensitive_consequence: fee }),
+      });
+      const r = await classifyTask(h.deps, OWNER, TASK);
+      if (r.outcome !== "needs_clarification") throw new Error(r.outcome);
+      expect(r.questions.map((q) => q.id)).toContain("urgency.consequence_timing");
+    });
+  });
 });

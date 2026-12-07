@@ -10,6 +10,16 @@
  *    as a separate date mention.
  *  - A date in another clause is never tied to the consequence:
  *    "The office closes tomorrow, and ... to avoid a late fee" -> no time for the fee.
+ *  - Inside the clause, each date belongs to the event of its own PART
+ *    (split at and / or / but / so / because / whereas / while / then; temporal
+ *    words such as after / before / until are not connectors, so "late fee
+ *    after December 18" stays one event):
+ *    "I received the invoice today and a late fee applies on December 18"
+ *    -> the fee happens on December 18; "today" is when the invoice arrived.
+ *    One construction is unambiguous and tied across parts: "<do it> by Friday
+ *    OR <consequence>" -> the consequence happens when that deadline is missed.
+ *    Any other date outside the consequence's part is not tied; if no date is
+ *    tied, the consequence's timing stays unknown and the user is asked.
  *  - A date whose clause describes another subject's event ("the office closes
  *    tomorrow") is not the consequence's time, even if that clause was quoted.
  *  - An ambiguous date in the consequence clause ("late fee after 03/04") is
@@ -20,7 +30,7 @@
  */
 import { localToUtc, resolveDatePhrase, type DateOrder } from "./dates.js";
 import { fieldText } from "./quotes.js";
-import { clauseAround, describesOtherEvent, isEventVerbPhrase } from "./relations.js";
+import { clauseAround, deadlineRelation, describesOtherEvent, isEventVerbPhrase } from "./relations.js";
 import type { EvidenceTrace, Span, TaskSnapshot } from "./types.js";
 
 const WEEKDAY = "monday|tuesday|wednesday|thursday|friday|saturday|sunday";
@@ -58,6 +68,28 @@ export interface ConsequenceTiming {
 
 interface Found { start: number; end: number; text: string }
 
+/** Words that join two separate events inside one clause. Temporal prepositions (after, before, until) are NOT here. */
+const CONNECTOR = /\b(?:and|or|but|so|because|whereas|while|then)\b/gi;
+
+interface Part { start: number; end: number; connectorBefore: string | null }
+
+/** Splits [from, to) of `text` into parts at connectors. */
+function partsOf(text: string, from: number, to: number): Part[] {
+  const parts: Part[] = [];
+  let start = from;
+  let connectorBefore: string | null = null;
+  for (const m of text.slice(from, to).matchAll(CONNECTOR)) {
+    const at = from + m.index!;
+    parts.push({ start, end: at, connectorBefore });
+    start = at + m[0].length;
+    connectorBefore = m[0].toLowerCase();
+  }
+  parts.push({ start, end: to, connectorBefore });
+  return parts;
+}
+
+const partIndex = (parts: Part[], pos: number) => parts.findIndex((p) => pos >= p.start && pos < p.end + 1);
+
 const blank = (text: string, from: number, to: number) => text.slice(0, from) + " ".repeat(Math.max(0, to - from)) + text.slice(to);
 
 export function consequenceTiming(
@@ -90,17 +122,31 @@ export function consequenceTiming(
       if (e.field === span.field && e.start >= clause.start && e.end <= clause.end) found.push({ start: e.start, end: e.end, text: e.text });
     }
 
+    const parts = partsOf(text, clause.start, clause.end);
+    const firstPart = partIndex(parts, span.start);
+    const lastPart = partIndex(parts, Math.max(span.start, span.end - 1));
+
     for (const date of found) {
       const key = `${span.field}:${date.start}:${date.end}`;
       if (seen.has(key)) continue;
+
+      const datePart = partIndex(parts, date.start);
+      const samePart = datePart >= firstPart && datePart <= lastPart;
+      // "<do it> by Friday OR <consequence>": the consequence happens when that deadline is missed.
+      const deadlineOrConsequence = datePart === firstPart - 1 && parts[firstPart]!.connectorBefore === "or" &&
+        deadlineRelation(task, { field: span.field, start: date.start, end: date.end, text: date.text }).kind === "task_deadline";
+      if (!samePart && !deadlineOrConsequence) continue; // describes another event in this clause
       seen.add(key);
 
-      // Is the date about the consequence, or about another subject's event in the same clause?
-      // The consequence quote itself is removed first ("a late fee applies tomorrow" is the fee),
-      // unless the quote is itself an event verb ("the office CLOSES tomorrow").
-      let rest = blank(text, date.start, date.end);
-      if (!isEventVerbPhrase(span.text)) rest = blank(rest, span.start, span.end);
-      if (describesOtherEvent(rest.slice(clause.start, clause.end))) continue;
+      if (samePart) {
+        // Is the date about the consequence, or about another subject's event in the same part?
+        // The consequence quote itself is removed first ("a late fee applies tomorrow" is the fee),
+        // unless the quote is itself an event verb ("the office CLOSES tomorrow").
+        const part = { start: parts[Math.min(datePart, firstPart)]!.start, end: parts[Math.max(datePart, lastPart)]!.end };
+        let rest = blank(text, date.start, date.end);
+        if (!isEventVerbPhrase(span.text)) rest = blank(rest, span.start, span.end);
+        if (describesOtherEvent(rest.slice(part.start, part.end))) continue;
+      }
 
       const res = resolveDatePhrase(date.text, now, timezone, dateOrder);
       if (res.kind === "question") questions.add(res.question);

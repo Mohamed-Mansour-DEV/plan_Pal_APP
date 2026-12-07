@@ -46,15 +46,18 @@ Urgency uses two kinds of time bound, resolved **independently** of each other:
 - the **deadline**: the task's `due_at` or the text's `deadline_candidate`;
 - the **consequence time**: when a verified time-sensitive consequence happens, for example "late fee **tomorrow**" on a task due next week. A consequence time is never turned into a deadline.
 
-**Tying a date to the consequence** (`consequence-timing.ts`, PR #14 review round 2). A date is the consequence's time only when it belongs to the consequence itself:
+**Tying a date to the consequence** (`consequence-timing.ts`, PR #14 review rounds 2 and 3). A date is the consequence's time only when it describes the consequence itself:
 1. Only the consequence's **own clause** counts. Clauses are split by DC-009's `clauseAround` at commas, sentence ends and contrast words.
 2. Dates are found **in that clause's text** using DC-009's date grammar, as well as any provider date mention inside the clause. So "late fee tomorrow" is found even when the provider didn't list "tomorrow" as a separate date.
-3. A date is skipped if its clause describes **another subject's event or obligation**, using DC-009's own patterns: "the office closes tomorrow", "the vendor must pay…". The consequence quote itself is removed before this check, so "a late fee applies from Friday" still counts.
-4. Every date is resolved by DC-009's `resolveDatePhrase`. An ambiguous date ("late fee after 03/04") becomes a question, and urgency stays pending.
+3. Inside that clause, **each date belongs to the event of its own part**. Parts are split at *and / or / but / so / because / whereas / while / then*. Temporal words such as *after / before / until* are not connectors, so "late fee after December 18" stays one event. A date in another part describes another event and isn't tied. There is one exception, because its meaning is clear: "<do it> **by** Friday **or** <consequence>" ties the consequence to that deadline, using DC-009's deadline-cue check.
+4. A date is skipped if its part describes **another subject's event or obligation**, using DC-009's own patterns: "the office closes tomorrow", "the vendor must pay…". The consequence quote itself is removed before this check, so "a late fee applies from Friday" still counts.
+5. Every date is resolved by DC-009's `resolveDatePhrase`. An ambiguous date ("late fee after 03/04") becomes a question, and urgency stays pending.
 
 Examples:
 - *"The office closes tomorrow, and you should submit the course form to avoid a late fee."* The fee's clause has no date, so the fee's time is unknown and urgency stays pending. It is **not** Q1 because of the office's date.
-- *"Submit the form by Friday or pay a late fee"* is one clause, so the fee happens Friday.
+- *"I received the invoice today and a late fee applies on December 18."* The fee happens on December 18; "today" is when the invoice arrived. That gives Q2, not Q1.
+- *"Submit the form by Friday or pay a late fee"*: the fee applies when the Friday deadline is missed, so it happens Friday.
+- *"Pay rent tomorrow and avoid the late fee"*: the relationship is unclear, so no date is tied and the user is asked "By when do you need to act…?".
 
 | Order | Condition | Result | Reason code |
 |---|---|---|---|

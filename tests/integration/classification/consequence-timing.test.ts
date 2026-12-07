@@ -106,3 +106,47 @@ describe("Ambiguous consequence dates are unresolved timing, never a guess", () 
     expect((await timing({ title: "Pay the tuition, late fee after 03/04" }, out(["late fee"]), "DMY")).times).toEqual(["2027-04-03T20:59:59Z"]);
   });
 });
+
+describe("Review round 3 (B, at f904f7d): each date is tied to the event it describes", () => {
+  const DEC18 = "2026-12-18T20:59:59Z";
+  const B_TEXT = "I received the invoice today and a late fee applies on December 18.";
+
+  it("B's case: 'today' is when the invoice arrived; the fee happens on December 18 (provider lists both dates)", async () => {
+    expect(await timing({ title: "Pay the supplier invoice", notes: B_TEXT },
+      out(["late fee"], [{ quote: "today", kind: "other" }, { quote: "December 18", kind: "other" }]))).toEqual({ times: [DEC18], questions: [] });
+  });
+
+  it("B's case with no provider date entries", async () => {
+    expect((await timing({ title: "Pay the supplier invoice", notes: B_TEXT }, out(["late fee"]))).times).toEqual([DEC18]);
+  });
+
+  it("B's case with the whole fee phrase quoted", async () => {
+    expect((await timing({ title: "Pay the supplier invoice", notes: B_TEXT }, out(["a late fee applies on December 18"]))).times).toEqual([DEC18]);
+  });
+
+  it("B's control: the same fixture with only the December 18 fee date gives the same answer", async () => {
+    expect((await timing({ title: "Pay the supplier invoice", notes: "A late fee applies on December 18." }, out(["late fee"]))).times).toEqual([DEC18]);
+  });
+
+  it("the event order does not matter: 'a late fee applies on December 18 but I only got the invoice today'", async () => {
+    expect((await timing({ title: "Pay the supplier invoice", notes: "A late fee applies on December 18 but I only got the invoice today." }, out(["late fee"]))).times).toEqual([DEC18]);
+  });
+
+  it("unclear relationship -> no time is tied (the service then asks): 'Pay rent tomorrow and avoid the late fee'", async () => {
+    expect(await timing({ title: "Pay rent tomorrow and avoid the late fee" }, out(["late fee"]))).toEqual({ times: [], questions: [] });
+  });
+
+  it("'<do it> ON Friday or <fee>' has no deadline cue -> unclear, not tied", async () => {
+    expect((await timing({ title: "Submit the form on Friday or pay a late fee" }, out(["late fee"]))).times).toEqual([]);
+  });
+
+  it("'<do it> BY Friday or <fee>' stays tied: the fee applies when that deadline is missed", async () => {
+    expect((await timing({ title: "Submit the form by Friday or pay a late fee" }, out(["late fee"]))).times).toEqual([FRIDAY]);
+  });
+
+  it("temporal words are not event connectors: 'late fee after December 18', 'late fee the day after tomorrow'", async () => {
+    expect((await timing({ title: "Pay the tuition, late fee after December 18" }, out(["late fee"]))).times).toEqual([DEC18]);
+    expect((await timing({ title: "Pay the parking ticket, late fee the day after tomorrow" }, out(["late fee"]))).times).toEqual([FRIDAY]);
+  });
+});
+
