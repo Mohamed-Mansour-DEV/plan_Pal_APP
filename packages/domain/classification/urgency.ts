@@ -14,8 +14,10 @@
  *  6. Missing or ambiguous timing => unknown + a specific question.
  *     A deadline is never invented.
  *
- * Contradictions (e.g. "no rush" but due tomorrow; task due date differs from
- * the date in the text) are never resolved silently: they become questions.
+ * Contradictions (e.g. "no rush" but due tomorrow; task due date on a
+ * different day from the date in the text) are never resolved silently: they
+ * become questions. The same day with different times ("due 17:00" and
+ * "by tomorrow" = 23:59) is not a contradiction: the earlier time is used.
  */
 import { availableMinutes } from "./capacity.js";
 import type { CapacityCheck, ClarificationQuestion, DimensionDecision, PolicyInput } from "./types.js";
@@ -42,6 +44,12 @@ export function formatInstant(iso: string, timezone: string): string {
   return `${get("weekday")} ${get("day")} ${get("month")} ${get("year")}, ${get("hour")}:${get("minute")} (${timezone})`;
 }
 
+/** Local calendar date "YYYY-MM-DD" of an instant in the user's timezone. */
+export function localDate(iso: string, timezone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(new Date(iso));
+}
+
 export interface UrgencyOutcome {
   decision: DimensionDecision;
   capacity: CapacityCheck | null;
@@ -54,12 +62,14 @@ export function decideUrgency(input: PolicyInput): UrgencyOutcome {
   const windowText = `${config.urgency_window_hours} hours`;
 
   // --- deadline resolution: user field and text evidence must agree ---------
+  // Different local days -> ask. Same local day -> the earlier time (never a later one).
   const fieldDeadline = task.due_at;
   const textDeadline = evidence?.deadline_candidate ?? null;
   const deadlinesConflict =
-    fieldDeadline !== null && textDeadline !== null && Math.abs(Date.parse(fieldDeadline) - Date.parse(textDeadline)) >= 60_000;
-  const effective = deadlinesConflict ? null : (fieldDeadline ?? textDeadline);
-  const deadlineRef = fieldDeadline !== null ? "task.due_at" : "evidence.deadline_candidate";
+    fieldDeadline !== null && textDeadline !== null && localDate(fieldDeadline, timezone) !== localDate(textDeadline, timezone);
+  const textIsEarlier = fieldDeadline !== null && textDeadline !== null && Date.parse(textDeadline) < Date.parse(fieldDeadline);
+  const effective = deadlinesConflict ? null : textIsEarlier ? textDeadline : (fieldDeadline ?? textDeadline);
+  const deadlineRef = fieldDeadline !== null && !textIsEarlier ? "task.due_at" : "evidence.deadline_candidate";
 
   const result = (decision: DimensionDecision, capacity: CapacityCheck | null = null): UrgencyOutcome => ({
     decision, capacity, effective_deadline: effective,

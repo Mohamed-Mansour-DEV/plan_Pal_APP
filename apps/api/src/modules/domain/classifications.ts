@@ -97,24 +97,37 @@ type PreviousRow = {
 /**
  * Upsert the current classification and record a change-history entry when
  * the outcome changed. Returns "stale" (and writes nothing) if, since the
- * inputs were read, the task version, the context version or the user's
- * locks have changed.
+ * inputs were read, the task version, the context version, the user's locks
+ * (flags or locked values) or, when capacity was used, the availability
+ * version have changed.
+ *
+ * The availability version is `user_profiles.schedule_version`, matching the
+ * interim `readAvailabilitySnapshot` below; it moves to DC-014's version when
+ * DC-014's module replaces that adapter.
  */
 export async function saveClassification(
-  client: Client, owner: string, c: Classification, expectedTaskVersion: number,
+  client: Client, owner: string, c: Classification, expectedTaskVersion: number, expectedAvailabilityVersion: number | null = null,
 ): Promise<'saved' | 'stale'> {
   const task = await client.query<{ version: number }>(
     'SELECT version::float8 AS version FROM tasks WHERE owner_id=$1 AND id=$2 FOR UPDATE', [owner, c.task_id]);
   if (!task.rows[0] || task.rows[0].version !== expectedTaskVersion) return 'stale';
 
-  const profile = await client.query<{ context_version: number }>(
-    'SELECT context_version::float8 AS context_version FROM user_profiles WHERE owner_id=$1', [owner]);
-  if (profile.rows[0]?.context_version !== c.context_version) return 'stale';
+  const profile = await client.query<{ context_version: number; schedule_version: number }>(
+    'SELECT context_version::float8 AS context_version, schedule_version::float8 AS schedule_version FROM user_profiles WHERE owner_id=$1 FOR SHARE',
+    [owner]);
+  const versions = profile.rows[0];
+  if (!versions || versions.context_version !== c.context_version) return 'stale';
+  if (expectedAvailabilityVersion !== null && versions.schedule_version !== expectedAvailabilityVersion) return 'stale';
 
   const previous = (await client.query<PreviousRow>(
     `SELECT important, urgent, quadrant, state, important_lock, urgent_lock
      FROM classifications WHERE owner_id=$1 AND task_id=$2 FOR UPDATE`, [owner, c.task_id])).rows[0];
-  if (previous && (previous.important_lock !== c.important_lock || previous.urgent_lock !== c.urgent_lock)) return 'stale';
+  if (previous) {
+    if (previous.important_lock !== c.important_lock || previous.urgent_lock !== c.urgent_lock) return 'stale';
+    // A locked value the user changed meanwhile is never overwritten.
+    if (previous.important_lock && previous.important !== null && previous.important !== c.important) return 'stale';
+    if (previous.urgent_lock && previous.urgent !== null && previous.urgent !== c.urgent) return 'stale';
+  }
 
   const written = await client.query(`
     INSERT INTO classifications AS cl (task_id, owner_id, important, urgent, quadrant, state, source, explanation,
@@ -170,7 +183,8 @@ export function createClassificationPorts(
     extractEvidence: rest.extractEvidence,
     getAvailabilitySnapshot: rest.getAvailabilitySnapshot ?? ((owner, from, to) => tx((c) => readAvailabilitySnapshot(c, owner, from, to))),
     getReservedBlocks: (owner, from, to) => tx((c) => readReservedBlocks(c, owner, from, to)),
-    saveClassification: (owner, classification, version) => tx((c) => saveClassification(c, owner, classification, version)),
+    saveClassification: (owner, classification, version, availabilityVersion) =>
+      tx((c) => saveClassification(c, owner, classification, version, availabilityVersion)),
     now: rest.now,
   };
   if (rest.config) ports.config = rest.config;

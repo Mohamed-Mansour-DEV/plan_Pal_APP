@@ -26,8 +26,10 @@ A sufficiently contextualised task is automatically placed in the correct Q1–Q
 - **Unknown never becomes Q4.** Missing context gives `needs_clarification` with targeted questions, `quadrant = NULL` and `important`/`urgent = NULL`.
 - **Contradictory evidence asks for clarification.** This covers high vs low impact, the `due_at` field vs a date in the text, a deadline vs a stated "no deadline", and a deadline within 48h vs "no rush".
 - **Capacity pressure** uses the availability snapshot. Free minutes before the deadline are counted from now, minus saved blocks of *other* tasks. If they are ≤ the task's duration, the task is urgent with a capacity warning. That warning is never a promise that the task can be scheduled.
-- A provider failure is stored as `state = failed` with no quadrant.
-- User locks always win and are never overwritten. If a lock changes during classification, the result is discarded as `stale`.
+- A provider failure is stored as `state = failed` with no quadrant. It never erases a value the user locked.
+- User locks always win and are never overwritten. If a lock flag **or** a locked value changes during classification, the result is discarded as `stale`. When both dimensions are locked, no AI call is made at all.
+- If a task's due date and the date in its text fall on the same local day, there's no false conflict and the earlier time is used. Different days → a question.
+- If availability changes between being read and the save, a capacity-based result is discarded as `stale`.
 
 ## Deliverables
 
@@ -36,7 +38,7 @@ A sufficiently contextualised task is automatically placed in the correct Q1–Q
 | `packages/domain/classification` (policy) | `types.ts`, `importance.ts`, `urgency.ts`, `capacity.ts`, `policy.ts`, `index.ts`; workspace package `@plan-pal/domain` |
 | Classification service | `apps/api/src/modules/classification/policy-service.ts` (`classifyTask`) |
 | Persistence (DC-002 tables) | `apps/api/src/modules/domain/classifications.ts` (`createClassificationPorts`, `saveClassification`) |
-| Rule tests | `tests/domain/classification/` (`reference-examples`, `policy-rules`, `capacity`) |
+| Rule tests | `tests/domain/classification/` (`reference-examples`, `policy-rules`, `capacity`, `invariants`: 3,000 generated inputs) |
 | Service tests | `tests/integration/classification/policy-service.test.ts` (real DC-009 adapter, scripted provider, mock availability, DC-002 schema validation) |
 | Design documentation | `docs/architecture/classification-policy.md` |
 | Evidence | `docs/evidence/dc010/` (this folder) |
@@ -47,7 +49,7 @@ A sufficiently contextualised task is automatically placed in the correct Q1–Q
 |---|---|
 | All six reference examples produce the specified states | `reference-examples.test.ts` (Reference 1–6); `outcome-demonstration.log` |
 | No user flag selection required | `policy-rules.test.ts` › "no user flags needed" (Q1–Q4 from evidence only; locks all false) |
-| Unknown input never silently becomes Q4 | `policy-rules.test.ts` 7×7 combination matrix; Reference 5; `policy-service.test.ts` (clarification and failure) |
+| Unknown input never silently becomes Q4 | `policy-rules.test.ts` 7×7 combination matrix; `invariants.test.ts` (3,000 generated inputs: Q4 only with an explicit basis for both dimensions); Reference 5; `policy-service.test.ts` (clarification and failure) |
 | Contradictory evidence asks for clarification | `policy-rules.test.ts` › contradictions (importance, deadline field vs text, deadline vs "no deadline", "no rush" within 48h) |
 | Goal-linked far-deadline task becomes Q2 | `policy-rules.test.ts` › goal-linked far deadline; Reference 2; `policy-service.test.ts` › Q2 via the availability interface |
 | Integration with availability verified before closure | **Partly done.** Verified against the agreed `getAvailabilitySnapshot` interface with mock data (`policy-service.test.ts`, `capacity.test.ts`). **Pending:** the real DC-014 integration test, to run before closing. |
@@ -69,8 +71,8 @@ Every log in this folder is real command output written by `collect-evidence.ps1
 
 Expected counts:
 
-- DC-010: **103 rule tests** + **11 service tests** = 114.
-- Full suite: **0 failed**, 3 skipped (the live provider tests, which need a key). Passed ≈ the previous total (242 at DC-009 handoff) + 114.
+- DC-010: **114 rule tests** + **13 service tests** = 127.
+- Full suite: **0 failed**, 3 skipped (the live provider tests, which need a key). Passed ≈ the previous total (242 at DC-009 handoff) + 127 = 369.
 
 `verification.json` holds the authoritative numbers for the verified commit.
 
@@ -78,12 +80,12 @@ Expected counts:
 
 - a clean Linux run;
 - mutation checks;
-- **persistence against real PostgreSQL loaded with the team's migration 002**: row written, DB constraints satisfied, history written only on change, stale on task, context or lock change, `failed` state, owner scoping.
+- **persistence against real PostgreSQL loaded with the team's migration 002** (15 checks): row written, DB constraints satisfied, history written only on change, stale on task / context / lock-flag / locked-value / availability change, `failed` state keeping locks, both-locked without AI call, owner scoping.
 
 ## Shared decisions (details in `docs/architecture/classification-policy.md`)
 1. Availability interface agreed with B: `getAvailabilitySnapshot(ownerId, fromUtc, toUtc) → { owner_id, timezone, version, intervals }`. Until DC-014 merges, a read-only interim adapter reads the `availability` table.
 2. Reserved blocks: saved `schedule_blocks` of other tasks are subtracted. Proposals are never subtracted. *To confirm with B (DC-015).*
-3. If the `due_at` field and a date in the text disagree, the policy asks; it never picks one. *To confirm.*
+3. If the `due_at` field and a date in the text fall on different local days, the policy asks; it never picks one. On the same day the earlier time is used. *To confirm.*
 4. The task's `duration_minutes` field takes precedence over a duration found in the text. *To confirm.*
 5. A stated "no rush" counts as "no time pressure stated". *To confirm.*
 6. Clarification questions have stable IDs. DC-002 `Classification` has no field to persist them, so DC-011 needs a shared decision.

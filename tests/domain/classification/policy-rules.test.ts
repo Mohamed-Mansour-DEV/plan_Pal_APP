@@ -135,6 +135,28 @@ describe("Acceptance: contradictory evidence asks clarification", () => {
     const r = classify(input({ task: { due_at: TOMORROW }, evidence: { goal_matches: [goal(GOAL_COURSE, "c")], deadline_candidate: TOMORROW } }));
     expect(r.quadrant).toBe("Q1");
   });
+
+  it("same local day, different times (due 17:00, text 'by tomorrow' = 23:59) is not a conflict; the earlier time is used", () => {
+    const due = "2026-12-08T14:00:00Z"; // Tue 17:00 Istanbul
+    const r = classify(input({ task: { due_at: due }, evidence: { goal_matches: [goal(GOAL_COURSE, "c")], deadline_candidate: TOMORROW } }));
+    expect(r.quadrant).toBe("Q1");
+    expect(r.effective_deadline).toBe(due);
+    expect(r.reason_codes).not.toContain("urgency.deadline_conflict");
+    expect(r.evidence_refs).toContain("task.due_at");
+  });
+
+  it("same local day where the text time is earlier -> the earlier text time is used", () => {
+    const textTime = "2026-12-08T09:00:00Z"; // Tue 12:00 Istanbul
+    const r = classify(input({ task: { due_at: TOMORROW }, evidence: { goal_matches: [goal(GOAL_COURSE, "c")], deadline_candidate: textTime } }));
+    expect(r.effective_deadline).toBe(textTime);
+    expect(r.evidence_refs).toContain("evidence.deadline_candidate");
+  });
+
+  it("the day boundary is the user's local day, not UTC", () => {
+    // 2026-12-08T22:30Z is already Wed 9 Dec 01:30 in Istanbul; TOMORROW is Tue 8 Dec 23:59 Istanbul.
+    const r = classify(input({ task: { due_at: "2026-12-08T22:30:00Z" }, evidence: { goal_matches: [goal(GOAL_COURSE, "c")], deadline_candidate: TOMORROW } }));
+    expect(r.reason_codes).toContain("urgency.deadline_conflict");
+  });
 });
 
 // ---------------------------------------------------------------------------

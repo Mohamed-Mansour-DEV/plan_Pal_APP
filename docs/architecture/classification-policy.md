@@ -24,7 +24,9 @@ task + owned profile (DC-008, DC-007)
   -> DC-002 Classification persisted (evidence, reason codes, explanation, versions)
 ```
 
-Provider refusal, timeout or invalid output becomes `state: failed` with no quadrant, never a default Q4 (4.2).
+Provider refusal, timeout or invalid output becomes `state: failed` with no quadrant, never a default Q4 (4.2). A failure never erases a value the user locked.
+
+If the user has locked **both** dimensions, no AI call is made. The policy runs without evidence and the result is saved with `source: manual`.
 
 ## Importance (4.3)
 
@@ -58,7 +60,7 @@ The window is `urgency_window_hours`, which defaults to **48** (configurable, an
 **Capacity:** the free minutes are the availability intervals clipped to `[now, deadline)` (half-open), minus **other** tasks' saved blocks. The task's own block isn't subtracted, and plan proposals are never used, so there's no recursive loop. Durations are 15–480 minutes (DC-002). That means a task without a duration can still be decided when fewer than 15 or more than 480 minutes are free.
 
 ## Quadrant (4.5)
-Q1 Do first · Q2 Schedule · Q3 Handle quickly · Q4 Consider later. If either dimension is unknown, the quadrant is `null` and the state is `needs_clarification`. **Unknown input never becomes Q4.** This is tested for every combination of importance and urgency evidence.
+Q1 Do first · Q2 Schedule · Q3 Handle quickly · Q4 Consider later. If either dimension is unknown, the quadrant is `null` and the state is `needs_clarification`. **Unknown input never becomes Q4.** This is tested for every combination of importance and urgency evidence, and with 3,000 generated inputs (`invariants.test.ts`).
 
 ## Packaging
 
@@ -72,9 +74,10 @@ The policy is the workspace package `@plan-pal/domain` and is imported as `@plan
 2. **Decide**: the DC-009 provider call and the pure policy, with no database access.
 3. **Save** (one transaction): `SELECT … FOR UPDATE` on the task, then re-check:
    - the task `version`;
+   - the availability version (`user_profiles.schedule_version`), but only when capacity decided urgency;
    - the profile `context_version`;
-   - both locks.
-   If anything changed, the result is discarded as `stale` and nothing is written. Otherwise the `classifications` row is upserted. A `classification_history` snapshot `{previous, current}` is added only when `important`, `urgent`, `quadrant` or `state` changed.
+   - both locks: the lock flags **and** the locked values.
+   If anything changed, the result is discarded as `stale` and nothing is written. The profile row is read `FOR SHARE`. Rows are locked in the order tasks → user_profiles → classifications, which can't deadlock with the existing task and profile updates: those lock tasks → classifications and user_profiles → classifications. Otherwise the `classifications` row is upserted. A `classification_history` snapshot `{previous, current}` is added only when `important`, `urgent`, `quadrant` or `state` changed.
 
 The row always satisfies the migration's own checks: `quadrant_boolean_invariant`, `classified` requires a quadrant, source and timestamp, and unresolved states have a `NULL` quadrant. This was verified against real PostgreSQL loaded with `db/migrations/002_dc002_contract_baseline.sql`; see the evidence folder.
 
@@ -86,11 +89,11 @@ The row always satisfies the migration's own checks: `quadrant_boolean_invariant
 
 1. **Availability interface (agreed with B, 2026-12-07).** `getAvailabilitySnapshot(ownerId, fromUtc, toUtc) → { owner_id, timezone, version, intervals: Availability[] }`. DC-010 uses mock availability until DC-014 merges. **The real DC-014 integration test must pass before DC-010 is closed.**
 2. **Reserved blocks.** `getReservedBlocks(ownerId, fromUtc, toUtc) → ScheduleBlock[]` reads saved blocks (DC-015). Until DC-015 exists, it returns none. *To confirm with B.*
-3. **Deadline sources.** The user's `due_at` and a DC-009 `deadline_candidate` from the user's own text both count as explicit deadlines. If they differ, the policy asks rather than picking one. *To confirm.*
+3. **Deadline sources.** The user's `due_at` and a DC-009 `deadline_candidate` from the user's own text both count as explicit deadlines. If they fall on **different local days** (in the user's timezone), the policy asks rather than picking one. If they fall on the same day at different times, for example "due 17:00" and "by tomorrow" (DC-009 reads that as 23:59), the earlier time is used and nothing is asked. *To confirm.*
 4. **Duration precedence.** The task's `duration_minutes` field takes precedence over a duration found in the text. *To confirm.*
 5. **Stated no time pressure.** A DC-009 `time_sensitive_consequence = false` backed by the user's own words ("no rush", "whenever") counts as rule 5. *To confirm.*
 6. **Clarification questions.** These are returned with stable IDs (e.g. `urgency.duration`) and mirrored in the explanation. DC-002 `Classification` has no questions field, so storing them for DC-011's `ClarificationAnswer.question_id` needs a shared decision.
-7. **Source.** `evidence_policy`, or `manual` when both dimensions are locked.
+7. **Source.** `evidence_policy`, or `manual` when both dimensions are locked; in that case no AI call is made.
 8. **Confirmations.** The rule 5 "no deadline / no time-sensitive consequence" confirmations have no column in DC-002. They are read as `false` until DC-011 stores clarification answers.
 
 ## Limitations

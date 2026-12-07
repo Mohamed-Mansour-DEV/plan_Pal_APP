@@ -81,10 +81,16 @@ export interface ClassificationServiceDeps {
   getAvailabilitySnapshot(ownerId: string, fromUtc: string, toUtc: string): Promise<AvailabilitySnapshot>;
   getReservedBlocks(ownerId: string, fromUtc: string, toUtc: string): Promise<ReservedBlock[]>;
   /**
-   * Persist current classification + history entry atomically, ONLY if the task
-   * is still at `expectedTaskVersion` (stale results never overwrite newer state).
+   * Persist current classification + history entry atomically, ONLY if nothing
+   * the result was computed from has changed since it was read: the task is
+   * still at `expectedTaskVersion`, the context version and the user's locks
+   * (flags AND locked values) are unchanged, and, when capacity was used, the
+   * availability is still at `expectedAvailabilityVersion`. Otherwise "stale":
+   * a stale result never overwrites newer state.
    */
-  saveClassification(ownerId: string, classification: Classification, expectedTaskVersion: number): Promise<"saved" | "stale">;
+  saveClassification(
+    ownerId: string, classification: Classification, expectedTaskVersion: number, expectedAvailabilityVersion: number | null,
+  ): Promise<"saved" | "stale">;
   now(): Date;
   config?: PolicyConfig;
 }
@@ -99,6 +105,9 @@ export type ClassifyTaskResult =
       /** Present when the policy ran. */
       policy: PolicyResult | null;
     };
+
+/** A lock only counts when it carries a value (DC-011 sets both together). */
+const lockedValue = (lock: boolean, value: boolean | null) => (lock ? value : null);
 
 const NO_STATE: StoredClassificationState = {
   locks: { important_lock: false, important: null, urgent_lock: false, urgent: null },
@@ -131,14 +140,48 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
     stale: false,
   };
 
+  const policyTask = {
+    id: task.id, owner_id: task.owner_id, version: task.version,
+    due_at: task.due_at, duration_minutes: task.duration_minutes, goal_id: task.goal_id,
+  };
+  const activeGoalIds = profile.goals.filter((g) => g.active).map((g) => g.id);
+
+  // --- Both dimensions locked by the user: no AI call is needed (or made) ----------
+  if (lockedValue(state.locks.important_lock, state.locks.important) !== null &&
+      lockedValue(state.locks.urgent_lock, state.locks.urgent) !== null) {
+    const policy = classify({
+      task: policyTask, evidence: null, active_goal_ids: activeGoalIds, locks: state.locks,
+      confirmations: state.confirmations, availability: null, reserved_blocks: [], now, timezone: profile.timezone, config,
+    });
+    const manual: Classification = {
+      ...base,
+      important: policy.important,
+      urgent: policy.urgent,
+      quadrant: policy.quadrant,
+      state: policy.state,
+      source: "manual",
+      explanation: policy.explanation,
+      reason_codes: policy.reason_codes,
+      evidence_refs: policy.evidence_refs,
+      policy_version: policy.policy_version,
+      model_id: null,
+      classified_at: policy.state === "classified" ? isoSeconds(now) : null,
+      evidence: null,
+    };
+    const saved = await deps.saveClassification(ownerId, manual, task.version, null);
+    if (saved === "stale") return { outcome: "stale", classification: manual };
+    return { outcome: policy.state, classification: manual, questions: policy.questions, policy };
+  }
+
   // --- DC-009 evidence ---------------------------------------------------------
   const extracted = await deps.extractEvidence({ task: taskFromContract(task), context, now });
 
   if (!("evidence" in extracted)) {
+    // A failed provider call never erases a value the user locked.
     const failed: Classification = {
       ...base,
-      important: null,
-      urgent: null,
+      important: lockedValue(state.locks.important_lock, state.locks.important),
+      urgent: lockedValue(state.locks.urgent_lock, state.locks.urgent),
       quadrant: null,
       state: "failed",
       source: "evidence_policy",
@@ -150,7 +193,7 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
       classified_at: null,
       evidence: null,
     };
-    const saved = await deps.saveClassification(ownerId, failed, task.version);
+    const saved = await deps.saveClassification(ownerId, failed, task.version, null);
     if (saved === "stale") return { outcome: "stale", classification: failed };
     return { outcome: "failed", classification: failed, questions: [], policy: null };
   }
@@ -177,9 +220,9 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
 
   // --- Deterministic policy (Section 4) ----------------------------------------------
   const policy = classify({
-    task: { id: task.id, owner_id: task.owner_id, version: task.version, due_at: task.due_at, duration_minutes: task.duration_minutes, goal_id: task.goal_id },
+    task: policyTask,
     evidence,
-    active_goal_ids: profile.goals.filter((g) => g.active).map((g) => g.id),
+    active_goal_ids: activeGoalIds,
     locks: state.locks,
     confirmations: state.confirmations,
     availability,
@@ -189,14 +232,13 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
     config,
   });
 
-  const bothLocked = state.locks.important_lock && state.locks.urgent_lock;
   const classification: Classification = {
     ...base,
     important: policy.important,
     urgent: policy.urgent,
     quadrant: policy.quadrant,
     state: policy.state,
-    source: bothLocked ? "manual" : "evidence_policy",
+    source: "evidence_policy",
     explanation: policy.explanation,
     reason_codes: policy.reason_codes,
     evidence_refs: policy.evidence_refs,
@@ -211,7 +253,8 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
     ...extracted.questions.map((q, i) => ({ id: `evidence.${q.kind}.${i}`, dimension: "evidence" as const, question: q.text })),
   ];
 
-  const saved = await deps.saveClassification(ownerId, classification, task.version);
+  // When capacity decided urgency, the result is only valid for that availability version.
+  const saved = await deps.saveClassification(ownerId, classification, task.version, policy.capacity?.availability_version ?? null);
   if (saved === "stale") return { outcome: "stale", classification };
   return { outcome: policy.state, classification, questions, policy };
 }

@@ -9,41 +9,51 @@ Environment: Linux, Node v22.23.5, TypeScript 6.0.3, the repository's own `tscon
 | `npm run typecheck --workspaces` (domain + api) | exit 0 |
 | `tsc -p tsconfig.tests.json` | exit 0 |
 | `eslint .` | exit 0, no findings |
-| `vitest run` (packages/domain/dist deleted first, to prove tests need no build) | 12 files passed, 1 skipped; **322 passed**, 3 skipped (live provider). The sandbox has the classification and DC-010 suites but not `tests/foundation`, so the repo total is higher. |
-| DC-010 tests (`tests/domain` + `policy-service.test.ts`) | **114 passed** |
+| `vitest run` (`packages/domain/dist` deleted first, to prove the tests need no build) | **335 passed**, 3 skipped (live provider). The sandbox has the classification and DC-010 suites but not `tests/foundation`, so the repo total is higher. |
+| DC-010 tests (`tests/domain` + `policy-service.test.ts`) | **127 passed** (5 files) |
+| Invariants over 3,000 generated inputs (`invariants.test.ts`) | 8/8 hold; every outcome (Q1–Q4, clarification) and every reason code occurs in the generated set |
 | Outcome demonstration (`outcome-demo.mjs`) | 6/6 reference examples match; output below |
-| Persistence on real PostgreSQL | **10/10 passed**, see below |
+| Persistence on real PostgreSQL | **15/15 passed**, see below |
 
 ## Mutation checks (do the tests catch real mistakes?)
 
-Each line is a deliberate bug I put into the policy, then reverted. The test suite failed every time:
+For each line, I put a deliberate bug into the code, ran the tests, then reverted it. The tests failed every time:
 
 | Injected bug | Failing tests |
 |---|---|
-| Unknown importance/urgency silently becomes Q4 | 49 |
-| Capacity check uses `<` instead of `<=` | 2 |
-| Importance contradiction ignored | 8 |
-| Urgency contradiction ignored | caught (at least 1) |
-| User lock ignored | caught (at least 1) |
-| The task's own saved block subtracted from its free time | caught (at least 1) |
+| Unknown importance/urgency becomes Q4 | 48 |
+| Same-day due date vs text date treated as a conflict (old rule) | 2 |
+| Save ignores a locked value changed during the AI call | 1 (real PostgreSQL) |
+| Save ignores an availability change during the AI call | 1 (real PostgreSQL) |
+| Provider failure erases locked values | 1 |
+| AI called even though both dimensions are locked | 1 |
+| Availability version not passed to the save | 1 |
+| Capacity check uses `<` instead of `<=` (earlier round) | 2 |
+| Importance contradiction ignored (earlier round) | 8 |
+| The task's own saved block subtracted from its free time (earlier round) | caught (at least 1) |
 
 ## Persistence on real PostgreSQL
 
-Setup: PGlite (PostgreSQL in-process) with `btree_gist`, loaded with the team's unmodified `db/migrations/002_dc002_contract_baseline.sql`. The checks ran `classifyTask` end to end with the real DC-009 adapter (scripted provider) and `createClassificationPorts`. This harness is sandbox-only and is not committed. The team's own DB-test harness (`test:*:db`) needs a live PostgreSQL. A DC-010 DB test in that style can follow once B confirms the harness conventions.
+Setup: PGlite (PostgreSQL in-process) with `btree_gist`, loaded with the team's unmodified `db/migrations/002_dc002_contract_baseline.sql`. Each check runs `classifyTask` end to end, using the real DC-009 adapter (with a scripted provider) and `createClassificationPorts`. This harness exists only in the sandbox and is not committed. The team's own DB-test harness (`test:*:db`) needs a live PostgreSQL, so a DC-010 DB test in that style can follow once B confirms the harness conventions.
 
 ```
- ✓ tests/sandbox-db/classifications-db.test.ts > DC-010 persistence on the real DC-002 schema > goal-linked far deadline -> Q2 persisted with evidence, reason codes and a history record
- ✓ tests/sandbox-db/classifications-db.test.ts > DC-010 persistence on the real DC-002 schema > capacity warning uses availability rows and OTHER tasks' saved blocks
- ✓ tests/sandbox-db/classifications-db.test.ts > DC-010 persistence on the real DC-002 schema > needs_clarification is stored with NULL quadrant (DB invariant holds), never Q4
- ✓ tests/sandbox-db/classifications-db.test.ts > DC-010 persistence on the real DC-002 schema > provider failure is stored as state 'failed' with no quadrant
- ✓ tests/sandbox-db/classifications-db.test.ts > DC-010 persistence on the real DC-002 schema > task edited during the provider call -> stale, nothing written
- ✓ tests/sandbox-db/classifications-db.test.ts > DC-010 persistence on the real DC-002 schema > context changed during the provider call -> stale
- ✓ tests/sandbox-db/classifications-db.test.ts > DC-010 persistence on the real DC-002 schema > user locked a dimension during the provider call -> stale (locks are never overwritten)
- ✓ tests/sandbox-db/classifications-db.test.ts > DC-010 persistence on the real DC-002 schema > existing locks are read and respected
- ✓ tests/sandbox-db/classifications-db.test.ts > DC-010 persistence on the real DC-002 schema > another owner's task id is not found and nothing is written
- ✓ tests/sandbox-db/classifications-db.test.ts > DC-010 persistence on the real DC-002 schema > availability snapshot reads only the owner's overlapping intervals, as UTC strings
+ ✓ goal-linked far deadline -> Q2 persisted with evidence, reason codes and a history record
+ ✓ capacity warning uses availability rows and OTHER tasks' saved blocks
+ ✓ needs_clarification is stored with NULL quadrant (DB invariant holds), never Q4
+ ✓ provider failure is stored as state 'failed' with no quadrant
+ ✓ task edited during the provider call -> stale, nothing written
+ ✓ context changed during the provider call -> stale
+ ✓ user locked a dimension during the provider call -> stale (locks are never overwritten)
+ ✓ user changed a LOCKED value during the provider call (lock still on) -> stale, user's value kept
+ ✓ availability changed after it was read, while capacity decided urgency -> stale
+ ✓ availability change is irrelevant when capacity was not used (deadline within 48h)
+ ✓ provider failure keeps a locked value in the database
+ ✓ both dimensions locked -> saved as manual without any provider call
+ ✓ existing locks are read and respected
+ ✓ another owner's task id is not found and nothing is written
+ ✓ availability snapshot reads only the owner's overlapping intervals, as UTC strings
 
-Tests  10 passed (10)
+Tests  15 passed (15)
 ```
 
 ## Outcome demonstration output

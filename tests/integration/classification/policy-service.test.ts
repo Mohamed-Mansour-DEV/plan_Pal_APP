@@ -79,8 +79,9 @@ function mockAvailability(ownerId: string, fromUtc: string, toUtc: string): Avai
 
 interface Harness {
   deps: ClassificationServiceDeps;
-  saved: { ownerId: string; classification: Classification; expectedTaskVersion: number }[];
+  saved: { ownerId: string; classification: Classification; expectedTaskVersion: number; expectedAvailabilityVersion: number | null }[];
   availabilityCalls: [string, string, string][];
+  providerCalls: () => number;
 }
 
 function harness(opts: {
@@ -96,21 +97,23 @@ function harness(opts: {
   const provider = opts.output === "timeout"
     ? new FakeProvider(() => ({ kind: "timeout" }))
     : FakeProvider.returning(opts.output ?? model({}));
+  let providerCalls = 0;
   return {
     saved,
     availabilityCalls,
+    providerCalls: () => providerCalls,
     deps: {
       loadTask: async () => (opts.task === undefined ? task() : opts.task),
       loadProfile: async () => profile,
       loadClassificationState: async () => opts.state ?? null,
-      extractEvidence: (input) => classifyEvidence(input, { provider, config: testConfig }),
+      extractEvidence: (input) => { providerCalls++; return classifyEvidence(input, { provider, config: testConfig }); },
       getAvailabilitySnapshot: async (o, f, t) => {
         availabilityCalls.push([o, f, t]);
         return opts.availability ? opts.availability(o, f, t) : mockAvailability(o, f, t);
       },
       getReservedBlocks: async () => opts.blocks ?? [],
-      saveClassification: async (ownerId, classification, expectedTaskVersion) => {
-        saved.push({ ownerId, classification, expectedTaskVersion });
+      saveClassification: async (ownerId, classification, expectedTaskVersion, expectedAvailabilityVersion) => {
+        saved.push({ ownerId, classification, expectedTaskVersion, expectedAvailabilityVersion });
         return opts.saveResult ?? "saved";
       },
       now: () => NOW,
@@ -142,7 +145,7 @@ describe("DC-010 service: evidence -> policy -> persisted Classification", () =>
     expect(r.classification.reason_codes).toEqual(expect.arrayContaining(["quadrant.Q1", "importance.goal_contribution", "urgency.deadline_within_window"]));
     expect(r.classification.explanation).toMatch(/^Q1 Do first\./);
     expect(h.saved).toHaveLength(1);
-    expect(h.saved[0]).toMatchObject({ ownerId: OWNER, expectedTaskVersion: 7 });
+    expect(h.saved[0]).toMatchObject({ ownerId: OWNER, expectedTaskVersion: 7, expectedAvailabilityVersion: null }); // within 48h: capacity not used
     expectValid(r.classification);
   });
 
@@ -155,6 +158,8 @@ describe("DC-010 service: evidence -> policy -> persisted Classification", () =>
     expect(r.classification.quadrant).toBe("Q2");
     expect(h.availabilityCalls).toEqual([[OWNER, "2026-12-07T10:00:00Z", dueAt]]);
     expect(r.classification.evidence_refs).toContain("availability.v5");
+    // The result depends on availability v5, so the save is guarded by it.
+    expect(h.saved[0]!.expectedAvailabilityVersion).toBe(5);
     expectValid(r.classification);
   });
 
@@ -231,7 +236,7 @@ describe("DC-010 service: evidence -> policy -> persisted Classification", () =>
     expect(r.outcome).toBe("needs_clarification");
   });
 
-  it("locks are respected; both locked -> source manual", async () => {
+  it("locks are respected; both locked -> source manual, and no AI call is made", async () => {
     const h = harness({
       task: task({ title: "Anything", goal_id: GOAL_COURSE, due_at: "2026-12-08T20:59:59Z" }),
       state: {
@@ -241,8 +246,42 @@ describe("DC-010 service: evidence -> policy -> persisted Classification", () =>
     });
     const r = await classifyTask(h.deps, OWNER, TASK);
     if (r.outcome !== "classified") throw new Error(r.outcome);
-    expect(r.classification).toMatchObject({ quadrant: "Q4", source: "manual", important_lock: true, urgent_lock: true });
+    expect(r.classification).toMatchObject({
+      quadrant: "Q4", source: "manual", important_lock: true, urgent_lock: true, model_id: null, evidence: null,
+    });
     expect(r.classification.reason_codes).toContain("urgency.lock_conflicts_deadline");
+    expect(h.providerCalls()).toBe(0);
+    expect(h.availabilityCalls).toHaveLength(0);
+    expectValid(r.classification);
+  });
+
+  it("one dimension locked -> the AI call still runs, the locked value wins", async () => {
+    const h = harness({
+      task: task({ title: "Study", goal_id: GOAL_COURSE }),
+      state: {
+        locks: { important_lock: false, important: null, urgent_lock: true, urgent: true },
+        confirmations: { no_deadline: false, no_time_sensitive_consequence: false },
+      },
+    });
+    const r = await classifyTask(h.deps, OWNER, TASK);
+    if (r.outcome !== "classified") throw new Error(r.outcome);
+    expect(r.classification).toMatchObject({ important: true, urgent: true, quadrant: "Q1", source: "evidence_policy" });
+    expect(h.providerCalls()).toBe(1);
+    expectValid(r.classification);
+  });
+
+  it("provider failure never erases a value the user locked", async () => {
+    const h = harness({
+      task: task({ title: "Pay rent" }),
+      output: "timeout",
+      state: {
+        locks: { important_lock: true, important: true, urgent_lock: false, urgent: null },
+        confirmations: { no_deadline: false, no_time_sensitive_consequence: false },
+      },
+    });
+    const r = await classifyTask(h.deps, OWNER, TASK);
+    if (r.outcome !== "failed") throw new Error(r.outcome);
+    expect(r.classification).toMatchObject({ state: "failed", important: true, important_lock: true, urgent: null, quadrant: null });
     expectValid(r.classification);
   });
 
