@@ -44,7 +44,17 @@ The window is `urgency_window_hours`, which defaults to **48** (configurable, an
 
 Urgency uses two kinds of time bound, resolved **independently** of each other:
 - the **deadline**: the task's `due_at` or the text's `deadline_candidate`;
-- the **consequence time**: when a verified time-sensitive consequence happens, for example "late fee **tomorrow**" on a task due next week. The service takes it from DC-009's verified dates that sit in the task's consequence field, or in the same sentence as the verified consequence quote. A consequence time is never turned into a deadline.
+- the **consequence time**: when a verified time-sensitive consequence happens, for example "late fee **tomorrow**" on a task due next week. A consequence time is never turned into a deadline.
+
+**Tying a date to the consequence** (`consequence-timing.ts`, PR #14 review round 2). A date is the consequence's time only when it belongs to the consequence itself:
+1. Only the consequence's **own clause** counts. Clauses are split by DC-009's `clauseAround` at commas, sentence ends and contrast words.
+2. Dates are found **in that clause's text** using DC-009's date grammar, as well as any provider date mention inside the clause. So "late fee tomorrow" is found even when the provider didn't list "tomorrow" as a separate date.
+3. A date is skipped if its clause describes **another subject's event or obligation**, using DC-009's own patterns: "the office closes tomorrow", "the vendor must pay…". The consequence quote itself is removed before this check, so "a late fee applies from Friday" still counts.
+4. Every date is resolved by DC-009's `resolveDatePhrase`. An ambiguous date ("late fee after 03/04") becomes a question, and urgency stays pending.
+
+Examples:
+- *"The office closes tomorrow, and you should submit the course form to avoid a late fee."* The fee's clause has no date, so the fee's time is unknown and urgency stays pending. It is **not** Q1 because of the office's date.
+- *"Submit the form by Friday or pay a late fee"* is one clause, so the fee happens Friday.
 
 | Order | Condition | Result | Reason code |
 |---|---|---|---|

@@ -60,6 +60,20 @@ function otherActor(before: string): boolean {
  */
 const NEGATED_ACTION = /\b(?:do not|don't|dont|does not|doesn't|did not|didn't|never|should not|shouldn't|must not|mustn't|cannot|can't|will not|won't|no need to|not)\b(?!\s+(?:forget|miss|later|after)\b)/i;
 
+/**
+ * True when the text describes another subject's event or obligation ("the office
+ * closes", "the vendor must pay"). Used by DC-010 to keep such a clause's date
+ * from being read as the time of the user's own consequence.
+ */
+export function describesOtherEvent(text: string): boolean {
+  return OTHER_EVENT_VERB.test(text) || otherActor(text);
+}
+
+/** True when the phrase itself is an event verb ("closes", "ends", "is closing"). */
+export function isEventVerbPhrase(text: string): boolean {
+  return OTHER_EVENT_VERB.test(text);
+}
+
 export interface Clause { start: number; end: number; text: string }
 
 /** The clause (between commas, sentence ends or contrast words) that contains the span. */

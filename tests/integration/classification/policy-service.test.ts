@@ -429,4 +429,60 @@ describe("DC-010 service: evidence -> policy -> persisted Classification", () =>
       expect(unresolvedDate.outcome).toBe("needs_clarification");
     });
   });
+
+  // --- Review of PR #14, round 2 (B, at 7f7c8fc) ------------------------------------------
+  describe("review PR #14 round 2: each date is tied to the actual consequence", () => {
+    const LATER = "2026-12-14T20:59:59Z";
+    const fee = (quotes: string[]) => ({ value: "yes" as const, quotes, reason: "A fee applies if late." });
+    const SENTENCE = "The office closes tomorrow, and you should submit the course form to avoid a late fee.";
+
+    it("'late fee tomorrow' is NOT missed when the provider omits the separate date entry -> Q1", async () => {
+      const h = harness({
+        task: task({ title: "Pay the electricity bill", consequence: "Late fee if it is not paid tomorrow", due_at: LATER, goal_id: GOAL_COURSE }),
+        output: model({ time_sensitive_consequence: fee(["Late fee"]) }), // no date_mentions at all
+      });
+      const r = await classifyTask(h.deps, OWNER, TASK);
+      if (r.outcome !== "classified") throw new Error(r.outcome);
+      expect(r.classification).toMatchObject({ urgent: true, quadrant: "Q1" });
+      expect(r.classification.evidence_refs).toContain("evidence.consequence_time");
+    });
+
+    it("B's sentence ('office closes tomorrow ... to avoid a late fee') is NOT a false Q1: the fee has no time -> pending", async () => {
+      for (const due_at of [null, LATER]) {
+        for (const date_mentions of [[], [{ quote: "tomorrow", kind: "other" as const }]]) {
+          const h = harness({
+            task: task({ title: "Submit the course form", notes: SENTENCE, due_at, goal_id: GOAL_COURSE }),
+            output: model({ time_sensitive_consequence: fee(["avoid a late fee"]), date_mentions }),
+          });
+          const r = await classifyTask(h.deps, OWNER, TASK);
+          if (r.outcome !== "needs_clarification") throw new Error(`${r.outcome} (due_at=${due_at}, dates=${date_mentions.length})`);
+          expect(r.classification.quadrant).toBeNull();
+          expect(r.classification.reason_codes).toContain("urgency.consequence_timing_unknown");
+          expect(r.questions.map((q) => q.id)).toContain("urgency.consequence_timing");
+        }
+      }
+    });
+
+    it("B's sentence with a real due date tomorrow is Q1 because of the DEADLINE, not the office's date", async () => {
+      const h = harness({
+        task: task({ title: "Submit the course form", notes: SENTENCE, due_at: "2026-12-08T20:59:59Z", goal_id: GOAL_COURSE }),
+        output: model({ time_sensitive_consequence: fee(["avoid a late fee"]) }),
+      });
+      const r = await classifyTask(h.deps, OWNER, TASK);
+      if (r.outcome !== "classified") throw new Error(r.outcome);
+      expect(r.classification.reason_codes).toContain("urgency.deadline_within_window");
+      expect(r.classification.evidence_refs).not.toContain("evidence.consequence_time");
+    });
+
+    it("an ambiguous date in the consequence clause ('late fee after 03/04') keeps urgency pending with that question", async () => {
+      const h = harness({
+        task: task({ title: "Pay the tuition, late fee after 03/04", due_at: LATER, goal_id: GOAL_COURSE }),
+        output: model({ time_sensitive_consequence: fee(["late fee"]) }),
+      });
+      const r = await classifyTask(h.deps, OWNER, TASK);
+      if (r.outcome !== "needs_clarification") throw new Error(r.outcome);
+      expect(r.questions).toContainEqual(expect.objectContaining({ id: "evidence.consequence_date.0", dimension: "urgency", question: expect.stringContaining("03/04") }));
+      expect(r.classification.reason_codes).toContain("urgency.timing_unresolved");
+    });
+  });
 });

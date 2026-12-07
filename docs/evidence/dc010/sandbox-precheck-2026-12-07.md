@@ -1,75 +1,76 @@
-# DC-010 sandbox pre-check (2026-12-07, after review round 1)
+# DC-010 sandbox pre-check (2026-12-07, after review round 2)
 
 This is a pre-check I ran in a clean Linux sandbox before handing over the code. It is **not** a substitute for `collect-evidence.ps1`. The logs that script writes on the owner's machine (Windows, Node 24.21.0) are the authoritative evidence.
 
-Environment: Linux, Node v22.23.5, TypeScript 6.0.3, the repository's own `tsconfig.base.json`, `tsconfig.tests.json`, `eslint.config.mjs` and `vitest.config.ts` (including the DC-010 changes). It also uses the team's real `tasks.ts` and `http.ts` (`lockProfile`, `patchTask`). Three of their imports that exist only in the repo (`ajv-formats`, `@plan-pal/contracts/validation`, `identity/boundary`) are stubbed in the sandbox. The lock-order test doesn't use them.
+Environment: Linux, Node v22.23.5, TypeScript 6.0.3, the repository's own `tsconfig.base.json`, `tsconfig.tests.json`, `eslint.config.mjs` and `vitest.config.ts`. It also uses the team's real `tasks.ts` and `http.ts` (`lockProfile`, `patchTask`). Three of their imports that exist only in the repo (`ajv-formats`, `@plan-pal/contracts/validation`, `identity/boundary`) are stubbed here.
 
 | Check | Result |
 |---|---|
 | `npm run typecheck --workspaces` (domain + api) | exit 0 |
 | `tsc -p tsconfig.tests.json` | exit 0 (apart from the team-only imports above) |
 | `eslint .` | exit 0, no findings |
-| All suites (`packages/domain/dist` deleted first, so the tests need no build) | **385 passed**, 3 skipped (live provider). This includes the 17 sandbox-only PostgreSQL checks. The repo total is higher because the sandbox doesn't have `tests/foundation`. |
-| DC-010 tests (`tests/domain` + `policy-service.test.ts` + `lock-order.test.ts`) | **160 passed** (6 files) |
-| Invariants over 3,000 generated inputs (`invariants.test.ts`) | 11/11 hold, including "an open timing question never coexists with a decided urgency" and "a consequence within 48h is never ignored" |
-| Outcome demonstration (`outcome-demo.mjs`) | 6/6 reference examples + both review cases; output below |
-| Persistence on real PostgreSQL | **17/17 passed**, see below |
+| All suites (`packages/domain/dist` deleted first) | **428 passed**, 3 skipped (live provider). This includes 42 sandbox-only PostgreSQL checks. The repo total is higher because the sandbox doesn't have `tests/foundation`. |
+| DC-010 tests (`tests/domain`, `policy-service`, `lock-order`, `consequence-timing`) | **178 passed** (7 files) |
+| Invariants over 3,000 generated inputs | 11/11 hold |
+| Outcome demonstration (`outcome-demo.mjs`) | 6/6 reference examples + both round-1 review cases; output below |
+| **Real PostgreSQL 19 server** (two real connections) | migration 002 loads; **19/19** persistence checks; deadlock race: reviewed code → `40P01 deadlock detected`, fixed code → never (20/20 races) |
 
-## Review round 1 (B, PR #14 at c06d830): reproduced, then fixed
+## Review round 2 (B, PR #14 at 7f7c8fc): reproduced, then fixed
 
-Every new regression test was first run against the **reviewed code**:
-
-| Finding | On the reviewed code | After the fix |
+| B's case | On `7f7c8fc` | Now |
 |---|---|---|
-| A verified "late fee tomorrow" on a task due next week | classified **not urgent (Q2)** | **Q1**: consequence time resolved independently |
-| A late fee with no date, on a task due next week | Q2 | **pending**, with the question "By when do you need to act…?" |
-| "03/04" with a due date tomorrow | saved as **Q1** while asking about 03/04 | **needs_clarification**, with the 03/04 question |
-| A classified result with leftover DC-009 questions | Q1 + questions | Q1, no blocking questions; the rest are `follow_up_questions` |
-| Lock order, save vs. `patchTask` | save: tasks → user_profiles (opposite) | both: user_profiles → tasks → classifications |
+| "Late fee if it is not paid tomorrow", the provider lists **no** separate date, due next week | the fee is missed → pending | **Q1**: the date is found in the fee's own clause |
+| "The office closes tomorrow, and you should submit the course form to avoid a late fee." | **classified** (false Q1 from the office's date) | **pending**: the fee's clause has no date, so its timing is asked |
 
-All 8 new service tests and the lock-order test **failed** on the reviewed code and **pass** now.
+The reviewed code fails 3 of the 4 round-2 service tests. The fourth is a guard: with a real due date tomorrow, the task is still Q1 because of the deadline, and it passes on both versions. All 14 consequence-timing cases pass. They cover dates inside the quote, the consequence as subject ("a late fee applies from Friday"), "by Friday or pay a late fee", other sentences, other actors ("the vendor must pay…"), the provider also quoting "closes", and ambiguous "03/04" with and without a date-order preference.
 
 ## Mutation checks (do the tests catch real mistakes?)
 
 For each line, I put a deliberate bug into the code, ran the tests, then reverted it. The tests failed every time:
 
-| Injected bug | Failing tests |
+| Injected bug (round 2) | Failing tests |
 |---|---|
-| Unresolved timing (e.g. "03/04") ignored | 9 |
-| A consequence within 48h ignored (the late-fee bug) | 7 |
-| Unknown consequence timing ignored when a deadline exists | 3 |
-| Service drops the consequence dates | 4 |
-| A classified result returns DC-009 questions (old behaviour) | 2 |
-| Availability not fetched up to the consequence time | 1 |
-| Unresolved text duration ignored when capacity depends on it | 1 |
-| Consequence vs. "no consequence" confirmation conflict ignored | 1 |
-| Save locks tasks before the profile (deadlock order) | 1 |
-| Earlier rounds: unknown → Q4 (48), same-day conflict (2), locked value overwritten (1), availability change ignored (1), failure erases locks (1), AI called when both locked (1), `<` vs `<=` capacity (2) | all caught |
+| Scan the whole text instead of the consequence's own clause | 7 |
+| Only provider date entries, no text scan (B's case 1) | 10 |
+| Accept provider dates from any clause (B's case 2) | 3 |
+| No other-event / other-actor check | 2 |
+| Consequence quote not removed before that check | 1 |
+| Ambiguous consequence date silently dropped | 2 |
+| Service ignores consequence-date questions | 1 |
+| **Round 1:** unresolved timing ignored (9), consequence within 48h ignored (7), unknown timing ignored with a deadline (3), consequence dates dropped (4), classified result asks (2), availability horizon (1), unresolved text duration (1), confirmation conflict (1), deadlock lock order (1) | all caught |
+| **Earlier rounds:** unknown → Q4 (48), same-day conflict (2), locked value overwritten (1), availability change (1), failure erases locks (1), AI called when both locked (1), `<` vs `<=` capacity (2) | all caught |
 
-## Persistence on real PostgreSQL
+## Real PostgreSQL server: persistence and the deadlock race
 
-Setup: PGlite (PostgreSQL in-process) with `btree_gist`, loaded with the team's unmodified `db/migrations/002_dc002_contract_baseline.sql`. Each check runs `classifyTask` end to end, using the real DC-009 adapter (with a scripted provider), `createClassificationPorts` and the team's real `lockProfile`. This harness exists only in the sandbox and is not committed.
+Setup: PostgreSQL 19 (`embedded-postgres`) with the team's unmodified `db/migrations/002_dc002_contract_baseline.sql`, the real DC-009 adapter (scripted provider), `createClassificationPorts`, and the team's real `lockProfile` and `patchTask`. The race pauses one transaction right after its first row lock, starts the other, and lets PostgreSQL decide. These harnesses exist only in the sandbox and are not committed.
 
 ```
- ✓ goal-linked far deadline -> Q2 persisted with evidence, reason codes and a history record
- ✓ capacity warning uses availability rows and OTHER tasks' saved blocks
- ✓ needs_clarification is stored with NULL quadrant (DB invariant holds), never Q4
- ✓ provider failure is stored as state 'failed' with no quadrant
- ✓ task edited during the provider call -> stale, nothing written
- ✓ context changed during the provider call -> stale
- ✓ user locked a dimension during the provider call -> stale (locks are never overwritten)
- ✓ user changed a LOCKED value during the provider call (lock still on) -> stale, user's value kept
- ✓ availability changed after it was read, while capacity decided urgency -> stale
- ✓ availability change is irrelevant when capacity was not used (deadline within 48h)
- ✓ provider failure keeps a locked value in the database
- ✓ both dimensions locked -> saved as manual without any provider call
- ✓ review PR #14: '03/04' + due tomorrow is stored as needs_clarification, never Q1
- ✓ review PR #14: late fee tomorrow on a task due next month is stored as Q1, never Q2
- ✓ existing locks are read and respected
- ✓ another owner's task id is not found and nothing is written
- ✓ availability snapshot reads only the owner's overlapping intervals, as UTC strings
-
-Tests  17 passed (17)
+reviewed code: ["ERROR 40P01 deadlock detected","edited"]
+ ✓ real PostgreSQL: classification save racing a task edit > REVIEWED code (c06d830): opposite lock order -> PostgreSQL detects a deadlock
+fixed code: ["saved","edited"]
+ ✓ real PostgreSQL: classification save racing a task edit > FIXED code: same lock order -> no deadlock; the save commits, then the edit commits and marks it stale
+ ✓ real PostgreSQL: classification save racing a task edit > FIXED code, repeated 20 times: never a deadlock
+edit first: ["edited","stale"]
+ ✓ real PostgreSQL: classification save racing a task edit > FIXED code, edit FIRST: the save waits, sees the newer task version and discards its result (stale), no deadlock
+ ✓ DC-010 persistence on the real DC-002 schema > goal-linked far deadline -> Q2 persisted with evidence, reason codes and a history record
+ ✓ DC-010 persistence on the real DC-002 schema > capacity warning uses availability rows and OTHER tasks' saved blocks
+ ✓ DC-010 persistence on the real DC-002 schema > needs_clarification is stored with NULL quadrant (DB invariant holds), never Q4
+ ✓ DC-010 persistence on the real DC-002 schema > provider failure is stored as state 'failed' with no quadrant
+ ✓ DC-010 persistence on the real DC-002 schema > task edited during the provider call -> stale, nothing written
+ ✓ DC-010 persistence on the real DC-002 schema > context changed during the provider call -> stale
+ ✓ DC-010 persistence on the real DC-002 schema > user locked a dimension during the provider call -> stale (locks are never overwritten)
+ ✓ DC-010 persistence on the real DC-002 schema > user changed a LOCKED value during the provider call (lock still on) -> stale, user's value kept
+ ✓ DC-010 persistence on the real DC-002 schema > availability changed after it was read, while capacity decided urgency -> stale
+ ✓ DC-010 persistence on the real DC-002 schema > availability change is irrelevant when capacity was not used (deadline within 48h)
+ ✓ DC-010 persistence on the real DC-002 schema > provider failure keeps a locked value in the database
+ ✓ DC-010 persistence on the real DC-002 schema > both dimensions locked -> saved as manual without any provider call
+ ✓ DC-010 persistence on the real DC-002 schema > review PR #14: '03/04' + due tomorrow is stored as needs_clarification, never Q1
+ ✓ DC-010 persistence on the real DC-002 schema > review PR #14: late fee tomorrow on a task due next month is stored as Q1, never Q2
+ ✓ DC-010 persistence on the real DC-002 schema > review round 2: 'late fee tomorrow' with NO provider date entry is stored as Q1
+ ✓ DC-010 persistence on the real DC-002 schema > review round 2: B's 'office closes tomorrow ... late fee' sentence is stored as needs_clarification, not Q1
+ ✓ DC-010 persistence on the real DC-002 schema > existing locks are read and respected
+ ✓ DC-010 persistence on the real DC-002 schema > another owner's task id is not found and nothing is written
+ ✓ DC-010 persistence on the real DC-002 schema > availability snapshot reads only the owner's overlapping intervals, as UTC strings
 ```
 
 ## Outcome demonstration output

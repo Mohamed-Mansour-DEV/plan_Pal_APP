@@ -21,8 +21,11 @@
  *  - everything else (model suggestions, duration questions that did not
  *    matter) is returned as `follow_up_questions`, which never affect the
  *    stored classification. A classified result never asks a question.
- * Dates DC-009 verified next to a time-sensitive consequence ("late fee
- * tomorrow") are passed as consequence times, separately from the deadline.
+ * When the consequence happens is resolved separately from the deadline, by
+ * `consequenceTiming`: only dates in the consequence's own clause count
+ * ("late fee tomorrow"), found in the text itself, so a missing provider date
+ * mention cannot hide them, and a nearby date about something else ("the office
+ * closes tomorrow, ... a late fee") is never tied to the consequence.
  */
 import {
   classify, DEFAULT_POLICY_CONFIG,
@@ -30,7 +33,8 @@ import {
   type PolicyConfig, type PolicyResult, type Quadrant, type ReservedBlock,
 } from "@plan-pal/domain/classification";
 import { contextFromProfile, taskFromContract, type ContractUserProfile } from "./contract.js";
-import type { AdapterResult, ClarifyingQuestion, ClassifyInput, ContractEvidence, EvidenceTrace, Span } from "./types.js";
+import { consequenceTiming } from "./consequence-timing.js";
+import type { AdapterResult, ClarifyingQuestion, ClassifyInput, ContractEvidence } from "./types.js";
 
 // ---------------------------------------------------------------------------
 // Ports
@@ -133,30 +137,6 @@ const isoSeconds = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 const TIMING_QUESTION_KINDS: readonly ClarifyingQuestion["kind"][] = ["ambiguous_date", "unclear_deadline", "conflicting_deadlines"];
 
-/** True when nothing but a sentence-internal gap separates two spans of the same text. */
-function sameSentence(text: string, a: Span, b: Span): boolean {
-  const lo = Math.min(a.end, b.end);
-  const hi = Math.max(a.start, b.start);
-  return hi <= lo || !/[.!?;\n]/.test(text.slice(lo, hi));
-}
-
-/**
- * When the described time-sensitive consequence happens: verified dates that
- * are in the task's consequence field, or in the same sentence as the verified
- * consequence quote. Independent of the task's deadline.
- */
-export function consequenceTimes(task: Pick<ServiceTask, "title" | "notes" | "consequence">, trace: EvidenceTrace): string[] {
-  const flag = trace.flags.time_sensitive_consequence;
-  if (flag.value !== true) return [];
-  const text = { title: task.title, notes: task.notes, consequence: task.consequence ?? "" };
-  const dates = [...(trace.deadline ? [trace.deadline] : []), ...trace.otherDates];
-  const times = dates
-    .filter((d) => d.evidence.field === "consequence" ||
-      flag.evidence.some((s) => s.field === d.evidence.field && sameSentence(text[s.field], s, d.evidence)))
-    .map((d) => d.utc);
-  return [...new Set(times)];
-}
-
 const asQuestion = (q: ClarifyingQuestion, i: number) => ({ id: `evidence.${q.kind}.${i}`, question: q.text });
 
 // ---------------------------------------------------------------------------
@@ -242,9 +222,15 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
   }
 
   const evidence = extracted.evidence;
-  const consequence_times = consequenceTimes(task, extracted.trace);
+  const consequence = consequenceTiming(taskFromContract(task), extracted.trace, now, profile.timezone, context.dateOrder);
+  const consequence_times = consequence.times;
   const dc009Questions = extracted.questions.map((q, i) => ({ kind: q.kind, ...asQuestion(q, i) }));
-  const timing_questions = dc009Questions.filter((q) => TIMING_QUESTION_KINDS.includes(q.kind)).map(({ id, question }) => ({ id, question }));
+  const dc009Texts = new Set(dc009Questions.map((q) => q.question));
+  const timing_questions = [
+    ...dc009Questions.filter((q) => TIMING_QUESTION_KINDS.includes(q.kind)).map(({ id, question }) => ({ id, question })),
+    // An unresolvable date in the consequence's own clause ("late fee after 03/04") is unresolved timing too.
+    ...consequence.questions.filter((q) => !dc009Texts.has(q)).map((question, i) => ({ id: `evidence.consequence_date.${i}`, question })),
+  ];
   const duration_questions = dc009Questions.filter((q) => q.kind === "unclear_duration").map(({ id, question }) => ({ id, question }));
 
   // --- Availability (needed up to the latest future deadline or consequence time) ------

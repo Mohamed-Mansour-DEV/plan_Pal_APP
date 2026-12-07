@@ -10,7 +10,18 @@
 | Branch | `feature/dc-010-eisenhower-classifier` |
 | Verified commit | see `verification.json` → `commit` |
 | Policy version | `dc010-policy-1` |
-| Status | Review round 1 (B, PR #14 at c06d830) addressed: all three findings fixed with regression tests, and all decisions confirmed. **Closure gate:** run the real DC-014 integration test once DC-014 merges. |
+| Status | Review round 2 (B, PR #14 at 7f7c8fc) addressed: each date is now tied to the actual consequence, with regression tests for both reported cases. Round 1 fixes were verified by B. **Closure gate:** run the real DC-014 integration test once DC-014 merges. |
+
+## Review round 2 (B, PR #14 at `7f7c8fc`)
+
+B verified the round-1 fixes for ambiguous deadlines and lock order. One issue remained in consequence timing:
+
+| Finding | Fix | Proven by |
+|---|---|---|
+| A verified "late fee tomorrow" was missed when the provider omitted the separate date entry | `consequence-timing.ts` finds dates **in the consequence's own clause text**, using DC-009's date grammar and `resolveDatePhrase`, so it no longer depends on the provider listing the date | `consequence-timing.test.ts` › case 1 (6 tests); `policy-service.test.ts` › round 2 |
+| A nearby, unrelated date gave a false Q1: *"The office closes tomorrow, and you should submit the course form to avoid a late fee."* | Only the consequence's own clause counts (DC-009's `clauseAround`). A date in a clause about another subject's event ("the office closes", "the vendor must pay") is never tied, even if that clause was quoted. An ambiguous date in the consequence clause becomes a question. | `consequence-timing.test.ts` › case 2 (6 tests) + ambiguous dates (2); `policy-service.test.ts` › round 2 (B's sentence with and without a due date, and with and without a provider date) |
+
+Both reported cases **fail on `7f7c8fc`** (the fee is missed → pending; B's sentence → classified) and pass now. DC-009 change: `relations.ts` exports two existing patterns (`describesOtherEvent`, `isEventVerbPhrase`); its behaviour is unchanged.
 
 ## Review round 1 (B, PR #14 at `c06d830`)
 
@@ -78,12 +89,13 @@ Every log in this folder is real command output written by `collect-evidence.ps1
 | Reference examples | `npx vitest run tests/domain/classification/reference-examples.test.ts --reporter=verbose` | `reference-examples.log` |
 | Service tests | `npx vitest run tests/integration/classification/policy-service.test.ts --reporter=verbose` | `service-tests.log` |
 | Lock order | `npx vitest run tests/integration/classification/lock-order.test.ts --reporter=verbose` | `lock-order.log` |
+| Consequence timing | `npx vitest run tests/integration/classification/consequence-timing.test.ts --reporter=verbose` | `consequence-timing.log` |
 | Outcome demonstration | `node docs/evidence/dc010/outcome-demo.mjs` | `outcome-demonstration.log` |
 
 Expected counts:
 
-- DC-010: **136 rule tests** + **22 service tests** + **2 lock-order tests** = 160.
-- Full suite: **0 failed**, 3 skipped (the live provider tests, which need a key). B measured 369 at `c06d830`, so after this round expect 369 − 127 + 160 = **402**.
+- DC-010: **136 rule tests** + **26 service tests** + **2 lock-order tests** + **14 consequence-timing tests** = 178.
+- Full suite: **0 failed**, 3 skipped (the live provider tests, which need a key). B measured 402 at `7f7c8fc`, so after this round expect 402 − 160 + 178 = **420**.
 
 `verification.json` holds the authoritative numbers for the verified commit.
 
@@ -108,6 +120,7 @@ Expected counts:
 - Rule 5 confirmations ("no deadline", "no time-sensitive consequence") have no DB column until DC-011. Until then those tasks stay `needs_clarification`, which is safe because they are never Q4.
 - DC-009's obligation word list lacks academic terms such as "assessed" or "assignment". In Reference 1, importance still comes from the goal match. A small DC-009 follow-up could add these words.
 - Explanations are English only.
+- Consequence timing is conservative on purpose. A date whose clause describes another subject's event is never tied, so "Registration closes tomorrow" asks "By when do you need to act…?" instead of guessing. It never gives a false Q1, but a few such tasks need one answer from the user.
 - No DC-010 DB test in the team's `test:*:db` harness yet. Persistence was verified on real PostgreSQL in the sandbox pre-check.
 
 ## Next steps
