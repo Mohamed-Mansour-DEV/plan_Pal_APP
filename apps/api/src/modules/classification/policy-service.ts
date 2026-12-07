@@ -12,6 +12,17 @@
  *
  * Failure handling (Blueprint 4.2): provider refusal/timeout/invalid output
  * becomes state "failed" with no quadrant, never a default Q4.
+ *
+ * DC-009's open questions are routed INTO the policy, never appended after it:
+ *  - timing questions (ambiguous date, unclear or conflicting deadline) keep
+ *    urgency pending, because the answer could change it;
+ *  - duration questions keep urgency pending only when the capacity rule
+ *    relied on a duration read from the text;
+ *  - everything else (model suggestions, duration questions that did not
+ *    matter) is returned as `follow_up_questions`, which never affect the
+ *    stored classification. A classified result never asks a question.
+ * Dates DC-009 verified next to a time-sensitive consequence ("late fee
+ * tomorrow") are passed as consequence times, separately from the deadline.
  */
 import {
   classify, DEFAULT_POLICY_CONFIG,
@@ -19,7 +30,7 @@ import {
   type PolicyConfig, type PolicyResult, type Quadrant, type ReservedBlock,
 } from "@plan-pal/domain/classification";
 import { contextFromProfile, taskFromContract, type ContractUserProfile } from "./contract.js";
-import type { AdapterResult, ClassifyInput, ContractEvidence } from "./types.js";
+import type { AdapterResult, ClarifyingQuestion, ClassifyInput, ContractEvidence, EvidenceTrace, Span } from "./types.js";
 
 // ---------------------------------------------------------------------------
 // Ports
@@ -101,7 +112,10 @@ export type ClassifyTaskResult =
   | {
       outcome: "classified" | "needs_clarification" | "failed";
       classification: Classification;
+      /** Blocking questions: only when the result is not classified. */
       questions: ServiceQuestion[];
+      /** Non-blocking DC-009 questions; they cannot change the stored classification. */
+      follow_up_questions: ServiceQuestion[];
       /** Present when the policy ran. */
       policy: PolicyResult | null;
     };
@@ -116,6 +130,34 @@ const NO_STATE: StoredClassificationState = {
 
 /** UTC instant without milliseconds (DC-002 UTCInstant pattern). */
 const isoSeconds = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+
+const TIMING_QUESTION_KINDS: readonly ClarifyingQuestion["kind"][] = ["ambiguous_date", "unclear_deadline", "conflicting_deadlines"];
+
+/** True when nothing but a sentence-internal gap separates two spans of the same text. */
+function sameSentence(text: string, a: Span, b: Span): boolean {
+  const lo = Math.min(a.end, b.end);
+  const hi = Math.max(a.start, b.start);
+  return hi <= lo || !/[.!?;\n]/.test(text.slice(lo, hi));
+}
+
+/**
+ * When the described time-sensitive consequence happens: verified dates that
+ * are in the task's consequence field, or in the same sentence as the verified
+ * consequence quote. Independent of the task's deadline.
+ */
+export function consequenceTimes(task: Pick<ServiceTask, "title" | "notes" | "consequence">, trace: EvidenceTrace): string[] {
+  const flag = trace.flags.time_sensitive_consequence;
+  if (flag.value !== true) return [];
+  const text = { title: task.title, notes: task.notes, consequence: task.consequence ?? "" };
+  const dates = [...(trace.deadline ? [trace.deadline] : []), ...trace.otherDates];
+  const times = dates
+    .filter((d) => d.evidence.field === "consequence" ||
+      flag.evidence.some((s) => s.field === d.evidence.field && sameSentence(text[s.field], s, d.evidence)))
+    .map((d) => d.utc);
+  return [...new Set(times)];
+}
+
+const asQuestion = (q: ClarifyingQuestion, i: number) => ({ id: `evidence.${q.kind}.${i}`, question: q.text });
 
 // ---------------------------------------------------------------------------
 // Service
@@ -151,7 +193,8 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
       lockedValue(state.locks.urgent_lock, state.locks.urgent) !== null) {
     const policy = classify({
       task: policyTask, evidence: null, active_goal_ids: activeGoalIds, locks: state.locks,
-      confirmations: state.confirmations, availability: null, reserved_blocks: [], now, timezone: profile.timezone, config,
+      confirmations: state.confirmations, availability: null, reserved_blocks: [],
+      consequence_times: [], timing_questions: [], duration_questions: [], now, timezone: profile.timezone, config,
     });
     const manual: Classification = {
       ...base,
@@ -170,7 +213,7 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
     };
     const saved = await deps.saveClassification(ownerId, manual, task.version, null);
     if (saved === "stale") return { outcome: "stale", classification: manual };
-    return { outcome: policy.state, classification: manual, questions: policy.questions, policy };
+    return { outcome: policy.state, classification: manual, questions: policy.questions, follow_up_questions: [], policy };
   }
 
   // --- DC-009 evidence ---------------------------------------------------------
@@ -195,21 +238,27 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
     };
     const saved = await deps.saveClassification(ownerId, failed, task.version, null);
     if (saved === "stale") return { outcome: "stale", classification: failed };
-    return { outcome: "failed", classification: failed, questions: [], policy: null };
+    return { outcome: "failed", classification: failed, questions: [], follow_up_questions: [], policy: null };
   }
 
   const evidence = extracted.evidence;
+  const consequence_times = consequenceTimes(task, extracted.trace);
+  const dc009Questions = extracted.questions.map((q, i) => ({ kind: q.kind, ...asQuestion(q, i) }));
+  const timing_questions = dc009Questions.filter((q) => TIMING_QUESTION_KINDS.includes(q.kind)).map(({ id, question }) => ({ id, question }));
+  const duration_questions = dc009Questions.filter((q) => q.kind === "unclear_duration").map(({ id, question }) => ({ id, question }));
 
-  // --- Availability (only needed for a future deadline) ---------------------------
-  const deadline = task.due_at ?? evidence.deadline_candidate;
+  // --- Availability (needed up to the latest future deadline or consequence time) ------
+  const horizon = [task.due_at, evidence.deadline_candidate, ...consequence_times]
+    .filter((t): t is string => t !== null && Date.parse(t) > now.getTime())
+    .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
   let availability: AvailabilitySnapshot | null = null;
   let reserved: ReservedBlock[] = [];
-  if (deadline !== null && Date.parse(deadline) > now.getTime()) {
+  if (horizon !== null) {
     try {
       const from = isoSeconds(now);
       [availability, reserved] = await Promise.all([
-        deps.getAvailabilitySnapshot(ownerId, from, deadline),
-        deps.getReservedBlocks(ownerId, from, deadline),
+        deps.getAvailabilitySnapshot(ownerId, from, horizon),
+        deps.getReservedBlocks(ownerId, from, horizon),
       ]);
       if (availability.owner_id !== ownerId) availability = null; // never trust a foreign snapshot
     } catch {
@@ -227,6 +276,9 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
     confirmations: state.confirmations,
     availability,
     reserved_blocks: reserved,
+    consequence_times,
+    timing_questions,
+    duration_questions,
     now,
     timezone: profile.timezone,
     config,
@@ -248,13 +300,15 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
     evidence,
   };
 
-  const questions: ServiceQuestion[] = [
-    ...policy.questions,
-    ...extracted.questions.map((q, i) => ({ id: `evidence.${q.kind}.${i}`, dimension: "evidence" as const, question: q.text })),
-  ];
+  // Blocking questions come only from the policy (DC-009 timing/duration questions included).
+  const questions: ServiceQuestion[] = policy.questions;
+  const asked = new Set(questions.map((q) => q.id));
+  const follow_up_questions: ServiceQuestion[] = dc009Questions
+    .filter((q) => !asked.has(q.id))
+    .map(({ id, question }) => ({ id, dimension: "evidence" as const, question }));
 
   // When capacity decided urgency, the result is only valid for that availability version.
   const saved = await deps.saveClassification(ownerId, classification, task.version, policy.capacity?.availability_version ?? null);
   if (saved === "stale") return { outcome: "stale", classification };
-  return { outcome: policy.state, classification, questions, policy };
+  return { outcome: policy.state, classification, questions, follow_up_questions, policy };
 }

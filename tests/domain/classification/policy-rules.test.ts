@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { classify, mapQuadrant, type PolicyInput } from "../../../packages/domain/classification/index.js";
 import {
-  emptyEvidence, endOfLocalDay, GOAL_CERT, GOAL_COURSE, goal, INACTIVE_GOAL, input, no, NOW, OWNER, snapshot, TASK_ID, yes,
+  emptyEvidence, endOfLocalDay, GOAL_CERT, GOAL_COURSE, goal, INACTIVE_GOAL, input, no, NOW, OWNER, snapshot, TASK_ID, workingHours, yes,
 } from "./fixtures.js";
 
 const TOMORROW = endOfLocalDay("2026-12-08");
@@ -351,5 +351,135 @@ describe("Determinism and output bounds", () => {
   it("explanations state dates in the user's timezone", () => {
     const r = classify(input({ evidence: { goal_matches: [goal(GOAL_COURSE, "c")], deadline_candidate: TOMORROW } }));
     expect(r.explanation).toContain("Tue 8 Dec 2026, 23:59 (Europe/Istanbul)");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Review of PR #14: consequence timing is resolved independently of the
+// deadline, and unresolved timing keeps urgency pending.
+// ---------------------------------------------------------------------------
+describe("Rule 4: consequence timing, independent of the deadline", () => {
+  const LATE_FEE = yes('"late fee" (consequence)');
+  const IN_5_DAYS = "2026-12-12T20:59:59Z";
+  const base = { goal_matches: [goal(GOAL_COURSE, "c")], time_sensitive_consequence: LATE_FEE };
+
+  it("consequence within 48h makes the task urgent even though its deadline is next month", () => {
+    const r = classify(input({ task: { due_at: NEXT_MONTH }, evidence: base, consequence_times: [TOMORROW] }));
+    expect(r.quadrant).toBe("Q1");
+    expect(r.reason_codes).toContain("urgency.time_sensitive_consequence");
+    expect(r.evidence_refs).toContain("evidence.consequence_time");
+    expect(r.effective_deadline).toBe(NEXT_MONTH); // the consequence never becomes the deadline
+  });
+
+  it("consequence within 48h and no deadline -> urgent", () => {
+    expect(classify(input({ evidence: base, consequence_times: [TOMORROW] })).urgent).toBe(true);
+  });
+
+  it("the earliest consequence time counts", () => {
+    expect(classify(input({ task: { due_at: NEXT_MONTH }, evidence: base, consequence_times: [IN_5_DAYS, TOMORROW] })).urgent).toBe(true);
+  });
+
+  it("described consequence without a time + later deadline -> pending (could be sooner), never Q2", () => {
+    const r = classify(input({ task: { due_at: NEXT_MONTH, duration_minutes: 60 }, evidence: base }));
+    expect(r.urgent).toBeNull();
+    expect(r.reason_codes).toContain("urgency.consequence_timing_unknown");
+    expect(r.questions.map((q) => q.id)).toContain("urgency.consequence_timing");
+  });
+
+  it("described consequence without a time + deadline within 48h -> urgent by the deadline (nothing could change it)", () => {
+    expect(classify(input({ task: { due_at: TOMORROW }, evidence: base })).quadrant).toBe("Q1");
+  });
+
+  it("consequence beyond 48h, earlier than the deadline -> capacity is checked before the consequence", () => {
+    const tight = snapshot([{ id: "b0000000-0000-4000-8000-000000000001", owner_id: OWNER, version: 3, start_at: "2026-12-09T06:00:00Z", end_at: "2026-12-09T07:00:00Z" },
+      ...workingHours(70, "2026-12-14")]);
+    const r = classify(input({ task: { due_at: NEXT_MONTH, duration_minutes: 120 }, evidence: base, consequence_times: [IN_5_DAYS], availability: tight }));
+    expect(r.urgent).toBe(true); // 60 free minutes before the fine, plenty before the deadline
+    expect(r.reason_codes).toContain("urgency.capacity_warning");
+    expect(r.capacity?.available_minutes).toBe(60);
+  });
+
+  it("consequence beyond 48h with enough time -> not urgent (consequence_beyond_window)", () => {
+    const r = classify(input({ evidence: base, task: { duration_minutes: 60 }, consequence_times: [IN_5_DAYS] }));
+    expect(r.quadrant).toBe("Q2");
+    expect(r.reason_codes).toContain("urgency.consequence_beyond_window");
+  });
+
+  it("consequence times are ignored when no time-sensitive consequence was verified", () => {
+    const r = classify(input({ task: { due_at: NEXT_MONTH, duration_minutes: 60 }, evidence: { goal_matches: [goal(GOAL_COURSE, "c")] }, consequence_times: [TOMORROW] }));
+    expect(r.quadrant).toBe("Q2");
+  });
+
+  it("user confirmed 'no time-sensitive consequence' but one is described -> clarification", () => {
+    const r = classify(input({ evidence: base, consequence_times: [TOMORROW], confirmations: { no_time_sensitive_consequence: true } }));
+    expect(r.urgent).toBeNull();
+    expect(r.questions.map((q) => q.id)).toContain("urgency.consequence_conflict");
+  });
+
+  it("locked 'not urgent' with a consequence within 48h -> lock wins, with a visible warning", () => {
+    const r = classify(input({ evidence: base, consequence_times: [TOMORROW], locks: { urgent_lock: true, urgent: false } }));
+    expect(r.urgent).toBe(false);
+    expect(r.reason_codes).toContain("urgency.lock_conflicts_deadline");
+    expect(r.urgency.explanation).toContain("the consequence you described");
+  });
+});
+
+describe("Unresolved timing keeps urgency pending", () => {
+  const Q0303 = { id: "evidence.ambiguous_date.0", question: 'Does "03/04" mean 3 April or 4 March?' };
+  const ev = { goal_matches: [goal(GOAL_COURSE, "c")] };
+
+  it("an unresolved date blocks even when the due date is tomorrow (it could be the real deadline)", () => {
+    const r = classify(input({ task: { due_at: TOMORROW }, evidence: ev, timing_questions: [Q0303] }));
+    expect(r.quadrant).toBeNull();
+    expect(r.important).toBe(true);
+    expect(r.reason_codes).toContain("urgency.timing_unresolved");
+    expect(r.questions).toContainEqual({ ...Q0303, dimension: "urgency" });
+    expect(r.explanation).toContain("03/04");
+  });
+
+  it("an unresolved date blocks a far deadline too", () => {
+    expect(classify(input({ task: { due_at: NEXT_MONTH, duration_minutes: 60 }, evidence: ev, timing_questions: [Q0303] })).quadrant).toBeNull();
+  });
+
+  it("all pending reasons are asked together (deadline conflict + unresolved date)", () => {
+    const r = classify(input({ task: { due_at: NEXT_MONTH }, evidence: { ...ev, deadline_candidate: TOMORROW }, timing_questions: [Q0303] }));
+    expect(r.questions.map((q) => q.id)).toEqual(expect.arrayContaining(["urgency.deadline_conflict", Q0303.id]));
+  });
+
+  it("a locked urgency cannot be changed by an unresolved date -> classified", () => {
+    expect(classify(input({ evidence: ev, timing_questions: [Q0303], locks: { urgent_lock: true, urgent: true } })).quadrant).toBe("Q1");
+  });
+
+  it("'no rush' counts only when timing evidence agrees", () => {
+    const noRush = { ...ev, time_sensitive_consequence: no('"no rush" (title)') };
+    expect(classify(input({ evidence: noRush })).quadrant).toBe("Q2");
+    expect(classify(input({ evidence: noRush, timing_questions: [Q0303] })).quadrant).toBeNull();
+    expect(classify(input({ task: { due_at: TOMORROW }, evidence: noRush })).quadrant).toBeNull();
+    expect(classify(input({ task: { due_at: NEXT_MONTH, duration_minutes: 60 }, evidence: noRush })).quadrant).toBe("Q2");
+  });
+});
+
+describe("Unresolved duration blocks only when it could change urgency", () => {
+  const QDUR = { id: "evidence.unclear_duration.0", question: "How long will this take?" };
+  const ev = { goal_matches: [goal(GOAL_COURSE, "c")], deadline_candidate: NEXT_MONTH, duration_candidate_minutes: 120 };
+  const tight = snapshot([{ id: "b0000000-0000-4000-8000-000000000001", owner_id: OWNER, version: 3, start_at: "2026-12-09T06:00:00Z", end_at: "2026-12-09T08:00:00Z" }]);
+
+  it("capacity used the duration from the text and DC-009 still asks about it -> pending", () => {
+    const r = classify(input({ evidence: ev, availability: tight, duration_questions: [QDUR] }));
+    expect(r.urgent).toBeNull();
+    expect(r.reason_codes).toContain("urgency.duration_unresolved");
+    expect(r.questions.map((q) => q.id)).toContain(QDUR.id);
+  });
+
+  it("the task's own duration field decides -> the text question cannot change it", () => {
+    expect(classify(input({ task: { duration_minutes: 60 }, evidence: ev, availability: tight, duration_questions: [QDUR] })).quadrant).toBe("Q2");
+  });
+
+  it("more than 480 free minutes -> every valid duration fits, so the question cannot change it", () => {
+    expect(classify(input({ evidence: ev, duration_questions: [QDUR] })).quadrant).toBe("Q2");
+  });
+
+  it("deadline within 48h -> duration irrelevant to urgency", () => {
+    expect(classify(input({ evidence: { ...ev, deadline_candidate: TOMORROW }, duration_questions: [QDUR] })).quadrant).toBe("Q1");
   });
 });

@@ -1,19 +1,33 @@
-# DC-010 sandbox pre-check (2026-12-07)
+# DC-010 sandbox pre-check (2026-12-07, after review round 1)
 
 This is a pre-check I ran in a clean Linux sandbox before handing over the code. It is **not** a substitute for `collect-evidence.ps1`. The logs that script writes on the owner's machine (Windows, Node 24.21.0) are the authoritative evidence.
 
-Environment: Linux, Node v22.23.5, TypeScript 6.0.3, the repository's own `tsconfig.base.json`, `tsconfig.tests.json`, `eslint.config.mjs` and `vitest.config.ts` (including the DC-010 changes).
+Environment: Linux, Node v22.23.5, TypeScript 6.0.3, the repository's own `tsconfig.base.json`, `tsconfig.tests.json`, `eslint.config.mjs` and `vitest.config.ts` (including the DC-010 changes). It also uses the team's real `tasks.ts` and `http.ts` (`lockProfile`, `patchTask`). Three of their imports that exist only in the repo (`ajv-formats`, `@plan-pal/contracts/validation`, `identity/boundary`) are stubbed in the sandbox. The lock-order test doesn't use them.
 
 | Check | Result |
 |---|---|
 | `npm run typecheck --workspaces` (domain + api) | exit 0 |
-| `tsc -p tsconfig.tests.json` | exit 0 |
+| `tsc -p tsconfig.tests.json` | exit 0 (apart from the team-only imports above) |
 | `eslint .` | exit 0, no findings |
-| `vitest run` (`packages/domain/dist` deleted first, to prove the tests need no build) | **335 passed**, 3 skipped (live provider). The sandbox has the classification and DC-010 suites but not `tests/foundation`, so the repo total is higher. |
-| DC-010 tests (`tests/domain` + `policy-service.test.ts`) | **127 passed** (5 files) |
-| Invariants over 3,000 generated inputs (`invariants.test.ts`) | 8/8 hold; every outcome (Q1–Q4, clarification) and every reason code occurs in the generated set |
-| Outcome demonstration (`outcome-demo.mjs`) | 6/6 reference examples match; output below |
-| Persistence on real PostgreSQL | **15/15 passed**, see below |
+| All suites (`packages/domain/dist` deleted first, so the tests need no build) | **385 passed**, 3 skipped (live provider). This includes the 17 sandbox-only PostgreSQL checks. The repo total is higher because the sandbox doesn't have `tests/foundation`. |
+| DC-010 tests (`tests/domain` + `policy-service.test.ts` + `lock-order.test.ts`) | **160 passed** (6 files) |
+| Invariants over 3,000 generated inputs (`invariants.test.ts`) | 11/11 hold, including "an open timing question never coexists with a decided urgency" and "a consequence within 48h is never ignored" |
+| Outcome demonstration (`outcome-demo.mjs`) | 6/6 reference examples + both review cases; output below |
+| Persistence on real PostgreSQL | **17/17 passed**, see below |
+
+## Review round 1 (B, PR #14 at c06d830): reproduced, then fixed
+
+Every new regression test was first run against the **reviewed code**:
+
+| Finding | On the reviewed code | After the fix |
+|---|---|---|
+| A verified "late fee tomorrow" on a task due next week | classified **not urgent (Q2)** | **Q1**: consequence time resolved independently |
+| A late fee with no date, on a task due next week | Q2 | **pending**, with the question "By when do you need to act…?" |
+| "03/04" with a due date tomorrow | saved as **Q1** while asking about 03/04 | **needs_clarification**, with the 03/04 question |
+| A classified result with leftover DC-009 questions | Q1 + questions | Q1, no blocking questions; the rest are `follow_up_questions` |
+| Lock order, save vs. `patchTask` | save: tasks → user_profiles (opposite) | both: user_profiles → tasks → classifications |
+
+All 8 new service tests and the lock-order test **failed** on the reviewed code and **pass** now.
 
 ## Mutation checks (do the tests catch real mistakes?)
 
@@ -21,20 +35,20 @@ For each line, I put a deliberate bug into the code, ran the tests, then reverte
 
 | Injected bug | Failing tests |
 |---|---|
-| Unknown importance/urgency becomes Q4 | 48 |
-| Same-day due date vs text date treated as a conflict (old rule) | 2 |
-| Save ignores a locked value changed during the AI call | 1 (real PostgreSQL) |
-| Save ignores an availability change during the AI call | 1 (real PostgreSQL) |
-| Provider failure erases locked values | 1 |
-| AI called even though both dimensions are locked | 1 |
-| Availability version not passed to the save | 1 |
-| Capacity check uses `<` instead of `<=` (earlier round) | 2 |
-| Importance contradiction ignored (earlier round) | 8 |
-| The task's own saved block subtracted from its free time (earlier round) | caught (at least 1) |
+| Unresolved timing (e.g. "03/04") ignored | 9 |
+| A consequence within 48h ignored (the late-fee bug) | 7 |
+| Unknown consequence timing ignored when a deadline exists | 3 |
+| Service drops the consequence dates | 4 |
+| A classified result returns DC-009 questions (old behaviour) | 2 |
+| Availability not fetched up to the consequence time | 1 |
+| Unresolved text duration ignored when capacity depends on it | 1 |
+| Consequence vs. "no consequence" confirmation conflict ignored | 1 |
+| Save locks tasks before the profile (deadlock order) | 1 |
+| Earlier rounds: unknown → Q4 (48), same-day conflict (2), locked value overwritten (1), availability change ignored (1), failure erases locks (1), AI called when both locked (1), `<` vs `<=` capacity (2) | all caught |
 
 ## Persistence on real PostgreSQL
 
-Setup: PGlite (PostgreSQL in-process) with `btree_gist`, loaded with the team's unmodified `db/migrations/002_dc002_contract_baseline.sql`. Each check runs `classifyTask` end to end, using the real DC-009 adapter (with a scripted provider) and `createClassificationPorts`. This harness exists only in the sandbox and is not committed. The team's own DB-test harness (`test:*:db`) needs a live PostgreSQL, so a DC-010 DB test in that style can follow once B confirms the harness conventions.
+Setup: PGlite (PostgreSQL in-process) with `btree_gist`, loaded with the team's unmodified `db/migrations/002_dc002_contract_baseline.sql`. Each check runs `classifyTask` end to end, using the real DC-009 adapter (with a scripted provider), `createClassificationPorts` and the team's real `lockProfile`. This harness exists only in the sandbox and is not committed.
 
 ```
  ✓ goal-linked far deadline -> Q2 persisted with evidence, reason codes and a history record
@@ -49,11 +63,13 @@ Setup: PGlite (PostgreSQL in-process) with `btree_gist`, loaded with the team's 
  ✓ availability change is irrelevant when capacity was not used (deadline within 48h)
  ✓ provider failure keeps a locked value in the database
  ✓ both dimensions locked -> saved as manual without any provider call
+ ✓ review PR #14: '03/04' + due tomorrow is stored as needs_clarification, never Q1
+ ✓ review PR #14: late fee tomorrow on a task due next month is stored as Q1, never Q2
  ✓ existing locks are read and respected
  ✓ another owner's task id is not found and nothing is written
  ✓ availability snapshot reads only the owner's overlapping intervals, as UTC strings
 
-Tests  15 passed (15)
+Tests  17 passed (17)
 ```
 
 ## Outcome demonstration output
@@ -100,4 +116,18 @@ PASS  6. Client report in 5 days, needs 180 min, only 120 min free
       capacity:     120 free min vs 180 min needed (availability v3)
 
 All 6 reference examples produce the specified states.
+
+Review of PR #14:
+
+PASS  R1. Pay the bill: due next week, but 'late fee tomorrow' (was Q2)
+      expected Q1 -> got Q1 (important=true, urgent=true)
+      reason codes: quadrant.Q1, importance.goal_contribution, urgency.time_sensitive_consequence
+      explanation:  Q1 Do first. Important because it supports one of your active goals (Task text: "tuition bill"). Urgent: the consequence you described ("Late fee" (consequence)) happens Tue 8 Dec 2026, 23:59 (Europe/Istanbul), within 48 hours; even though the task itself is due Mon 14 Dec 2026, 23:59 (Europe/Istanbul).
+
+PASS  R2. 'Send the contract on 03/04', due tomorrow (was Q1 while asking)
+      expected needs_clarification -> got needs_clarification (important=true, urgent=null)
+      reason codes: state.needs_clarification, importance.goal_contribution, urgency.timing_unresolved
+      explanation:  Needs clarification. Important because it supports one of your active goals (Task text: "course contract"). Urgency is pending: a date or deadline in the task could not be resolved. Questions: Does "03/04" mean 3 April or 4 March?
+
+Both review cases behave as required.
 ```

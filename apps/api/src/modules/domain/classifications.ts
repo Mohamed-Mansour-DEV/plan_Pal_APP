@@ -15,7 +15,7 @@ import type { ContractUserProfile } from '../classification/contract.js';
 import type {
   Classification, ClassificationServiceDeps, ServiceTask, StoredClassificationState,
 } from '../classification/policy-service.js';
-import type { Client } from './http.js';
+import { lockProfile, type Client } from './http.js';
 import { readOwnedProfile } from './profiles.js';
 
 /** Matches DatabaseDependency.transaction in apps/api/src/database.ts. */
@@ -108,16 +108,22 @@ type PreviousRow = {
 export async function saveClassification(
   client: Client, owner: string, c: Classification, expectedTaskVersion: number, expectedAvailabilityVersion: number | null = null,
 ): Promise<'saved' | 'stale'> {
+  // Lock order is the same as task and profile editing (createTask / patchTask in tasks.ts):
+  // user_profiles (the team's lockProfile, FOR UPDATE) -> tasks -> classifications.
+  // One order everywhere means these transactions cannot deadlock each other.
+  const profile = await lockProfile(client, owner);
+  if (Number(profile.context_version) !== c.context_version) return 'stale';
+
   const task = await client.query<{ version: number }>(
     'SELECT version::float8 AS version FROM tasks WHERE owner_id=$1 AND id=$2 FOR UPDATE', [owner, c.task_id]);
   if (!task.rows[0] || task.rows[0].version !== expectedTaskVersion) return 'stale';
 
-  const profile = await client.query<{ context_version: number; schedule_version: number }>(
-    'SELECT context_version::float8 AS context_version, schedule_version::float8 AS schedule_version FROM user_profiles WHERE owner_id=$1 FOR SHARE',
-    [owner]);
-  const versions = profile.rows[0];
-  if (!versions || versions.context_version !== c.context_version) return 'stale';
-  if (expectedAvailabilityVersion !== null && versions.schedule_version !== expectedAvailabilityVersion) return 'stale';
+  if (expectedAvailabilityVersion !== null) {
+    // The profile row is already locked above, so this read cannot change before commit.
+    const schedule = await client.query<{ schedule_version: number }>(
+      'SELECT schedule_version::float8 AS schedule_version FROM user_profiles WHERE owner_id=$1', [owner]);
+    if (schedule.rows[0]?.schedule_version !== expectedAvailabilityVersion) return 'stale';
+  }
 
   const previous = (await client.query<PreviousRow>(
     `SELECT important, urgent, quadrant, state, important_lock, urgent_lock

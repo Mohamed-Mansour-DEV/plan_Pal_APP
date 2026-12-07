@@ -10,7 +10,17 @@
 | Branch | `feature/dc-010-eisenhower-classifier` |
 | Verified commit | see `verification.json` → `commit` |
 | Policy version | `dc010-policy-1` |
-| Status | Ready for review. **Closure gate:** rerun the real DC-014 integration test once DC-014 merges (agreed with B). |
+| Status | Review round 1 (B, PR #14 at c06d830) addressed: all three findings fixed with regression tests, and all decisions confirmed. **Closure gate:** run the real DC-014 integration test once DC-014 merges. |
+
+## Review round 1 (B, PR #14 at `c06d830`)
+
+| Finding | Fix | Proven by |
+|---|---|---|
+| A verified late fee tomorrow was ignored when the task has a later deadline | Consequence timing is resolved **independently** of the deadline. A consequence within 48h makes the task urgent. A described consequence with unknown timing keeps urgency **pending**, unless a deadline already makes the task urgent. The service passes DC-009's verified dates in the consequence field, or in the consequence's own sentence, as consequence times. | `policy-service.test.ts` › review PR #14 (5 tests); `policy-rules.test.ts` › Rule 4; invariants |
+| The service could save Q1 while asking about "03/04" | DC-009's timing questions now go **into** the policy and keep urgency pending (`urgency.timing_unresolved`). A classified result never asks a question; non-blocking DC-009 questions are returned as `follow_up_questions`. Duration questions block only when capacity relied on a text duration that could change the answer. | `policy-service.test.ts` › review PR #14 (3 tests); `policy-rules.test.ts` › unresolved timing/duration; invariants |
+| Deadlock risk: classification and task editing locked task and profile rows in opposite orders | The save now uses the team's `lockProfile` first. The order is user_profiles → tasks → classifications, the same as `createTask`/`patchTask` and profile editing. | `lock-order.test.ts` (drives the real `patchTask`) |
+
+Each new regression test **failed on `c06d830`** and passes now (see `sandbox-precheck-2026-12-07.md`).
 
 ## Outcome
 A sufficiently contextualised task is automatically placed in the correct Q1–Q4, with a visible reason. The user never selects "important" or "urgent".
@@ -67,12 +77,13 @@ Every log in this folder is real command output written by `collect-evidence.ps1
 | DC-010 rule tests | `npx vitest run tests/domain --reporter=verbose` | `rule-tests.log` |
 | Reference examples | `npx vitest run tests/domain/classification/reference-examples.test.ts --reporter=verbose` | `reference-examples.log` |
 | Service tests | `npx vitest run tests/integration/classification/policy-service.test.ts --reporter=verbose` | `service-tests.log` |
+| Lock order | `npx vitest run tests/integration/classification/lock-order.test.ts --reporter=verbose` | `lock-order.log` |
 | Outcome demonstration | `node docs/evidence/dc010/outcome-demo.mjs` | `outcome-demonstration.log` |
 
 Expected counts:
 
-- DC-010: **114 rule tests** + **13 service tests** = 127.
-- Full suite: **0 failed**, 3 skipped (the live provider tests, which need a key). Passed ≈ the previous total (242 at DC-009 handoff) + 127 = 369.
+- DC-010: **136 rule tests** + **22 service tests** + **2 lock-order tests** = 160.
+- Full suite: **0 failed**, 3 skipped (the live provider tests, which need a key). B measured 369 at `c06d830`, so after this round expect 369 − 127 + 160 = **402**.
 
 `verification.json` holds the authoritative numbers for the verified commit.
 
@@ -80,14 +91,14 @@ Expected counts:
 
 - a clean Linux run;
 - mutation checks;
-- **persistence against real PostgreSQL loaded with the team's migration 002** (15 checks): row written, DB constraints satisfied, history written only on change, stale on task / context / lock-flag / locked-value / availability change, `failed` state keeping locks, both-locked without AI call, owner scoping.
+- **persistence against real PostgreSQL loaded with the team's migration 002** (17 checks): row written, DB constraints satisfied, history written only on change, stale on task / context / lock-flag / locked-value / availability change, `failed` state keeping locks, both-locked without AI call, owner scoping, and both review cases as stored rows.
 
 ## Shared decisions (details in `docs/architecture/classification-policy.md`)
 1. Availability interface agreed with B: `getAvailabilitySnapshot(ownerId, fromUtc, toUtc) → { owner_id, timezone, version, intervals }`. Until DC-014 merges, a read-only interim adapter reads the `availability` table.
-2. Reserved blocks: saved `schedule_blocks` of other tasks are subtracted. Proposals are never subtracted. *To confirm with B (DC-015).*
-3. If the `due_at` field and a date in the text fall on different local days, the policy asks; it never picks one. On the same day the earlier time is used. *To confirm.*
-4. The task's `duration_minutes` field takes precedence over a duration found in the text. *To confirm.*
-5. A stated "no rush" counts as "no time pressure stated". *To confirm.*
+2. Reserved blocks: only saved `schedule_blocks` of **other** tasks are subtracted; proposals never are. **Confirmed by B.**
+3. If the `due_at` field and a date in the text fall on different local days, the policy asks. On the same day, the earlier time is used. **Confirmed by B.**
+4. The task's `duration_minutes` field takes precedence over a duration found in the text. **Confirmed by B.**
+5. A stated "no rush" means no time pressure **when the timing evidence agrees**: no unresolved date, no deadline within 48h, and no described consequence. **Confirmed by B**, with that condition, which is now implemented and tested.
 6. Clarification questions have stable IDs. DC-002 `Classification` has no field to persist them, so DC-011 needs a shared decision.
 7. No public HTTP route in DC-010. Classification costs an AI call and Free must never trigger one. The service is for the classification job path, once entitlement gating exists.
 
@@ -100,7 +111,7 @@ Expected counts:
 - No DC-010 DB test in the team's `test:*:db` harness yet. Persistence was verified on real PostgreSQL in the sandbox pre-check.
 
 ## Next steps
-1. B reviews the PR and confirms shared decisions 2–5.
+1. B re-reviews the fixes for round 1. Decisions 2–5 are already confirmed.
 2. After DC-014 merges:
    - replace `readAvailabilitySnapshot` with DC-014's module;
    - rerun `policy-service.test.ts` against the real availability;

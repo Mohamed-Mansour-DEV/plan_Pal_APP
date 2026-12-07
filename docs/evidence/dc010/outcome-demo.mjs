@@ -27,7 +27,7 @@ const snapshot = (intervals) => ({ owner_id: OWNER, timezone: TZ, version: 3, in
 const flag = (value, evidence) => ({ value, evidence });
 const none = { value: null, evidence: null };
 
-function input({ task = {}, evidence = {}, confirmations = {}, availability } = {}) {
+function input({ task = {}, evidence = {}, confirmations = {}, availability, consequence_times = [], timing_questions = [] } = {}) {
   return {
     task: { id: "c0000000-0000-4000-8000-000000000010", owner_id: OWNER, version: 1, due_at: null, duration_minutes: null, goal_id: null, ...task },
     evidence: { goal_matches: [], critical_obligation: none, explicit_low_impact: none, deadline_candidate: null, time_sensitive_consequence: none, duration_candidate_minutes: null, ambiguities: [], ...evidence },
@@ -36,6 +36,9 @@ function input({ task = {}, evidence = {}, confirmations = {}, availability } = 
     confirmations: { no_deadline: false, no_time_sensitive_consequence: false, ...confirmations },
     availability: availability ?? snapshot(workingHours(70)),
     reserved_blocks: [],
+    consequence_times,
+    timing_questions,
+    duration_questions: [],
     now: NOW,
     timezone: TZ,
     config: DEFAULT_POLICY_CONFIG,
@@ -72,6 +75,20 @@ const examples = [
   })],
 ];
 
+// Review of PR #14 (B): reproduced cases that must NOT produce the old results.
+const reviewCases = [
+  ["R1. Pay the bill: due next week, but 'late fee tomorrow' (was Q2)", "Q1", input({
+    task: { due_at: "2026-12-14T20:59:59Z" },
+    evidence: { goal_matches: [{ goal_id: GOAL_COURSE, reason: 'Task text: "tuition bill"' }], time_sensitive_consequence: flag(true, '"Late fee" (consequence)') },
+    consequence_times: [endOfLocalDay("2026-12-08")],
+  })],
+  ["R2. 'Send the contract on 03/04', due tomorrow (was Q1 while asking)", "needs_clarification", input({
+    task: { due_at: endOfLocalDay("2026-12-08") },
+    evidence: { goal_matches: [{ goal_id: GOAL_COURSE, reason: 'Task text: "course contract"' }] },
+    timing_questions: [{ id: "evidence.ambiguous_date.0", question: 'Does "03/04" mean 3 April or 4 March?' }],
+  })],
+];
+
 console.log(`DC-010 outcome demonstration | policy ${DEFAULT_POLICY_CONFIG.policy_version} | now ${NOW.toISOString()} (${TZ})`);
 console.log("No importance/urgency flags were selected by the user in any example.\n");
 let failures = 0;
@@ -88,4 +105,20 @@ for (const [name, expected, inp] of examples) {
   console.log("");
 }
 console.log(failures === 0 ? "All 6 reference examples produce the specified states." : `${failures} example(s) did not match.`);
+
+console.log("\nReview of PR #14:\n");
+let reviewFailures = 0;
+for (const [name, expected, inp] of reviewCases) {
+  const r = classify(inp);
+  const got = r.quadrant ?? r.state;
+  const ok = got === expected;
+  if (!ok) reviewFailures++;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}`);
+  console.log(`      expected ${expected} -> got ${got} (important=${r.important}, urgent=${r.urgent})`);
+  console.log(`      reason codes: ${r.reason_codes.join(", ")}`);
+  console.log(`      explanation:  ${r.explanation}`);
+  console.log("");
+}
+console.log(reviewFailures === 0 ? "Both review cases behave as required." : `${reviewFailures} review case(s) did not match.`);
+failures += reviewFailures;
 process.exit(failures === 0 ? 0 : 1);

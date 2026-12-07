@@ -60,6 +60,7 @@ $full    = Invoke-Check "Full test suite"              "npm test"               
 $rules   = Invoke-Check "DC-010 rule tests (verbose)"  "npx vitest run tests/domain --reporter=verbose"                                                     "rule-tests.log"
 $refs    = Invoke-Check "Reference examples (verbose)" "npx vitest run tests/domain/classification/reference-examples.test.ts --reporter=verbose"          "reference-examples.log"
 $service = Invoke-Check "Service tests (verbose)"      "npx vitest run tests/integration/classification/policy-service.test.ts --reporter=verbose"         "service-tests.log"
+$lockOrd = Invoke-Check "Lock-order test (verbose)"    "npx vitest run tests/integration/classification/lock-order.test.ts --reporter=verbose"             "lock-order.log"
 $null    = Invoke-Check "Outcome demonstration"        "node docs/evidence/dc010/outcome-demo.mjs"                                                          "outcome-demonstration.log"
 
 # --- summary -----------------------------------------------------------------
@@ -87,6 +88,8 @@ $summary = [ordered]@{
         reference_examples_failed = Get-TestCount $refs "failed"
         service_tests_passed      = Get-TestCount $service "passed"
         service_tests_failed      = Get-TestCount $service "failed"
+        lock_order_tests_passed   = Get-TestCount $lockOrd "passed"
+        lock_order_tests_failed   = Get-TestCount $lockOrd "failed"
         full_suite_passed         = Get-TestCount $full "passed"
         full_suite_failed         = Get-TestCount $full "failed"
         full_suite_skipped        = Get-TestCount $full "skipped"
@@ -105,9 +108,9 @@ foreach ($c in $script:checks) {
     $color = if ($c.status -eq "PASS") { "Green" } else { "Red" }
     Write-Host ("{0,-5} {1}" -f $c.status, $c.name) -ForegroundColor $color
 }
-Write-Host ("Rule tests: {0} passed, {1} failed | reference examples: {2}/6 | service: {3} passed | full suite: {4} passed, {5} failed" -f `
+Write-Host ("Rule tests: {0} passed, {1} failed | reference examples: {2}/6 | service: {3} passed | lock order: {4} passed | full suite: {5} passed, {6} failed" -f `
     $summary.results.rule_tests_passed, $summary.results.rule_tests_failed, $summary.results.reference_examples_passed, `
-    $summary.results.service_tests_passed, $summary.results.full_suite_passed, $summary.results.full_suite_failed)
+    $summary.results.service_tests_passed, $summary.results.lock_order_tests_passed, $summary.results.full_suite_passed, $summary.results.full_suite_failed)
 Write-Host "Commit: $($summary.commit)   Policy: $policyVersion"
 if ($uncommitted) { Write-Host "WARNING: DC-010 code has uncommitted changes. Commit the code first, then re-run this script." -ForegroundColor Yellow }
 Write-Host ("OVERALL: " + $summary.overall) -ForegroundColor $(if ($allPass) { "Green" } else { "Red" })

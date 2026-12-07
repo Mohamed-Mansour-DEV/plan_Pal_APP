@@ -99,6 +99,12 @@ export interface PolicyConfig {
   policy_version: string;
 }
 
+/** A question raised outside the policy (by DC-009) that the policy must respect. */
+export interface OpenQuestion {
+  id: string;
+  question: string;
+}
+
 export interface PolicyInput {
   task: PolicyTask;
   /** DC-009 evidence, or null when no evidence is available (deterministic-only). */
@@ -111,6 +117,16 @@ export interface PolicyInput {
   availability: AvailabilitySnapshot | null;
   /** Existing saved blocks in the same range (other tasks' reservations). */
   reserved_blocks: ReservedBlock[];
+  /**
+   * Verified UTC instants at which the described time-sensitive consequence
+   * happens (DC-009 dates tied to the consequence, e.g. "late fee tomorrow").
+   * Used only when time_sensitive_consequence is true. Never a deadline.
+   */
+  consequence_times: string[];
+  /** Unresolved DC-009 timing questions (ambiguous date, unclear or conflicting deadline). */
+  timing_questions: OpenQuestion[];
+  /** Unresolved DC-009 duration questions. */
+  duration_questions: OpenQuestion[];
   /** Injected reference time. */
   now: Date;
   /** User's IANA timezone (DC-007), used only to word dates in explanations. */

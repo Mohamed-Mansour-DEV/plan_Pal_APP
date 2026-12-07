@@ -42,22 +42,37 @@ If the user has locked **both** dimensions, no AI call is made. The policy runs 
 
 The window is `urgency_window_hours`, which defaults to **48** (configurable, and the same value is used in explanations and tests).
 
+Urgency uses two kinds of time bound, resolved **independently** of each other:
+- the **deadline**: the task's `due_at` or the text's `deadline_candidate`;
+- the **consequence time**: when a verified time-sensitive consequence happens, for example "late fee **tomorrow**" on a task due next week. The service takes it from DC-009's verified dates that sit in the task's consequence field, or in the same sentence as the verified consequence quote. A consequence time is never turned into a deadline.
+
 | Order | Condition | Result | Reason code |
 |---|---|---|---|
-| 1 | `urgent_lock` | the locked value, with a warning if locked "not urgent" but due within the window | `urgency.locked`, `urgency.lock_conflicts_deadline` |
-| – | task `due_at` and the text's `deadline_candidate` differ | unknown + question | `urgency.deadline_conflict` |
-| – | the user confirmed "no deadline", but one exists | unknown + question | `urgency.conflict` |
-| 2 | deadline passed / within the window | true (unless the text says "no rush" → conflict question) | `urgency.deadline_passed`, `urgency.deadline_within_window` (+ `urgency.time_sensitive_consequence`) |
-| 3 | later deadline and free minutes before it ≤ duration | true, with a **capacity warning** | `urgency.capacity_warning` |
-| 3 | later deadline and enough free time | false | `urgency.deadline_beyond_window` |
-| 3 | availability could not be loaded | unknown + question | `urgency.capacity_unknown` |
-| 3 | duration unknown and 15 ≤ free minutes ≤ 480 | unknown + *"How long will this take?"* | `urgency.duration_unknown` |
-| 4 | time-sensitive consequence with no time | unknown + question | `urgency.consequence_timing_unknown` |
+| 1 | `urgent_lock` | the locked value, with a warning if it's locked "not urgent" but a deadline or consequence falls within the window | `urgency.locked`, `urgency.lock_conflicts_deadline` |
+| – | **anything unresolved that could change urgency** (all are asked together): | unknown + the questions | |
+| | · `due_at` and the text's date fall on different local days | | `urgency.deadline_conflict` |
+| | · DC-009 couldn't resolve a date or deadline ("03/04", "is Friday the deadline?", two deadlines) | the DC-009 question itself | `urgency.timing_unresolved` |
+| | · the user confirmed "no deadline", but one exists | | `urgency.conflict` |
+| | · the user confirmed "no time-sensitive consequence", but one is described | | `urgency.conflict` |
+| | · "no rush" in the text, but a deadline is within the window | | `urgency.conflict` |
+| 2 / 4 | the deadline is passed or within the window, **or** the consequence happens within the window | true | `urgency.deadline_passed`, `urgency.deadline_within_window`, `urgency.time_sensitive_consequence` |
+| 4 | a consequence is described but its time is unknown (and no deadline makes the task urgent already) | unknown + *"By when do you need to act to avoid that consequence?"* | `urgency.consequence_timing_unknown` |
+| 3 | the earliest known bound is beyond the window, and the free minutes before it are ≤ the duration | true, with a **capacity warning** | `urgency.capacity_warning` |
+| 3 | the same, with enough free time | false | `urgency.deadline_beyond_window` / `urgency.consequence_beyond_window` |
+| 3 | availability couldn't be loaded | unknown + question | `urgency.capacity_unknown` |
+| 3 | the duration is unknown and 15 ≤ free minutes ≤ 480 | unknown + *"How long will this take?"* | `urgency.duration_unknown` |
+| 3 | the capacity check used a duration **from the text**, while DC-009 still asks about the duration, and 15 ≤ free minutes ≤ 480 | unknown + the DC-009 question | `urgency.duration_unresolved` |
 | 5 | the user confirmed no deadline **and** no time-sensitive consequence | false | `urgency.no_time_pressure_confirmed` |
-| 5 | the user's own text says there's no time pressure ("no rush", "whenever") | false | `urgency.no_time_pressure_stated` |
+| 5 | the user's own text says there's no time pressure ("no rush", "whenever"), and no timing evidence contradicts it | false | `urgency.no_time_pressure_stated` |
 | 6 | otherwise | unknown + *"Is there a date by which this must be done?"* | `urgency.unknown` |
 
-**Capacity:** the free minutes are the availability intervals clipped to `[now, deadline)` (half-open), minus **other** tasks' saved blocks. The task's own block isn't subtracted, and plan proposals are never used, so there's no recursive loop. Durations are 15–480 minutes (DC-002). That means a task without a duration can still be decided when fewer than 15 or more than 480 minutes are free.
+**Questions.** A classified result never asks a question. DC-009's questions go **into** the policy:
+- timing questions keep urgency pending, because the answer could change it;
+- duration questions keep urgency pending only in the row above.
+
+Other DC-009 questions (model suggestions, and duration questions that couldn't change the result) are returned as `follow_up_questions`. They never affect the stored classification. If the user has **locked** urgency, an unresolved date can't change it, so its question becomes a follow-up.
+
+**Capacity:** the free minutes are the availability intervals clipped to `[now, bound)` (half-open), where the bound is the earliest known deadline or consequence time,, minus **other** tasks' saved blocks. The task's own block isn't subtracted, and plan proposals are never used, so there's no recursive loop. Durations are 15–480 minutes (DC-002). That means a task without a duration can still be decided when fewer than 15 or more than 480 minutes are free.
 
 ## Quadrant (4.5)
 Q1 Do first · Q2 Schedule · Q3 Handle quickly · Q4 Consider later. If either dimension is unknown, the quadrant is `null` and the state is `needs_clarification`. **Unknown input never becomes Q4.** This is tested for every combination of importance and urgency evidence, and with 3,000 generated inputs (`invariants.test.ts`).
@@ -72,12 +87,14 @@ The policy is the workspace package `@plan-pal/domain` and is imported as `@plan
 
 1. **Read** (each in its own transaction): the owner-scoped task, profile context, locks, availability, and saved blocks of *other* tasks.
 2. **Decide**: the DC-009 provider call and the pure policy, with no database access.
-3. **Save** (one transaction): `SELECT … FOR UPDATE` on the task, then re-check:
+3. **Save** (one transaction): lock the profile, then the task, then the classification row, and re-check:
    - the task `version`;
    - the availability version (`user_profiles.schedule_version`), but only when capacity decided urgency;
    - the profile `context_version`;
    - both locks: the lock flags **and** the locked values.
-   If anything changed, the result is discarded as `stale` and nothing is written. The profile row is read `FOR SHARE`. Rows are locked in the order tasks → user_profiles → classifications, which can't deadlock with the existing task and profile updates: those lock tasks → classifications and user_profiles → classifications. Otherwise the `classifications` row is upserted. A `classification_history` snapshot `{previous, current}` is added only when `important`, `urgent`, `quadrant` or `state` changed.
+   If anything changed, the result is discarded as `stale` and nothing is written. Otherwise the `classifications` row is upserted. A `classification_history` snapshot `{previous, current}` is added only when `important`, `urgent`, `quadrant` or `state` changed.
+
+**Lock order** is user_profiles → tasks → classifications. The profile row is locked with the team's own `lockProfile` helper, the same one task editing (`createTask`/`patchTask`) and profile editing use. All of them therefore lock in one order, and these transactions can't deadlock each other. `lock-order.test.ts` drives the real `patchTask` and the save, and checks that the orders match.
 
 The row always satisfies the migration's own checks: `quadrant_boolean_invariant`, `classified` requires a quadrant, source and timestamp, and unresolved states have a `NULL` quadrant. This was verified against real PostgreSQL loaded with `db/migrations/002_dc002_contract_baseline.sql`; see the evidence folder.
 
@@ -88,10 +105,10 @@ The row always satisfies the migration's own checks: `quadrant_boolean_invariant
 ## Shared decisions
 
 1. **Availability interface (agreed with B, 2026-12-07).** `getAvailabilitySnapshot(ownerId, fromUtc, toUtc) → { owner_id, timezone, version, intervals: Availability[] }`. DC-010 uses mock availability until DC-014 merges. **The real DC-014 integration test must pass before DC-010 is closed.**
-2. **Reserved blocks.** `getReservedBlocks(ownerId, fromUtc, toUtc) → ScheduleBlock[]` reads saved blocks (DC-015). Until DC-015 exists, it returns none. *To confirm with B.*
-3. **Deadline sources.** The user's `due_at` and a DC-009 `deadline_candidate` from the user's own text both count as explicit deadlines. If they fall on **different local days** (in the user's timezone), the policy asks rather than picking one. If they fall on the same day at different times, for example "due 17:00" and "by tomorrow" (DC-009 reads that as 23:59), the earlier time is used and nothing is asked. *To confirm.*
-4. **Duration precedence.** The task's `duration_minutes` field takes precedence over a duration found in the text. *To confirm.*
-5. **Stated no time pressure.** A DC-009 `time_sensitive_consequence = false` backed by the user's own words ("no rush", "whenever") counts as rule 5. *To confirm.*
+2. **Reserved blocks.** `getReservedBlocks(ownerId, fromUtc, toUtc) → ScheduleBlock[]` reads saved blocks (DC-015). Until DC-015 exists, there are none. **Confirmed by B (PR #14 review):** only saved blocks of other tasks are subtracted.
+3. **Deadline sources.** The user's `due_at` and a DC-009 `deadline_candidate` from the user's own text both count as explicit deadlines. If they fall on **different local days** (in the user's timezone), the policy asks rather than picking one. If they fall on the same day at different times, for example "due 17:00" and "by tomorrow" (DC-009 reads that as 23:59), the earlier time is used and nothing is asked. **Confirmed by B.**
+4. **Duration precedence.** The task's `duration_minutes` field takes precedence over a duration found in the text. **Confirmed by B.**
+5. **Stated no time pressure.** A DC-009 `time_sensitive_consequence = false` backed by the user's own words ("no rush", "whenever") counts as rule 5, **when the timing evidence agrees**: no unresolved date, no deadline within the window, no described consequence. **Confirmed by B** with that condition.
 6. **Clarification questions.** These are returned with stable IDs (e.g. `urgency.duration`) and mirrored in the explanation. DC-002 `Classification` has no questions field, so storing them for DC-011's `ClarificationAnswer.question_id` needs a shared decision.
 7. **Source.** `evidence_policy`, or `manual` when both dimensions are locked; in that case no AI call is made.
 8. **Confirmations.** The rule 5 "no deadline / no time-sensitive consequence" confirmations have no column in DC-002. They are read as `false` until DC-011 stores clarification answers.

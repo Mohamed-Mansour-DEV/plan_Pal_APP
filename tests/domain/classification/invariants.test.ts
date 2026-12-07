@@ -53,6 +53,9 @@ function randomInput(r: () => number): PolicyInput {
     confirmations: { no_deadline: r() < 0.2, no_time_sensitive_consequence: r() < 0.2 },
     availability: pick([null, snapshot([]), snapshot(workingHours(70)), snapshot(workingHours(3))]),
     reserved_blocks: r() < 0.3 ? [{ id: "d1", task_id: "other", start_at: "2026-12-08T06:00:00Z", end_at: "2026-12-08T14:00:00Z" }] : [],
+    consequence_times: pick([[], [], [endOfLocalDay("2026-12-08")], ["2026-12-12T20:59:59Z"], ["2026-12-06T10:00:00Z", "2026-12-12T20:59:59Z"]]),
+    timing_questions: r() < 0.15 ? [{ id: "evidence.ambiguous_date.0", question: 'Does "03/04" mean 3 April or 4 March?' }] : [],
+    duration_questions: r() < 0.15 ? [{ id: "evidence.unclear_duration.0", question: "How long will this take?" }] : [],
   });
 }
 
@@ -73,7 +76,7 @@ describe("Section 4 invariants hold for 3000 generated inputs", () => {
       const out = classify(c);
       if (out.quadrant !== "Q4") continue;
       expect(out.importance.reasons.some((x) => x === "importance.locked" || x === "importance.explicit_low_impact")).toBe(true);
-      expect(out.urgency.reasons.some((x) => ["urgency.locked", "urgency.deadline_beyond_window", "urgency.no_time_pressure_confirmed", "urgency.no_time_pressure_stated"].includes(x))).toBe(true);
+      expect(out.urgency.reasons.some((x) => ["urgency.locked", "urgency.deadline_beyond_window", "urgency.consequence_beyond_window", "urgency.no_time_pressure_confirmed", "urgency.no_time_pressure_stated"].includes(x))).toBe(true);
     }
   });
 
@@ -91,6 +94,30 @@ describe("Section 4 invariants hold for 3000 generated inputs", () => {
       const out = classify(c);
       if (c.locks.important_lock && c.locks.important !== null) expect(out.important).toBe(c.locks.important);
       if (c.locks.urgent_lock && c.locks.urgent !== null) expect(out.urgent).toBe(c.locks.urgent);
+    }
+  });
+
+  it("an open timing question never coexists with a decided urgency, unless the user locked urgency", () => {
+    for (const c of cases) {
+      const out = classify(c);
+      if (c.timing_questions.length > 0 && !(c.locks.urgent_lock && c.locks.urgent !== null)) expect(out.urgent).toBeNull();
+    }
+  });
+
+  it("a verified consequence within 48h is never ignored: urgency is never false unless locked", () => {
+    for (const c of cases) {
+      const out = classify(c);
+      const soon = c.consequence_times.some((t) => Date.parse(t) - NOW.getTime() <= 48 * 3_600_000);
+      if (c.evidence?.time_sensitive_consequence.value === true && soon && !c.locks.urgent_lock) expect(out.urgent).not.toBe(false);
+    }
+  });
+
+  it("a consequence with unknown timing never makes the task 'not urgent', unless locked", () => {
+    for (const c of cases) {
+      const out = classify(c);
+      if (c.evidence?.time_sensitive_consequence.value === true && c.consequence_times.length === 0 && !c.locks.urgent_lock) {
+        expect(out.urgent).not.toBe(false);
+      }
     }
   });
 
