@@ -1,0 +1,90 @@
+﻿{
+    "ticket":  "DC-010",
+    "title":  "Actual Eisenhower classifier",
+    "generated_at":  "2026-12-07T13:16:48Z",
+    "branch":  "feature/dc-010-eisenhower-classifier",
+    "commit":  "9abe5a90524368b3888d5fa466d364c4330159d1",
+    "dc010_code_uncommitted":  false,
+    "node":  "v24.21.0",
+    "npm":  "11.19.0",
+    "os":  "Microsoft Windows NT 10.0.26300.0",
+    "policy_version":  "dc010-policy-1",
+    "availability_source":  "mock snapshot in the agreed format (DC-014 not merged); real DC-014 integration test is a closure gate",
+    "results":  {
+                    "rule_tests_passed":  103,
+                    "rule_tests_failed":  0,
+                    "reference_examples_passed":  6,
+                    "reference_examples_failed":  0,
+                    "service_tests_passed":  11,
+                    "service_tests_failed":  0,
+                    "full_suite_passed":  356,
+                    "full_suite_failed":  0,
+                    "full_suite_skipped":  3
+                },
+    "checks":  [
+                   {
+                       "name":  "Clean install",
+                       "command":  "npm ci --no-fund",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc010/install.log"
+                   },
+                   {
+                       "name":  "Build (domain package first)",
+                       "command":  "npm run build --workspace @plan-pal/domain",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc010/build-domain.log"
+                   },
+                   {
+                       "name":  "Typecheck",
+                       "command":  "npm run typecheck",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc010/typecheck.log"
+                   },
+                   {
+                       "name":  "Lint",
+                       "command":  "npm run lint",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc010/lint.log"
+                   },
+                   {
+                       "name":  "Full test suite",
+                       "command":  "npm test",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc010/tests.log"
+                   },
+                   {
+                       "name":  "DC-010 rule tests (verbose)",
+                       "command":  "npx vitest run tests/domain --reporter=verbose",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc010/rule-tests.log"
+                   },
+                   {
+                       "name":  "Reference examples (verbose)",
+                       "command":  "npx vitest run tests/domain/classification/reference-examples.test.ts --reporter=verbose",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc010/reference-examples.log"
+                   },
+                   {
+                       "name":  "Service tests (verbose)",
+                       "command":  "npx vitest run tests/integration/classification/policy-service.test.ts --reporter=verbose",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc010/service-tests.log"
+                   },
+                   {
+                       "name":  "Outcome demonstration",
+                       "command":  "node docs/evidence/dc010/outcome-demo.mjs",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc010/outcome-demonstration.log"
+                   }
+               ],
+    "overall":  "PASS"
+}
