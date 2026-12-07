@@ -257,6 +257,8 @@ describe("AC4: prompt-injection input cannot trigger execution", () => {
       for (const m of src.matchAll(/from\s+["']([^"']+)["']/g)) {
         const spec = m[1]!;
         if (spec.startsWith("./")) continue;
+        // The pure DC-010 policy package (no I/O) is the only allowed non-local import.
+        if (spec === "@plan-pal/domain/classification") continue;
         expect(allowed.has(spec), `${f} imports ${spec}`).toBe(true);
       }
     }

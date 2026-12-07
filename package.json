@@ -9,6 +9,7 @@
     "npm": ">=11.19.0 <12"
   },
   "workspaces": [
+    "packages/domain",
     "apps/api",
     "apps/web",
     "packages/contracts"

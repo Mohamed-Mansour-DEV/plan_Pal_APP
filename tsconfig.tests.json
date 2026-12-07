@@ -6,11 +6,18 @@
     "types": [
       "node"
     ],
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@plan-pal/domain/classification": [
+        "./packages/domain/classification/index.ts"
+      ]
+    }
   },
   "include": [
     "tests/foundation/**/*.ts",
     "tests/integration/**/*.ts",
+    "tests/domain/**/*.ts",
+    "packages/domain/classification/**/*.ts",
     "tests/e2e/**/*.ts",
     "tests/ci/**/*.ts",
     "apps/api/src/**/*.ts",
