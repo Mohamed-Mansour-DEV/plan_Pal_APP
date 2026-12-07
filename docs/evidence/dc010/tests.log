@@ -1,6 +1,6 @@
 ﻿# DC-010 evidence: Full test suite
 # command:   npm test
-# started:   2026-12-07T13:16:34Z
+# started:   2026-12-07T13:51:02Z
 # exit code: 0
 
 
@@ -26,33 +26,40 @@
 
  RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
 
- ✓ tests/domain/classification/policy-rules.test.ts (91 tests) 45ms
- ✓ tests/integration/classification/acceptance.test.ts (40 tests) 53ms
- ✓ tests/integration/classification/policy-service.test.ts (11 tests) 45ms
- ✓ tests/integration/classification/re-review-findings.test.ts (34 tests) 49ms
- ✓ tests/integration/classification/review-findings.test.ts (19 tests) 42ms
- ✓ tests/integration/classification/follow-up-findings.test.ts (25 tests) 81ms
- ✓ tests/integration/classification/contract.test.ts (10 tests) 41ms
- ✓ tests/integration/classification/provider-and-schema.test.ts (15 tests) 35ms
- ✓ tests/domain/classification/reference-examples.test.ts (6 tests) 22ms
- ✓ tests/foundation/web-shell.test.ts (12 tests) 7ms
- ✓ tests/integration/classification/durations-and-contract-inputs.test.ts (23 tests) 23ms
- ✓ tests/integration/classification/dates.test.ts (42 tests) 30ms
- ✓ tests/foundation/startup.test.ts (2 tests) 786ms
-   ✓ starts the built API and serves liveness while an unavailable database keeps readiness false 485ms
-   ✓ the built process fails on missing environment configuration without printing secrets 300ms
- ✓ tests/foundation/api.test.ts (5 tests) 89ms
+ ✓ tests/domain/classification/policy-rules.test.ts (94 tests) 44ms
+ ✓ tests/integration/classification/acceptance.test.ts (40 tests) 48ms
+ ✓ tests/integration/classification/policy-service.test.ts (13 tests) 43ms
+ ✓ tests/integration/classification/re-review-findings.test.ts (34 tests) 45ms
+ ✓ tests/integration/classification/review-findings.test.ts (19 tests) 36ms
+ ✓ tests/integration/classification/follow-up-findings.test.ts (25 tests) 39ms
+ ✓ tests/integration/classification/contract.test.ts (10 tests) 37ms
+ ✓ tests/domain/classification/invariants.test.ts (8 tests) 2990ms
+   ✓ Section 4 invariants hold for 3000 generated inputs (8)
+     ✓ quadrant is set exactly when both dimensions are known, and matches 4.5 480ms
+     ✓ Q4 only with an explicit 'not important' AND an explicit 'not urgent' basis (never from missing input) 419ms
+     ✓ every unresolved dimension asks at least one targeted question 473ms
+     ✓ a user lock with a value always wins 483ms
+     ✓ never invents a deadline 455ms
+     ✓ DC-002 bounds hold: explanation, unique reason codes, unique evidence refs 494ms
+ ✓ tests/integration/classification/provider-and-schema.test.ts (15 tests) 38ms
+ ✓ tests/domain/classification/reference-examples.test.ts (6 tests) 20ms
+ ✓ tests/foundation/web-shell.test.ts (12 tests) 6ms
+ ✓ tests/integration/classification/durations-and-contract-inputs.test.ts (23 tests) 20ms
+ ✓ tests/integration/classification/dates.test.ts (42 tests) 27ms
+ ✓ tests/foundation/startup.test.ts (2 tests) 670ms
+   ✓ starts the built API and serves liveness while an unavailable database keeps readiness false 394ms
+ ✓ tests/foundation/api.test.ts (5 tests) 87ms
  ✓ tests/domain/classification/capacity.test.ts (6 tests) 4ms
- ✓ tests/foundation/database-safety.test.ts (4 tests) 224ms
- ✓ tests/foundation/config.test.ts (11 tests) 10ms
+ ✓ tests/foundation/database-safety.test.ts (4 tests) 200ms
+ ✓ tests/foundation/config.test.ts (11 tests) 8ms
  ↓ tests/evaluation/classification/live.test.ts (3 tests | 3 skipped)
 
- Test Files  17 passed | 1 skipped (18)
-      Tests  356 passed | 3 skipped (359)
-   Start at  16:16:38
-   Duration  6.02s (import 44%, tests 41%, transform 13%, worker 2%)
+ Test Files  18 passed | 1 skipped (19)
+      Tests  369 passed | 3 skipped (372)
+   Start at  16:51:05
+   Duration  8.72s (tests 65%, import 27%, transform 7%, worker 1%)
 
-    Isolate  18 workers spawned · ~115ms startup each (spawn + environment, per file)
-             at least ~1.95s faster with isolate: false — reuses workers across files instead of one per file
+    Isolate  19 workers spawned · ~101ms startup each (spawn + environment, per file)
+             at least ~1.83s faster with isolate: false — reuses workers across files instead of one per file
 
 

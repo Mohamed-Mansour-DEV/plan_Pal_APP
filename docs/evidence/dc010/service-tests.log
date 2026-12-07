@@ -1,26 +1,28 @@
 ﻿# DC-010 evidence: Service tests (verbose)
 # command:   npx vitest run tests/integration/classification/policy-service.test.ts --reporter=verbose
-# started:   2026-12-07T13:16:46Z
+# started:   2026-12-07T13:51:20Z
 # exit code: 0
 
 
  RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
 
- ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > Reference 1 end to end: assessed assignment due tomorrow for the course goal -> Q1, persisted 29ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > Reference 1 end to end: assessed assignment due tomorrow for the course goal -> Q1, persisted 27ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > goal-linked far-deadline task -> Q2, using the agreed availability interface 2ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > capacity warning from availability + other tasks' saved blocks -> Q1 1ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > no context -> needs_clarification with targeted questions, never Q4 1ms
- ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > DC-009 clarification questions (ambiguous date) are passed through 1ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > DC-009 clarification questions (ambiguous date) are passed through 2ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > provider failure -> state failed, no quadrant, saved; never a default Q4 1ms
- ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > availability service failure -> urgency unknown with a question (no assumption) 1ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > availability service failure -> urgency unknown with a question (no assumption) 2ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > a snapshot belonging to another owner is ignored 1ms
- ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > locks are respected; both locked -> source manual 1ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > locks are respected; both locked -> source manual, and no AI call is made 1ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > one dimension locked -> the AI call still runs, the locked value wins 1ms
+ ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > provider failure never erases a value the user locked 0ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > a stale save (task edited meanwhile) is reported, not silently applied 0ms
  ✓ tests/integration/classification/policy-service.test.ts > DC-010 service: evidence -> policy -> persisted Classification > another owner's task is not found and nothing is saved 0ms
 
  Test Files  1 passed (1)
-      Tests  11 passed (11)
-   Start at  16:16:47
-   Duration  360ms (import 61%, transform 20%, tests 17%, worker 2%)
+      Tests  13 passed (13)
+   Start at  16:51:21
+   Duration  337ms (import 61%, transform 20%, tests 18%, worker 2%)
 
 
