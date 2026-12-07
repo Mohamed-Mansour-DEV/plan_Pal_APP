@@ -1,4 +1,4 @@
-# DC-010 sandbox pre-check (2026-12-07, after review round 2)
+# DC-010 sandbox pre-check (2026-12-07, after review round 3)
 
 This is a pre-check I ran in a clean Linux sandbox before handing over the code. It is **not** a substitute for `collect-evidence.ps1`. The logs that script writes on the owner's machine (Windows, Node 24.21.0) are the authoritative evidence.
 
@@ -9,11 +9,29 @@ Environment: Linux, Node v22.23.5, TypeScript 6.0.3, the repository's own `tscon
 | `npm run typecheck --workspaces` (domain + api) | exit 0 |
 | `tsc -p tsconfig.tests.json` | exit 0 (apart from the team-only imports above) |
 | `eslint .` | exit 0, no findings |
-| All suites (`packages/domain/dist` deleted first) | **428 passed**, 3 skipped (live provider). This includes 42 sandbox-only PostgreSQL checks. The repo total is higher because the sandbox doesn't have `tests/foundation`. |
-| DC-010 tests (`tests/domain`, `policy-service`, `lock-order`, `consequence-timing`) | **178 passed** (7 files) |
+| All suites (`packages/domain/dist` deleted first) | **442 passed**, 3 skipped (live provider). This includes 44 sandbox-only PostgreSQL checks. The repo total is higher because the sandbox doesn't have `tests/foundation`. |
+| DC-010 tests (`tests/domain`, `policy-service`, `lock-order`, `consequence-timing`) | **190 passed** (7 files) |
 | Invariants over 3,000 generated inputs | 11/11 hold |
 | Outcome demonstration (`outcome-demo.mjs`) | 6/6 reference examples + both round-1 review cases; output below |
-| **Real PostgreSQL 19 server** (two real connections) | migration 002 loads; **19/19** persistence checks; deadlock race: reviewed code → `40P01 deadlock detected`, fixed code → never (20/20 races) |
+| **Real PostgreSQL 19 server** (two real connections) | migration 002 loads; **20/20** persistence checks; deadlock race: reviewed code → `40P01 deadlock detected`, fixed code → never (20/20 races) |
+
+## Review round 3 (B, PR #14 at f904f7d): reproduced, then fixed
+
+| B's case | On `f904f7d` | Now |
+|---|---|---|
+| "I received the invoice today and a late fee applies on December 18." | fee tied to **today** and **18 Dec** → earliest is today → **Q1** | fee tied to **18 Dec** only → **Q2** |
+| B's control: the same fixture with only December 18 | Q2 | Q2 (the same answer) |
+| "Pay rent tomorrow and avoid the late fee" (unclear relationship) | tied to tomorrow → urgent | no date tied → **asks** "By when do you need to act…?" |
+
+Reproduced directly: on `f904f7d`, `consequenceTiming` returned `["2026-12-02T20:59:59Z", "2026-12-18T20:59:59Z"]` (today and 18 Dec); now it returns `["2026-12-18T20:59:59Z"]`. Of the 12 round-3 tests, the 7 that cover B's case and the unclear relationships fail on `f904f7d`. The other 5 are guards that pass on both: B's control, "by Friday or fee", temporal words, and event order.
+
+| Injected bug (round 3) | Failing tests |
+|---|---|
+| No split into events inside the clause (B's bug) | 7 |
+| Dates from other parts of the clause accepted | 7 |
+| "by Friday or <fee>" exception removed | 2 |
+| Any "<date> or <fee>" tied without a deadline cue | 1 |
+| Temporal words (after / before / until) treated as connectors | 4 |
 
 ## Review round 2 (B, PR #14 at 7f7c8fc): reproduced, then fixed
 
@@ -68,6 +86,7 @@ edit first: ["edited","stale"]
  ✓ DC-010 persistence on the real DC-002 schema > review PR #14: late fee tomorrow on a task due next month is stored as Q1, never Q2
  ✓ DC-010 persistence on the real DC-002 schema > review round 2: 'late fee tomorrow' with NO provider date entry is stored as Q1
  ✓ DC-010 persistence on the real DC-002 schema > review round 2: B's 'office closes tomorrow ... late fee' sentence is stored as needs_clarification, not Q1
+ ✓ DC-010 persistence on the real DC-002 schema > review round 3: 'invoice today and a late fee on December 18' is stored as Q2 (today is not the fee date)
  ✓ DC-010 persistence on the real DC-002 schema > existing locks are read and respected
  ✓ DC-010 persistence on the real DC-002 schema > another owner's task id is not found and nothing is written
  ✓ DC-010 persistence on the real DC-002 schema > availability snapshot reads only the owner's overlapping intervals, as UTC strings

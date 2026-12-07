@@ -10,7 +10,17 @@
 | Branch | `feature/dc-010-eisenhower-classifier` |
 | Verified commit | see `verification.json` → `commit` |
 | Policy version | `dc010-policy-1` |
-| Status | Review round 2 (B, PR #14 at 7f7c8fc) addressed: each date is now tied to the actual consequence, with regression tests for both reported cases. Round 1 fixes were verified by B. **Closure gate:** run the real DC-014 integration test once DC-014 merges. |
+| Status | Review round 3 (B, PR #14 at f904f7d) addressed: each date is now tied to the event it describes, with a regression test for B's invoice example. Round 1 and 2 fixes were verified by B. **Closure gate:** run the real DC-014 integration test once DC-014 merges. |
+
+## Review round 3 (B, PR #14 at `f904f7d`)
+
+B verified the round-2 fixes: "late fee tomorrow" works without a separate date entry, and the office-closing date is no longer used as the fee date. One issue remained:
+
+| Finding | Fix | Proven by |
+|---|---|---|
+| *"I received the invoice today and a late fee applies on December 18"* saved **Q1**, using "today" as the fee date. With only the December 18 date it saved Q2. | Inside the consequence's clause, **each date belongs to the event of its own part**. Parts split at *and / or / but / so / because / whereas / while / then*; temporal words like *after* don't split. "today" describes receiving the invoice, so the fee is December 18 → **Q2**. "<do it> **by** Friday **or** <fee>" stays tied to that deadline. Any other unclear relationship ties no date, so the user is asked "By when do you need to act…?". | `consequence-timing.test.ts` › round 3 (9 tests); `policy-service.test.ts` › round 3 (3 tests: B's case → Q2, B's control → the same Q2, unclear → asks) |
+
+Every test for B's case and the unclear relationships **fails on `f904f7d`** and passes now; the rest are guards that pass on both.
 
 ## Review round 2 (B, PR #14 at `7f7c8fc`)
 
@@ -94,8 +104,8 @@ Every log in this folder is real command output written by `collect-evidence.ps1
 
 Expected counts:
 
-- DC-010: **136 rule tests** + **26 service tests** + **2 lock-order tests** + **14 consequence-timing tests** = 178.
-- Full suite: **0 failed**, 3 skipped (the live provider tests, which need a key). B measured 402 at `7f7c8fc`, so after this round expect 402 − 160 + 178 = **420**.
+- DC-010: **136 rule tests** + **29 service tests** + **2 lock-order tests** + **23 consequence-timing tests** = 190.
+- Full suite: **0 failed**, 3 skipped (the live provider tests, which need a key). B measured 420 at `f904f7d`, so after this round expect 420 + 12 = **432**.
 
 `verification.json` holds the authoritative numbers for the verified commit.
 
@@ -120,7 +130,7 @@ Expected counts:
 - Rule 5 confirmations ("no deadline", "no time-sensitive consequence") have no DB column until DC-011. Until then those tasks stay `needs_clarification`, which is safe because they are never Q4.
 - DC-009's obligation word list lacks academic terms such as "assessed" or "assignment". In Reference 1, importance still comes from the goal match. A small DC-009 follow-up could add these words.
 - Explanations are English only.
-- Consequence timing is conservative on purpose. A date whose clause describes another subject's event is never tied, so "Registration closes tomorrow" asks "By when do you need to act…?" instead of guessing. It never gives a false Q1, but a few such tasks need one answer from the user.
+- Consequence timing is conservative on purpose. A date is tied only to the event its own part describes, and never when that part is another subject's event. So "Registration closes tomorrow" or "Pay rent tomorrow and avoid the late fee" asks "By when do you need to act…?" instead of guessing. It never gives a false Q1, but a few such tasks need one answer from the user.
 - No DC-010 DB test in the team's `test:*:db` harness yet. Persistence was verified on real PostgreSQL in the sandbox pre-check.
 
 ## Next steps
