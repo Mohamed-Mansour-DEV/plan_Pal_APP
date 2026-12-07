@@ -1,9 +1,9 @@
 ﻿{
     "ticket":  "DC-010",
     "title":  "Actual Eisenhower classifier",
-    "generated_at":  "2026-12-07T13:51:21Z",
+    "generated_at":  "2026-12-07T17:10:02Z",
     "branch":  "feature/dc-010-eisenhower-classifier",
-    "commit":  "1a5158316f29265c897dd02a7e7482a7bb61d78c",
+    "commit":  "dbd588c4fa8af7f65d3758753517e988f87e66e9",
     "dc010_code_uncommitted":  false,
     "node":  "v24.21.0",
     "npm":  "11.19.0",
@@ -11,13 +11,15 @@
     "policy_version":  "dc010-policy-1",
     "availability_source":  "mock snapshot in the agreed format (DC-014 not merged); real DC-014 integration test is a closure gate",
     "results":  {
-                    "rule_tests_passed":  114,
+                    "rule_tests_passed":  136,
                     "rule_tests_failed":  0,
                     "reference_examples_passed":  6,
                     "reference_examples_failed":  0,
-                    "service_tests_passed":  13,
+                    "service_tests_passed":  22,
                     "service_tests_failed":  0,
-                    "full_suite_passed":  369,
+                    "lock_order_tests_passed":  2,
+                    "lock_order_tests_failed":  0,
+                    "full_suite_passed":  402,
                     "full_suite_failed":  0,
                     "full_suite_skipped":  3
                 },
@@ -77,6 +79,13 @@
                        "exit_code":  0,
                        "status":  "PASS",
                        "log":  "docs/evidence/dc010/service-tests.log"
+                   },
+                   {
+                       "name":  "Lock-order test (verbose)",
+                       "command":  "npx vitest run tests/integration/classification/lock-order.test.ts --reporter=verbose",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc010/lock-order.log"
                    },
                    {
                        "name":  "Outcome demonstration",

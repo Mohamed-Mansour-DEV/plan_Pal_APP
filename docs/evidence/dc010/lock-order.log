@@ -1,0 +1,17 @@
+﻿# DC-010 evidence: Lock-order test (verbose)
+# command:   npx vitest run tests/integration/classification/lock-order.test.ts --reporter=verbose
+# started:   2026-12-07T17:10:00Z
+# exit code: 0
+
+
+ RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
+
+ ✓ tests/integration/classification/lock-order.test.ts > lock order: classification save vs. task editing (deadlock safety) > both lock user_profiles -> tasks -> classifications 3ms
+ ✓ tests/integration/classification/lock-order.test.ts > lock order: classification save vs. task editing (deadlock safety) > the check itself detects the reviewed (opposite) order 0ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  20:10:01
+   Duration  328ms (import 74%, transform 21%, tests 2%, worker 2%)
+
+
