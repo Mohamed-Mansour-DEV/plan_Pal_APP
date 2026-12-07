@@ -1,6 +1,6 @@
 ﻿# DC-010 evidence: Lock-order test (verbose)
 # command:   npx vitest run tests/integration/classification/lock-order.test.ts --reporter=verbose
-# started:   2026-12-07T17:10:00Z
+# started:   2026-12-07T18:20:50Z
 # exit code: 0
 
 
@@ -11,7 +11,7 @@
 
  Test Files  1 passed (1)
       Tests  2 passed (2)
-   Start at  20:10:01
-   Duration  328ms (import 74%, transform 21%, tests 2%, worker 2%)
+   Start at  21:20:50
+   Duration  299ms (import 74%, transform 22%, tests 2%, worker 2%)
 
 

@@ -1,6 +1,6 @@
 ﻿# DC-010 evidence: Full test suite
 # command:   npm test
-# started:   2026-12-07T17:09:35Z
+# started:   2026-12-07T18:20:25Z
 # exit code: 0
 
 
@@ -26,44 +26,45 @@
 
  RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
 
- ✓ tests/domain/classification/policy-rules.test.ts (113 tests) 55ms
- ✓ tests/integration/classification/policy-service.test.ts (22 tests) 57ms
- ✓ tests/integration/classification/acceptance.test.ts (40 tests) 52ms
- ✓ tests/integration/classification/re-review-findings.test.ts (34 tests) 49ms
+ ✓ tests/integration/classification/policy-service.test.ts (26 tests) 67ms
+ ✓ tests/domain/classification/policy-rules.test.ts (113 tests) 52ms
+ ✓ tests/integration/classification/acceptance.test.ts (40 tests) 53ms
+ ✓ tests/integration/classification/re-review-findings.test.ts (34 tests) 50ms
  ✓ tests/integration/classification/review-findings.test.ts (19 tests) 41ms
- ✓ tests/integration/classification/follow-up-findings.test.ts (25 tests) 47ms
- ✓ tests/integration/classification/contract.test.ts (10 tests) 46ms
- ✓ tests/domain/classification/invariants.test.ts (11 tests) 5397ms
+ ✓ tests/integration/classification/follow-up-findings.test.ts (25 tests) 41ms
+ ✓ tests/integration/classification/contract.test.ts (10 tests) 40ms
+ ✓ tests/domain/classification/invariants.test.ts (11 tests) 4768ms
    ✓ Section 4 invariants hold for 3000 generated inputs (11)
-     ✓ quadrant is set exactly when both dimensions are known, and matches 4.5 652ms
-     ✓ Q4 only with an explicit 'not important' AND an explicit 'not urgent' basis (never from missing input) 481ms
-     ✓ every unresolved dimension asks at least one targeted question 561ms
-     ✓ a user lock with a value always wins 557ms
-     ✓ an open timing question never coexists with a decided urgency, unless the user locked urgency 556ms
-     ✓ a verified consequence within 48h is never ignored: urgency is never false unless locked 571ms
-     ✓ a consequence with unknown timing never makes the task 'not urgent', unless locked 538ms
-     ✓ never invents a deadline 560ms
-     ✓ DC-002 bounds hold: explanation, unique reason codes, unique evidence refs 682ms
- ✓ tests/integration/classification/provider-and-schema.test.ts (15 tests) 50ms
+     ✓ quadrant is set exactly when both dimensions are known, and matches 4.5 531ms
+     ✓ Q4 only with an explicit 'not important' AND an explicit 'not urgent' basis (never from missing input) 506ms
+     ✓ every unresolved dimension asks at least one targeted question 522ms
+     ✓ a user lock with a value always wins 464ms
+     ✓ an open timing question never coexists with a decided urgency, unless the user locked urgency 473ms
+     ✓ a verified consequence within 48h is never ignored: urgency is never false unless locked 488ms
+     ✓ a consequence with unknown timing never makes the task 'not urgent', unless locked 511ms
+     ✓ never invents a deadline 501ms
+     ✓ DC-002 bounds hold: explanation, unique reason codes, unique evidence refs 559ms
+ ✓ tests/integration/classification/consequence-timing.test.ts (14 tests) 40ms
+ ✓ tests/integration/classification/provider-and-schema.test.ts (15 tests) 48ms
  ✓ tests/domain/classification/reference-examples.test.ts (6 tests) 22ms
- ✓ tests/foundation/web-shell.test.ts (12 tests) 7ms
+ ✓ tests/foundation/web-shell.test.ts (12 tests) 9ms
  ✓ tests/integration/classification/lock-order.test.ts (2 tests) 4ms
  ✓ tests/integration/classification/durations-and-contract-inputs.test.ts (23 tests) 22ms
- ✓ tests/integration/classification/dates.test.ts (42 tests) 31ms
- ✓ tests/foundation/startup.test.ts (2 tests) 741ms
-   ✓ starts the built API and serves liveness while an unavailable database keeps readiness false 450ms
+ ✓ tests/integration/classification/dates.test.ts (42 tests) 29ms
+ ✓ tests/foundation/startup.test.ts (2 tests) 750ms
+   ✓ starts the built API and serves liveness while an unavailable database keeps readiness false 464ms
  ✓ tests/foundation/api.test.ts (5 tests) 86ms
- ✓ tests/domain/classification/capacity.test.ts (6 tests) 5ms
- ✓ tests/foundation/database-safety.test.ts (4 tests) 216ms
+ ✓ tests/domain/classification/capacity.test.ts (6 tests) 4ms
+ ✓ tests/foundation/database-safety.test.ts (4 tests) 221ms
  ✓ tests/foundation/config.test.ts (11 tests) 10ms
  ↓ tests/evaluation/classification/live.test.ts (3 tests | 3 skipped)
 
- Test Files  19 passed | 1 skipped (20)
-      Tests  402 passed | 3 skipped (405)
-   Start at  20:09:38
-   Duration  12.09s (tests 72%, import 22%, transform 6%, worker 1%)
+ Test Files  20 passed | 1 skipped (21)
+      Tests  420 passed | 3 skipped (423)
+   Start at  21:20:29
+   Duration  11.63s (tests 70%, import 23%, transform 6%, worker 1%)
 
-    Isolate  20 workers spawned · ~114ms startup each (spawn + environment, per file)
-             at least ~2.16s faster with isolate: false — reuses workers across files instead of one per file
+    Isolate  21 workers spawned · ~112ms startup each (spawn + environment, per file)
+             at least ~2.24s faster with isolate: false — reuses workers across files instead of one per file
 
 
