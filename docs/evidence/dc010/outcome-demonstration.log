@@ -1,0 +1,61 @@
+﻿# DC-010 evidence: Outcome demonstration
+# command:   node docs/evidence/dc010/outcome-demo.mjs
+# started:   2026-12-07T21:58:11Z
+# exit code: 0
+
+DC-010 outcome demonstration | policy dc010-policy-1 | now 2026-12-07T10:00:00.000Z (Europe/Istanbul)
+No importance/urgency flags were selected by the user in any example.
+
+PASS  1. Submit assessed assignment tomorrow (goal: pass the course)
+      expected Q1 -> got Q1 (important=true, urgent=true)
+      reason codes: quadrant.Q1, importance.goal_contribution, importance.critical_obligation, urgency.deadline_within_window
+      explanation:  Q1 Do first. Important because it supports one of your active goals (Task text: "assessed assignment") and it is a critical obligation ("Submit assessed assignment" (title)). Urgent: due Tue 8 Dec 2026, 23:59 (Europe/Istanbul), within 48 hours.
+
+PASS  2. Study for certification next month (credential goal, ample time)
+      expected Q2 -> got Q2 (important=true, urgent=false)
+      reason codes: quadrant.Q2, importance.goal_contribution, urgency.deadline_beyond_window
+      explanation:  Q2 Schedule. Important because it supports one of your active goals (Task text: "certification"). Not urgent yet: due Thu 7 Jan 2027, 23:59 (Europe/Istanbul), more than 48 hours away, with 11280 free minutes before it for a 240-minute task.
+      capacity:     11280 free min vs 240 min needed (availability v3)
+
+PASS  3. Use optional coupon expiring tonight (explicitly not needed)
+      expected Q3 -> got Q3 (important=false, urgent=true)
+      reason codes: quadrant.Q3, importance.explicit_low_impact, urgency.deadline_within_window, urgency.time_sensitive_consequence
+      explanation:  Q3 Handle quickly. Not important: you described it as low impact ("not needed" (notes)). Urgent: due Mon 7 Dec 2026, 23:59 (Europe/Istanbul), within 48 hours.
+
+PASS  4. Browse optional wallpapers (user confirms no deadline / no impact)
+      expected Q4 -> got Q4 (important=false, urgent=false)
+      reason codes: quadrant.Q4, importance.explicit_low_impact, urgency.no_time_pressure_confirmed
+      explanation:  Q4 Consider later. Not important: you described it as low impact ("optional" (title)). Not urgent: you confirmed there is no deadline or time-sensitive consequence.
+
+PASS  5a. Study calculus (no context)
+      expected needs_clarification -> got needs_clarification (important=null, urgent=null)
+      reason codes: state.needs_clarification, importance.unknown, urgency.unknown
+      explanation:  Needs clarification. Importance is unknown: no goal, responsibility or consequence was given. Urgency is unknown: no deadline or time-sensitive consequence was given. Questions: What goal or responsibility does this support? What happens if you do not do this? Is there a date by which this must be done?
+
+PASS  5b. Study calculus (after answers: linked to course goal, no deadline)
+      expected Q2 -> got Q2 (important=true, urgent=false)
+      reason codes: quadrant.Q2, importance.goal_contribution, urgency.no_time_pressure_confirmed
+      explanation:  Q2 Schedule. Important because you linked it to one of your active goals. Not urgent: you confirmed there is no deadline or time-sensitive consequence.
+
+PASS  6. Client report in 5 days, needs 180 min, only 120 min free
+      expected Q1 -> got Q1 (important=true, urgent=true)
+      reason codes: quadrant.Q1, importance.critical_obligation, urgency.capacity_warning
+      explanation:  Q1 Do first. Important because it is a critical obligation ("client report" (title)). Urgent: due Sat 12 Dec 2026, 13:00 (Europe/Istanbul), but only 120 free minutes remain before it for a 180-minute task. It may not fit; this is a capacity warning, not a promise that it can be scheduled.
+      capacity:     120 free min vs 180 min needed (availability v3)
+
+All 6 reference examples produce the specified states.
+
+Review of PR #14:
+
+PASS  R1. Pay the bill: due next week, but 'late fee tomorrow' (was Q2)
+      expected Q1 -> got Q1 (important=true, urgent=true)
+      reason codes: quadrant.Q1, importance.goal_contribution, urgency.time_sensitive_consequence
+      explanation:  Q1 Do first. Important because it supports one of your active goals (Task text: "tuition bill"). Urgent: the consequence you described ("Late fee" (consequence)) happens Tue 8 Dec 2026, 23:59 (Europe/Istanbul), within 48 hours; even though the task itself is due Mon 14 Dec 2026, 23:59 (Europe/Istanbul).
+
+PASS  R2. 'Send the contract on 03/04', due tomorrow (was Q1 while asking)
+      expected needs_clarification -> got needs_clarification (important=true, urgent=null)
+      reason codes: state.needs_clarification, importance.goal_contribution, urgency.timing_unresolved
+      explanation:  Needs clarification. Important because it supports one of your active goals (Task text: "course contract"). Urgency is pending: a date or deadline in the task could not be resolved. Questions: Does "03/04" mean 3 April or 4 March?
+
+Both review cases behave as required.
+

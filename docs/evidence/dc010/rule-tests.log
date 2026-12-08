@@ -1,0 +1,154 @@
+﻿# DC-010 evidence: DC-010 rule tests (verbose)
+# command:   npx vitest run tests/domain --reporter=verbose
+# started:   2026-12-07T21:57:59Z
+# exit code: 0
+
+
+ RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
+
+ ✓ tests/domain/classification/invariants.test.ts > Section 4 invariants hold for 3000 generated inputs > quadrant is set exactly when both dimensions are known, and matches 4.5 529ms
+ ✓ tests/domain/classification/invariants.test.ts > Section 4 invariants hold for 3000 generated inputs > Q4 only with an explicit 'not important' AND an explicit 'not urgent' basis (never from missing input) 482ms
+ ✓ tests/domain/classification/invariants.test.ts > Section 4 invariants hold for 3000 generated inputs > every unresolved dimension asks at least one targeted question 512ms
+ ✓ tests/domain/classification/invariants.test.ts > Section 4 invariants hold for 3000 generated inputs > a user lock with a value always wins 497ms
+ ✓ tests/domain/classification/invariants.test.ts > Section 4 invariants hold for 3000 generated inputs > an open timing question never coexists with a decided urgency, unless the user locked urgency 492ms
+ ✓ tests/domain/classification/invariants.test.ts > Section 4 invariants hold for 3000 generated inputs > a verified consequence within 48h is never ignored: urgency is never false unless locked 508ms
+ ✓ tests/domain/classification/invariants.test.ts > Section 4 invariants hold for 3000 generated inputs > a consequence with unknown timing never makes the task 'not urgent', unless locked 525ms
+ ✓ tests/domain/classification/invariants.test.ts > Section 4 invariants hold for 3000 generated inputs > never invents a deadline 570ms
+ ✓ tests/domain/classification/invariants.test.ts > Section 4 invariants hold for 3000 generated inputs > DC-002 bounds hold: explanation, unique reason codes, unique evidence refs 605ms
+ ✓ tests/domain/classification/invariants.test.ts > Section 4 invariants hold for 3000 generated inputs > is deterministic and does not mutate its input 204ms
+ ✓ tests/domain/classification/invariants.test.ts > Section 4 invariants hold for 3000 generated inputs > uses only the injected clock and the owner's data 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.5 quadrant mapping > important=true urgent=true -> Q1 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.5 quadrant mapping > important=true urgent=false -> Q2 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.5 quadrant mapping > important=false urgent=true -> Q3 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.5 quadrant mapping > important=false urgent=false -> Q4 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.5 quadrant mapping > important=null urgent=true -> null 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.5 quadrant mapping > important=null urgent=false -> null 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.5 quadrant mapping > important=true urgent=null -> null 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.5 quadrant mapping > important=false urgent=null -> null 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.5 quadrant mapping > important=null urgent=null -> null 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=none, urgency=none 2ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=none, urgency=near 14ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=none, urgency=farOk 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=none, urgency=noRush 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=none, urgency=consequenceNoTime 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=none, urgency=noRushButNear 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=none, urgency=farNoAvailability 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=goal, urgency=none 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=goal, urgency=near 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=goal, urgency=farOk 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=goal, urgency=noRush 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=goal, urgency=consequenceNoTime 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=goal, urgency=noRushButNear 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=goal, urgency=farNoAvailability 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=critical, urgency=none 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=critical, urgency=near 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=critical, urgency=farOk 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=critical, urgency=noRush 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=critical, urgency=consequenceNoTime 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=critical, urgency=noRushButNear 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=critical, urgency=farNoAvailability 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=low, urgency=none 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=low, urgency=near 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=low, urgency=farOk 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=low, urgency=noRush 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=low, urgency=consequenceNoTime 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=low, urgency=noRushButNear 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=low, urgency=farNoAvailability 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=conflict, urgency=none 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=conflict, urgency=near 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=conflict, urgency=farOk 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=conflict, urgency=noRush 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=conflict, urgency=consequenceNoTime 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=conflict, urgency=noRushButNear 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=conflict, urgency=farNoAvailability 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=inactiveGoal, urgency=none 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=inactiveGoal, urgency=near 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=inactiveGoal, urgency=farOk 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=inactiveGoal, urgency=noRush 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=inactiveGoal, urgency=consequenceNoTime 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=inactiveGoal, urgency=noRushButNear 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=inactiveGoal, urgency=farNoAvailability 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=criticalFalse, urgency=none 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=criticalFalse, urgency=near 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=criticalFalse, urgency=farOk 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=criticalFalse, urgency=noRush 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=criticalFalse, urgency=consequenceNoTime 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=criticalFalse, urgency=noRushButNear 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > importance=criticalFalse, urgency=farNoAvailability 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: unknown input never silently becomes Q4 > no evidence at all (deterministic-only mode) is never Q4 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: no user flag selection required > classifies to each of Q1-Q4 from evidence alone, with no locks 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: contradictory evidence asks clarification > high impact + explicit low impact -> importance.conflict 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: contradictory evidence asks clarification > 'no rush' + due within 48h -> urgency.conflict 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: contradictory evidence asks clarification > task due date differs from the date in the text -> urgency.deadline_conflict 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: contradictory evidence asks clarification > user confirmed 'no deadline' but the task has one -> clarification 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: contradictory evidence asks clarification > the same deadline in the field and the text is not a conflict 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: contradictory evidence asks clarification > same local day, different times (due 17:00, text 'by tomorrow' = 23:59) is not a conflict; the earlier time is used 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: contradictory evidence asks clarification > same local day where the text time is earlier -> the earlier text time is used 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: contradictory evidence asks clarification > the day boundary is the user's local day, not UTC 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: goal-linked far-deadline task becomes Q2 > via a validated DC-009 goal match 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: goal-linked far-deadline task becomes Q2 > via the user's explicit goal link on the task 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Acceptance: goal-linked far-deadline task becomes Q2 > without a duration, when there is clearly enough time for any valid duration (> 480 min) 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.3 importance rules > rule 1: a locked importance wins over evidence 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.3 importance rules > rule 2: critical obligation alone makes it important 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.3 importance rules > an inactive goal is not evidence 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.3 importance rules > an explicit goal link to an inactive/foreign goal is ignored 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.3 importance rules > rule 4: unknown importance asks the two targeted questions 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.3 importance rules > importance is independent of urgency: moving the deadline never changes importance 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.4 urgency rules > rule 1: a locked urgency wins, with a warning when it conflicts with an approaching deadline 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.4 urgency rules > rule 2: an overdue deadline is urgent 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.4 urgency rules > rule 2: exactly at the 48h boundary is urgent; just after is not 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.4 urgency rules > the 48h window is configurable (24h makes a 30h deadline not urgent) 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.4 urgency rules > rule 3: available minutes == duration is still a capacity warning (<=) 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.4 urgency rules > rule 3: other tasks' saved blocks reduce capacity; the task's own block does not 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.4 urgency rules > rule 3: availability that could not be loaded -> unknown + question (never assumed) 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.4 urgency rules > rule 3: missing duration asks only when it could change the answer 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.4 urgency rules > rule 3: the task's duration field takes precedence over the duration in the text 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.4 urgency rules > rule 4: a time-sensitive consequence without a time asks when 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.4 urgency rules > rule 5: confirmed no deadline and no time-sensitive consequence -> not urgent 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.4 urgency rules > rule 5: only one of the two confirmations is not enough 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > 4.4 urgency rules > rule 6: no timing information -> unknown; a deadline is never invented 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Determinism and output bounds > same input -> identical output 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Determinism and output bounds > does not read the system clock (only the injected `now`) 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Determinism and output bounds > explanation <= 2000 chars, reason codes unique and <= 100 chars 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Determinism and output bounds > explanations state dates in the user's timezone 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Rule 4: consequence timing, independent of the deadline > consequence within 48h makes the task urgent even though its deadline is next month 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Rule 4: consequence timing, independent of the deadline > consequence within 48h and no deadline -> urgent 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Rule 4: consequence timing, independent of the deadline > the earliest consequence time counts 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Rule 4: consequence timing, independent of the deadline > described consequence without a time + later deadline -> pending (could be sooner), never Q2 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Rule 4: consequence timing, independent of the deadline > described consequence without a time + deadline within 48h -> urgent by the deadline (nothing could change it) 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Rule 4: consequence timing, independent of the deadline > consequence beyond 48h, earlier than the deadline -> capacity is checked before the consequence 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Rule 4: consequence timing, independent of the deadline > consequence beyond 48h with enough time -> not urgent (consequence_beyond_window) 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Rule 4: consequence timing, independent of the deadline > consequence times are ignored when no time-sensitive consequence was verified 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Rule 4: consequence timing, independent of the deadline > user confirmed 'no time-sensitive consequence' but one is described -> clarification 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Rule 4: consequence timing, independent of the deadline > locked 'not urgent' with a consequence within 48h -> lock wins, with a visible warning 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Unresolved timing keeps urgency pending > an unresolved date blocks even when the due date is tomorrow (it could be the real deadline) 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Unresolved timing keeps urgency pending > an unresolved date blocks a far deadline too 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Unresolved timing keeps urgency pending > all pending reasons are asked together (deadline conflict + unresolved date) 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Unresolved timing keeps urgency pending > a locked urgency cannot be changed by an unresolved date -> classified 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Unresolved timing keeps urgency pending > 'no rush' counts only when timing evidence agrees 1ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Unresolved duration blocks only when it could change urgency > capacity used the duration from the text and DC-009 still asks about it -> pending 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Unresolved duration blocks only when it could change urgency > the task's own duration field decides -> the text question cannot change it 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Unresolved duration blocks only when it could change urgency > more than 480 free minutes -> every valid duration fits, so the question cannot change it 0ms
+ ✓ tests/domain/classification/policy-rules.test.ts > Unresolved duration blocks only when it could change urgency > deadline within 48h -> duration irrelevant to urgency 0ms
+ ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 1: assessed assignment due tomorrow + 'pass the course' goal -> Q1 16ms
+ ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 2: certification study next month + credential goal + ample time -> Q2 1ms
+ ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 3: optional coupon expiring tonight, explicitly not needed -> Q3 0ms
+ ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 4: optional wallpapers, user confirms no deadline or impact -> Q4 0ms
+ ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 5: 'Study calculus' with no context -> clarification, then Q1-Q4 after the answer 1ms
+ ✓ tests/domain/classification/reference-examples.test.ts > Section 4.6 reference examples > Reference 6: important, due in five days, needs 180 min, only 120 free minutes -> Q1 with capacity warning 1ms
+ ✓ tests/domain/classification/capacity.test.ts > capacity helpers > mergeRanges joins overlapping and adjacent (half-open) ranges 2ms
+ ✓ tests/domain/classification/capacity.test.ts > capacity helpers > subtractRanges removes the middle, edges and whole ranges 0ms
+ ✓ tests/domain/classification/capacity.test.ts > capacity helpers > clips availability to [now, deadline) 0ms
+ ✓ tests/domain/classification/capacity.test.ts > capacity helpers > adjacent availability windows count fully (half-open) 0ms
+ ✓ tests/domain/classification/capacity.test.ts > capacity helpers > blocks outside availability do not create negative time; overlapping blocks are counted once 0ms
+ ✓ tests/domain/classification/capacity.test.ts > capacity helpers > deadline in the past or equal to now -> 0 0ms
+
+ Test Files  4 passed (4)
+      Tests  136 passed (136)
+   Start at  00:58:00
+   Duration  5.91s (tests 93%, import 6%)
+
+    Isolate  4 workers spawned · ~118ms startup each (spawn + environment, per file)
+             at least ~354ms faster with isolate: false — reuses workers across files instead of one per file
+
+

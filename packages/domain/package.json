@@ -1,0 +1,17 @@
+{
+  "name": "@plan-pal/domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared deterministic domain logic. DC-010: contextual Eisenhower classification policy (Execution Blueprint v1.0, Section 4).",
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "typecheck": "tsc --project tsconfig.json --noEmit"
+  },
+  "exports": {
+    "./classification": {
+      "types": "./dist/classification/index.d.ts",
+      "default": "./dist/classification/index.js"
+    }
+  }
+}

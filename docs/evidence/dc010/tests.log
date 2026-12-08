@@ -1,0 +1,71 @@
+﻿# DC-010 evidence: Full test suite
+# command:   npm test
+# started:   2026-12-07T21:57:44Z
+# exit code: 0
+
+
+> plan-pal@0.0.0 pretest
+> npm run build --workspace @plan-pal/api
+
+
+> @plan-pal/api@0.0.0 prebuild
+> npm run build --workspace @plan-pal/domain
+
+
+> @plan-pal/domain@0.1.0 build
+> tsc --project tsconfig.json
+
+
+> @plan-pal/api@0.0.0 build
+> tsc --project tsconfig.json
+
+
+> plan-pal@0.0.0 test
+> vitest run
+
+
+ RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
+
+ ✓ tests/integration/classification/policy-service.test.ts (29 tests) 64ms
+ ✓ tests/domain/classification/policy-rules.test.ts (113 tests) 52ms
+ ✓ tests/integration/classification/acceptance.test.ts (40 tests) 52ms
+ ✓ tests/integration/classification/re-review-findings.test.ts (34 tests) 50ms
+ ✓ tests/integration/classification/review-findings.test.ts (19 tests) 42ms
+ ✓ tests/integration/classification/follow-up-findings.test.ts (25 tests) 42ms
+ ✓ tests/integration/classification/consequence-timing.test.ts (23 tests) 44ms
+ ✓ tests/integration/classification/contract.test.ts (10 tests) 40ms
+ ✓ tests/domain/classification/invariants.test.ts (11 tests) 4744ms
+   ✓ Section 4 invariants hold for 3000 generated inputs (11)
+     ✓ quadrant is set exactly when both dimensions are known, and matches 4.5 532ms
+     ✓ Q4 only with an explicit 'not important' AND an explicit 'not urgent' basis (never from missing input) 452ms
+     ✓ every unresolved dimension asks at least one targeted question 520ms
+     ✓ a user lock with a value always wins 490ms
+     ✓ an open timing question never coexists with a decided urgency, unless the user locked urgency 483ms
+     ✓ a verified consequence within 48h is never ignored: urgency is never false unless locked 490ms
+     ✓ a consequence with unknown timing never makes the task 'not urgent', unless locked 493ms
+     ✓ never invents a deadline 517ms
+     ✓ DC-002 bounds hold: explanation, unique reason codes, unique evidence refs 552ms
+ ✓ tests/integration/classification/provider-and-schema.test.ts (15 tests) 45ms
+ ✓ tests/domain/classification/reference-examples.test.ts (6 tests) 22ms
+ ✓ tests/foundation/web-shell.test.ts (12 tests) 7ms
+ ✓ tests/integration/classification/lock-order.test.ts (2 tests) 4ms
+ ✓ tests/integration/classification/durations-and-contract-inputs.test.ts (23 tests) 23ms
+ ✓ tests/integration/classification/dates.test.ts (42 tests) 29ms
+ ✓ tests/foundation/startup.test.ts (2 tests) 781ms
+   ✓ starts the built API and serves liveness while an unavailable database keeps readiness false 461ms
+   ✓ the built process fails on missing environment configuration without printing secrets 319ms
+ ✓ tests/foundation/api.test.ts (5 tests) 85ms
+ ✓ tests/domain/classification/capacity.test.ts (6 tests) 4ms
+ ✓ tests/foundation/database-safety.test.ts (4 tests) 235ms
+ ✓ tests/foundation/config.test.ts (11 tests) 9ms
+ ↓ tests/evaluation/classification/live.test.ts (3 tests | 3 skipped)
+
+ Test Files  20 passed | 1 skipped (21)
+      Tests  432 passed | 3 skipped (435)
+   Start at  00:57:47
+   Duration  11.61s (tests 70%, import 23%, transform 6%, worker 1%)
+
+    Isolate  21 workers spawned · ~112ms startup each (spawn + environment, per file)
+             at least ~2.25s faster with isolate: false — reuses workers across files instead of one per file
+
+

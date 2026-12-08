@@ -1,0 +1,10 @@
+﻿# DC-010 evidence: Build (domain package first)
+# command:   npm run build --workspace @plan-pal/domain
+# started:   2026-12-07T21:57:33Z
+# exit code: 0
+
+
+> @plan-pal/domain@0.1.0 build
+> tsc --project tsconfig.json
+
+
