@@ -1,0 +1,44 @@
+﻿# DC-011 evidence: DC-010 tests still pass
+# command:   npx vitest run tests/domain tests/integration/classification
+# started:   2026-12-12T20:33:45Z
+# exit code: 0
+
+
+ RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
+
+ ✓ tests/domain/classification/invariants.test.ts (11 tests) 4634ms
+   ✓ Section 4 invariants hold for 3000 generated inputs (11)
+     ✓ quadrant is set exactly when both dimensions are known, and matches 4.5 536ms
+     ✓ Q4 only with an explicit 'not important' AND an explicit 'not urgent' basis (never from missing input) 496ms
+     ✓ every unresolved dimension asks at least one targeted question 494ms
+     ✓ a user lock with a value always wins 460ms
+     ✓ an open timing question never coexists with a decided urgency, unless the user locked urgency 462ms
+     ✓ a verified consequence within 48h is never ignored: urgency is never false unless locked 470ms
+     ✓ a consequence with unknown timing never makes the task 'not urgent', unless locked 465ms
+     ✓ never invents a deadline 494ms
+     ✓ DC-002 bounds hold: explanation, unique reason codes, unique evidence refs 561ms
+ ✓ tests/integration/classification/policy-service.test.ts (29 tests) 65ms
+ ✓ tests/domain/classification/policy-rules.test.ts (113 tests) 55ms
+ ✓ tests/integration/classification/acceptance.test.ts (40 tests) 57ms
+ ✓ tests/integration/classification/re-review-findings.test.ts (34 tests) 47ms
+ ✓ tests/integration/classification/consequence-timing.test.ts (23 tests) 47ms
+ ✓ tests/integration/classification/follow-up-findings.test.ts (25 tests) 46ms
+ ✓ tests/integration/classification/contract.test.ts (10 tests) 40ms
+ ✓ tests/integration/classification/review-findings.test.ts (19 tests) 40ms
+ ✓ tests/integration/classification/provider-and-schema.test.ts (15 tests) 34ms
+ ✓ tests/integration/classification/dates.test.ts (42 tests) 30ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts (25 tests) 29ms
+ ✓ tests/domain/classification/reference-examples.test.ts (6 tests) 22ms
+ ✓ tests/integration/classification/durations-and-contract-inputs.test.ts (23 tests) 21ms
+ ✓ tests/integration/classification/lock-order.test.ts (2 tests) 4ms
+ ✓ tests/domain/classification/capacity.test.ts (6 tests) 4ms
+
+ Test Files  16 passed (16)
+      Tests  423 passed (423)
+   Start at  23:33:46
+   Duration  8.96s (tests 74%, import 23%, transform 2%, worker 1%)
+
+    Isolate  16 workers spawned · ~112ms startup each (spawn + environment, per file)
+             at least ~1.68s faster with isolate: false — reuses workers across files instead of one per file
+
+

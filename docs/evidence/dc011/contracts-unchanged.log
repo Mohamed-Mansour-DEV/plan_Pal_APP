@@ -1,0 +1,6 @@
+﻿# DC-011 evidence: Contracts unchanged
+# command:   git diff --exit-code origin/main -- packages/contracts
+# started:   2026-12-12T20:33:55Z
+# exit code: 0
+
+

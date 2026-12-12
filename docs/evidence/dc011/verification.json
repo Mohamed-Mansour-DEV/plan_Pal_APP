@@ -1,0 +1,90 @@
+﻿{
+    "ticket":  "DC-011",
+    "title":  "Clarification, override and refresh lifecycle",
+    "generated_at":  "2026-12-12T20:33:55Z",
+    "branch":  "main",
+    "commit":  "c1563a6e0b63425fd74b6c10df1f9db44eb64402",
+    "dc011_code_uncommitted":  false,
+    "node":  "v24.21.0",
+    "npm":  "11.19.0",
+    "os":  "Microsoft Windows NT 10.0.26300.0",
+    "policy_version":  "dc011-policy-2",
+    "postgresql_suites":  "CI (no local database)",
+    "results":  {
+                    "lifecycle_rule_tests_passed":  25,
+                    "lifecycle_rule_tests_failed":  0,
+                    "dc010_regression_passed":  423,
+                    "dc010_regression_failed":  0,
+                    "lifecycle_db_tests_passed":  0,
+                    "lifecycle_db_tests_failed":  0,
+                    "full_suite_passed":  457,
+                    "full_suite_failed":  0,
+                    "full_suite_skipped":  3
+                },
+    "checks":  [
+                   {
+                       "name":  "Clean install",
+                       "command":  "npm ci --no-fund",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc011/install.log"
+                   },
+                   {
+                       "name":  "Build (domain + API)",
+                       "command":  "npm run build --workspace @plan-pal/api",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc011/build.log"
+                   },
+                   {
+                       "name":  "Typecheck",
+                       "command":  "npm run typecheck",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc011/typecheck.log"
+                   },
+                   {
+                       "name":  "Lint",
+                       "command":  "npm run lint",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc011/lint.log"
+                   },
+                   {
+                       "name":  "Full test suite",
+                       "command":  "npm test",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc011/tests.log"
+                   },
+                   {
+                       "name":  "DC-011 rule tests (verbose)",
+                       "command":  "npx vitest run tests/domain/classification/lifecycle-rules.test.ts --reporter=verbose",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc011/lifecycle-rules.log"
+                   },
+                   {
+                       "name":  "DC-010 tests still pass",
+                       "command":  "npx vitest run tests/domain tests/integration/classification",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc011/dc010-regression.log"
+                   },
+                   {
+                       "name":  "Outcome demonstration",
+                       "command":  "node docs/evidence/dc011/outcome-demo.mjs",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc011/outcome-demonstration.log"
+                   },
+                   {
+                       "name":  "Contracts unchanged",
+                       "command":  "git diff --exit-code origin/main -- packages/contracts",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc011/contracts-unchanged.log"
+                   }
+               ],
+    "overall":  "PASS"
+}

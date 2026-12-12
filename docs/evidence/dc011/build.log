@@ -1,0 +1,18 @@
+﻿# DC-011 evidence: Build (domain + API)
+# command:   npm run build --workspace @plan-pal/api
+# started:   2026-12-12T20:33:15Z
+# exit code: 0
+
+
+> @plan-pal/api@0.0.0 prebuild
+> npm run build --workspace @plan-pal/domain
+
+
+> @plan-pal/domain@0.1.0 build
+> tsc --project tsconfig.json
+
+
+> @plan-pal/api@0.0.0 build
+> tsc --project tsconfig.json
+
+

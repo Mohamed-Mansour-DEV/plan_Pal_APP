@@ -1,0 +1,40 @@
+﻿# DC-011 evidence: DC-011 rule tests (verbose)
+# command:   npx vitest run tests/domain/classification/lifecycle-rules.test.ts --reporter=verbose
+# started:   2026-12-12T20:33:44Z
+# exit code: 0
+
+
+ RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
+
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > goal question: active goal by id or exact title (any case); 'none'; inactive or unknown goals rejected 2ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > two active goals with the same title must be answered by id 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > importance and urgency statements 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > deadline question: date, local date-time, UTC instant, or 'none' 15ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > evidence date questions: a date replaces it, 'not a deadline' dismisses it 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > consequence timing and duration 1ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > availability and unknown questions cannot be answered here 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > parseMinutes(15) = 15 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > parseMinutes(480) = 480 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > parseMinutes(2h) = 120 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > parseMinutes(45 min) = 45 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > parseMinutes(14) = null 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > parseMinutes(481) = null 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > parseMinutes(8.5 hours) = null 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > parseMinutes(0.1 h) = null 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > parseMinutes(ten) = null 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > clarification answers > local times follow the user's time zone, including DST changes 1ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > user statements in the policy > a stated importance decides importance; it is evidence, not a lock 1ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > user statements in the policy > a lock still wins over a stated answer 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > user statements in the policy > 'not urgent' against a deadline inside the window is kept but warned about 1ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > nextRefreshAt: when time alone can change the result > a deadline beyond the 48h window is re-checked when it enters the window 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > nextRefreshAt: when time alone can change the result > a deadline inside the window is re-checked when it passes 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > nextRefreshAt: when time alone can change the result > the capacity rule is re-checked within a day 1ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > nextRefreshAt: when time alone can change the result > a time-sensitive consequence time counts as a bound 0ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts > nextRefreshAt: when time alone can change the result > nothing time-based: null (no deadline, past deadline) 1ms
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  23:33:45
+   Duration  200ms (tests 36%, transform 31%, import 28%, worker 5%)
+
+
