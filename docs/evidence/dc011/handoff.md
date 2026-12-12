@@ -11,7 +11,15 @@
 | Verified commit | see `verification.json` → `commit` |
 | Policy version | `dc011-policy-2` (identical results for every DC-010 input; adds the user's stated answers) |
 | Migration | `db/migrations/003_dc011_classification_lifecycle.sql` (additive: one table, two indexes) |
-| Status | Ready for review. Carried over: the DC-010 closure gate (real DC-014 integration test once DC-014 merges). |
+| Status | Review round 1 (B, PR #16 at `ebe6a78`) addressed: outdated evidence never looks current. Carried over: the DC-010 closure gate (real DC-014 integration test once DC-014 merges). |
+
+## Review round 1 (B, PR #16 at `ebe6a78`)
+
+| Finding | Fix | Proven by |
+|---|---|---|
+| After a title/notes/consequence edit, a priority lock or clarify call set `stale = false` while `evidence_outdated` stayed true, so a classification built from the **old** text looked current. | While the evidence is outdated, the policy is never run on it. A priority change applies the lock at once but keeps the classification `stale` (reason `lifecycle.awaiting_reclassification`), unless **both** dimensions are locked, when nothing depends on the evidence. Clarify returns `409 VERSION_CONFLICT` and changes nothing, and a text edit clears the old open questions. DC-010's next extraction makes it current again, respecting the locks. | `lifecycle.test.mjs` › "review PR #16" (3 tests): B's repro (lock → still stale; access and the daily job don't refresh it; both locked → current; unlock → stale; DC-010 → current with the lock kept), clarify → 409 with nothing changed, hand-prioritised tasks unaffected |
+
+Both review tests **fail on `ebe6a78`** and pass now. Five separate deliberate breaks of the fix were each caught. CI also showed that the DC-002 database check pins the exact list of applied migrations, so `scripts/contracts/test-db.mjs` line 61 now also expects `003_dc011_classification_lifecycle.sql`.
 
 ## Outcome
 
@@ -36,8 +44,8 @@ The user can resolve uncertainty or override the classification, and later refre
 | History (bounded) and stored inputs | `apps/api/src/modules/domain/classifications.ts` (`recordClassificationChange`, `HISTORY_LIMIT = 20`, `saveInputsFromExtraction`); migration 003 |
 | Answer grammar, refresh time, user answers in the policy | `packages/domain/classification/clarification.ts`, `refresh.ts`, `importance.ts`, `urgency.ts` |
 | DC-010 service stores its policy inputs | `apps/api/src/modules/classification/policy-service.ts` (`applyAnswerOverrides`, inputs passed to the save) |
-| Wiring (a few added lines in team files; nothing existing changed) | `tasks.ts` (edit hook, access refresh on detail and list), `app.ts` (routes) |
-| Concurrency and lifecycle tests (PostgreSQL) | `tests/classification-db/lifecycle.test.mjs` (20), `vitest.classification-db.config.ts`, `npm run test:classification:db`, CI step |
+| Wiring (a few added lines in team files; nothing existing changed) | `tasks.ts` (edit hook, access refresh on detail and list), `app.ts` (routes); `scripts/contracts/test-db.mjs` line 61 expects migration 003 |
+| Concurrency and lifecycle tests (PostgreSQL) | `tests/classification-db/lifecycle.test.mjs` (23), `vitest.classification-db.config.ts`, `npm run test:classification:db`, CI step |
 | Rule tests | `tests/domain/classification/lifecycle-rules.test.ts` (25) |
 | Design and shared decisions | `docs/architecture/classification-lifecycle.md` |
 | Evidence | `docs/evidence/dc011/` (this folder) |
@@ -87,7 +95,7 @@ Full text: `docs/architecture/classification-lifecycle.md`.
 
 ## Limitations
 
-- After a title/notes/consequence edit, the classification stays `stale` until DC-010 extracts again. DC-011 doesn't trigger extraction.
+- After a title/notes/consequence edit, the classification stays `stale` until DC-010 extracts again (a lock on both dimensions makes it current). DC-011 doesn't trigger extraction.
 - Answers use a fixed grammar (dates, minutes, goal id/title, important/urgent words), with no free-text interpretation.
 - The PostgreSQL suites can't run on this laptop (no Docker). They run in CI and ran in the sandbox pre-check.
 - DC-014/DC-015 aren't merged. Availability and saved blocks come through the DC-010 ports; the DC-010 closure gate still applies.

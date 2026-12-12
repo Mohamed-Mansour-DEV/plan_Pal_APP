@@ -299,6 +299,62 @@ describe('evidence and plans', () => {
   });
 });
 
+// --- review PR #16 (B): outdated evidence must never look current ----------------------------
+describe('review PR #16: after a text edit, the old classification never looks current', () => {
+  const c = async id => (await sql('SELECT important, urgent, quadrant, state, source, stale, important_lock, urgent_lock, reason_codes, explanation FROM classifications WHERE task_id=$1', [id])).rows[0];
+
+  it('a priority lock applies at once but keeps the classification stale until DC-010 classifies the new text', async () => {
+    const { task } = await newTask({ title: 'Prepare the slides', goal_id: GOAL, due_at: iso(150 * HOUR), duration_minutes: 60 });
+    expect(await c(task.id)).toMatchObject({ quadrant: 'Q2', stale: false });
+    await request(a,'PATCH','/tasks/'+task.id,200,{ expected_version: task.version, title: 'Prepare the slides and the speech' });
+    expect((await c(task.id)).stale).toBe(true);
+
+    // B's repro: lock one dimension after the text edit.
+    const locked = await request(a,'PATCH','/tasks/'+task.id+'/priority',200,{ expected_version: task.version + 1, important: false });
+    expect(locked).toMatchObject({ important: false, important_lock: true, urgent: false, urgent_lock: false, quadrant: 'Q4', stale: true });
+    expect(locked.reason_codes).toContain('lifecycle.awaiting_reclassification');
+    expect(locked.explanation).toMatch(/text changed/);
+    expect(await inputs(task.id)).toMatchObject({ evidence_outdated: true, open_questions: [], refresh_due_at: null });
+    expect((await detail(a, task.id)).classification.stale).toBe(true); // access does not refresh from old evidence
+    await refreshDueClassifications(db, new Date(Date.now() + 200 * HOUR));
+    expect((await c(task.id)).stale).toBe(true); // neither does the daily job
+
+    // Both dimensions locked: the result no longer depends on the evidence, so it is current.
+    const both = await request(a,'PATCH','/tasks/'+task.id+'/priority',200,{ expected_version: task.version + 2, urgent: true });
+    expect(both).toMatchObject({ quadrant: 'Q3', source: 'manual', stale: false });
+
+    // Unlock one again: it would depend on the old text -> stale again.
+    const back = await request(a,'PATCH','/tasks/'+task.id+'/priority',200,{ expected_version: task.version + 3, urgent_lock: false });
+    expect(back).toMatchObject({ important: false, important_lock: true, urgent_lock: false, stale: true });
+
+    // DC-010 extracts the new text: current again, the lock respected, the flag cleared.
+    expect((await aiClassify(a, task.id)).outcome).toBe('classified');
+    expect(await c(task.id)).toMatchObject({ important: false, important_lock: true, stale: false, quadrant: 'Q4' });
+    expect((await inputs(task.id)).evidence_outdated).toBe(false);
+  });
+
+  it('clarify after a text edit is rejected (409) and changes nothing; the old questions are cleared', async () => {
+    const { task } = await newTask({ title: 'Something to sort out' });
+    expect((await inputs(task.id)).open_questions.length).toBeGreaterThan(0);
+    await request(a,'PATCH','/tasks/'+task.id,200,{ expected_version: task.version, notes: 'Now with more detail' });
+    expect((await inputs(task.id)).open_questions).toEqual([]);
+    const before = await detail(a, task.id);
+    const response = await request(a,'POST','/tasks/'+task.id+'/clarify',409,{ expected_version: task.version + 1,
+      answers: [{ question_id: 'urgency.deadline', answer: 'none' }] });
+    expect(response.error).toMatchObject({ code: 'VERSION_CONFLICT', message: expect.stringMatching(/text changed/) });
+    expect(await detail(a, task.id)).toEqual(before);
+    expect(before.classification).toMatchObject({ state: 'needs_clarification', stale: true });
+  });
+
+  it('a hand-prioritised task is unaffected: its result never depended on extracted evidence', async () => {
+    const task = await request(b,'POST','/tasks',201,{ title: 'Call the plumber' });
+    await request(b,'PATCH','/tasks/'+task.id+'/priority',200,{ expected_version: task.version, quadrant: 'Q1' });
+    await request(b,'PATCH','/tasks/'+task.id,200,{ expected_version: task.version + 1, title: 'Call the plumber today' });
+    const unlocked = await request(b,'PATCH','/tasks/'+task.id+'/priority',200,{ expected_version: task.version + 2, urgent_lock: false });
+    expect(unlocked).toMatchObject({ state: 'manual_required', important: true, urgent: null, stale: false, policy_version: null });
+  });
+});
+
 // --- concurrency -----------------------------------------------------------------------------
 describe('concurrency', () => {
   it('two priority changes with the same version: exactly one wins', async () => {

@@ -47,7 +47,7 @@ Dates: `YYYY-MM-DD` means the end of that local day (23:59:59, the same rule as 
 | Trigger | What happens |
 |---|---|
 | `PATCH /tasks/{id}` changes `due_at`, `duration_minutes`, `goal_id` or `status` | re-evaluated **in the same transaction** (history cause `task_edit`) |
-| `PATCH /tasks/{id}` changes `title`, `notes` or `consequence` | the stored evidence is **outdated**: the classification is `stale`, and nothing is re-evaluated until DC-010 extracts again. Text-based answers are reset then. |
+| `PATCH /tasks/{id}` changes `title`, `notes` or `consequence` | the stored evidence is **outdated**: the classification is `stale`, its open questions are cleared, and nothing is re-evaluated until DC-010 extracts again. Text-based answers are reset then. See *Outdated evidence* below. |
 | `PATCH /me` (goals, timezone, …) | the team code marks classifications stale or advances `context_version`; they are refreshed on access or by the job |
 | `GET /tasks/{id}`, `GET /tasks` | **page access**: due classifications are refreshed first (list: at most 100 per request) |
 | `npm run jobs:classification:refresh` | **daily maintenance**: every due classification, one short transaction each |
@@ -58,6 +58,19 @@ Dates: `YYYY-MM-DD` means the end of that local day (23:59:59, the same rule as 
 The deterministic policy re-runs over the **stored** evidence plus the stored answers, with availability read in the same transaction. It never calls a provider, so a refresh costs nothing and behaves the same on every plan.
 
 An automatic change is made visible. The explanation starts with `Updated automatically: Q2 Schedule → Q1 Do first.`, reason code `lifecycle.updated_automatically` is added, and a history record is written. When the outcome doesn't change, `classified_at` is kept and no history is written.
+
+## Outdated evidence (review PR #16)
+
+After a title, notes or consequence edit, the stored evidence describes the **old** text. A result built from it must never look current:
+
+| Action while the evidence is outdated | Result |
+|---|---|
+| `PATCH /priority` | The lock applies at once (value, quadrant and history). The policy is **not** run on the old evidence. The classification stays `stale = true` with reason code `lifecycle.awaiting_reclassification`, unless **both** dimensions are locked: then nothing depends on the evidence, so it is current (`stale = false`, `source = manual`). Unlocking one again makes it stale again. |
+| `POST /clarify` | `409 VERSION_CONFLICT`: "The task's text changed, so its questions are out of date…". Nothing changes. |
+| page access, daily job, structured edits | skipped: nothing is re-evaluated from old evidence |
+| DC-010 classifies the new text | the result is current again (`stale = false`), locks are respected, and the outdated flag and text-based answers are reset |
+
+Hand-prioritised tasks are not affected: their result never came from extracted evidence.
 
 ## Hand-prioritised tasks
 
@@ -101,6 +114,7 @@ There are two partial indexes, for due refreshes and for stale rows.
 4. **"none" to the deadline question** means no deadline and nothing time-sensitive (rule 5), so the same question isn't asked again.
 5. **Access refresh on `GET /tasks`** is bounded to 100 classifications per request. The daily job covers the rest.
 6. **Job scheduling** (cron or platform scheduler) is a deployment task (DC-030/DC-044). DC-011 provides the idempotent command.
+7. **Clarify after a text edit** returns `409 VERSION_CONFLICT` (the questions are out of date), and a priority change keeps the classification stale unless both dimensions are locked (review PR #16).
 
 ## Limitations
 

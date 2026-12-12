@@ -80,3 +80,16 @@ Each line below was broken on purpose, one at a time, and the PostgreSQL suite w
 | priority doesn't increment the task version (in-flight AI result would win) | 3 |
 | refresh ignores outdated evidence | 2 |
 | list refresh not limited to the owner | 1 |
+
+## Review round 1 re-check (2026-12-13, after B's review of `ebe6a78`)
+
+| Command | Result |
+|---|---|
+| `npm run build --workspace @plan-pal/api`, `npm run typecheck`, `npm run lint` | exit 0 |
+| `npm test` | 423 passed, 3 skipped (sandbox count; CI and Windows include more suites) |
+| `npm run test:classification:db` | **23 passed** (20 + 3 review tests), 5 runs in a row |
+| `npm run test:integration` / `test:tasks:db` / `test:profile:db` | 265 / 8 / 10 passed |
+| `npm run jobs:classification:refresh` | exit 0 |
+| the 3 review tests on the code at `ebe6a78` | **2 failed** (B's repro and clarify after a text edit); the hand-prioritised guard passes on both |
+
+Deliberate breaks of the fix, each caught: no outdated guard in `evaluate` (1 failing), outdated result marked current (1), clarify accepted after a text edit (1), `persist` ignoring `stale` (1), old questions kept on a text edit (1).

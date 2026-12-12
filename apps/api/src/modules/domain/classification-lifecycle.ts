@@ -154,6 +154,7 @@ async function evaluate(client: Client, loaded: Loaded, now: Date, cause: Change
   const { task, profile, row, inputs } = loaded;
   const locks = { important_lock: row.important_lock, important: row.important, urgent_lock: row.urgent_lock, urgent: row.urgent };
   if (!policyManaged(row)) return manualEvaluation(loaded, now);
+  if (inputs.evidence_outdated) return outdatedEvaluation(loaded, now);
 
   const { evidence, consequence_times, timing_questions } = applyAnswerOverrides(
     row.evidence,
@@ -263,17 +264,61 @@ function manualEvaluation(loaded: Loaded, now: Date): Evaluation {
   };
 }
 
+/**
+ * The task's text changed after its evidence was extracted (review PR #16):
+ * the stored evidence describes the OLD text, so the policy must not run on it
+ * and the result must not look current. The user's locks still apply at once.
+ * The classification stays `stale` until DC-010 extracts the new text, unless
+ * both dimensions are locked: then nothing depends on the evidence.
+ */
+function outdatedEvaluation(loaded: Loaded, now: Date): Evaluation {
+  const { profile, row } = loaded;
+  const bothLocked = row.important_lock && row.important !== null && row.urgent_lock && row.urgent !== null;
+  const quadrant = mapQuadrant(row.important, row.urgent);
+  const say = (v: boolean | null, yes: string, no: string) => (v === null ? null : v ? yes : no);
+  const locked = [
+    row.important_lock ? say(row.important, 'important', 'not important') : null,
+    row.urgent_lock ? say(row.urgent, 'urgent', 'not urgent') : null,
+  ].filter(Boolean).join(' and ');
+  const state: Classification['state'] = quadrant ? 'classified' : 'needs_clarification';
+  const explanation = bothLocked
+    ? `${quadrant} ${QUADRANT_LABEL[quadrant!]}. You set this task as ${locked} and locked those choices.`
+    : `${locked ? `You set this task as ${locked}. ` : ''}The task's text changed, so the rest of its priority will be updated when it is classified again.`;
+  return {
+    policy: null,
+    inputs: { open_questions: [], refresh_due_at: null },
+    next: {
+      ...row,
+      quadrant,
+      state,
+      source: bothLocked ? 'manual' : row.source,
+      explanation,
+      reason_codes: bothLocked
+        ? [`quadrant.${quadrant}`, 'state.manual']
+        : [...(quadrant ? [`quadrant.${quadrant}`] : ['state.needs_clarification']), 'lifecycle.awaiting_reclassification'],
+      evidence_refs: [
+        ...(row.important_lock ? ['classification.important_lock'] : []),
+        ...(row.urgent_lock ? ['classification.urgent_lock'] : []),
+      ],
+      context_version: profile.context_version,
+      classified_at: quadrant ? (row.quadrant === quadrant && row.classified_at ? row.classified_at : isoSeconds(now)) : null,
+      // Current only when the result no longer depends on the outdated evidence.
+      stale: !bothLocked,
+    },
+  };
+}
+
 async function persist(client: Client, loaded: Loaded, evaluation: Evaluation, cause: ChangeCause) {
   const { owner, row } = loaded;
   const c = evaluation.next;
   await client.query(`
     UPDATE classifications SET important=$3, urgent=$4, quadrant=$5, state=$6, source=$7, explanation=$8,
       reason_codes=$9::text[], evidence_refs=$10::jsonb, evidence=$11::jsonb, policy_version=$12, context_version=$13,
-      model_id=$14, classified_at=$15::timestamptz, important_lock=$16, urgent_lock=$17, stale=false
+      model_id=$14, classified_at=$15::timestamptz, important_lock=$16, urgent_lock=$17, stale=$18
     WHERE owner_id=$1 AND task_id=$2`, [
     owner, c.task_id, c.important, c.urgent, c.quadrant, c.state, c.source, c.explanation, c.reason_codes,
     JSON.stringify(c.evidence_refs), c.evidence === null ? null : JSON.stringify(c.evidence), c.policy_version,
-    c.context_version, c.model_id, c.classified_at, c.important_lock, c.urgent_lock,
+    c.context_version, c.model_id, c.classified_at, c.important_lock, c.urgent_lock, c.stale,
   ]);
   await writeInputs(client, owner, c.task_id, { ...loaded.inputs, ...evaluation.inputs });
 
@@ -378,6 +423,10 @@ const DEADLINE_QUESTION = /^evidence\.(?:ambiguous_date|unclear_deadline|conflic
 export async function applyClarification(client: Client, owner: string, taskId: string, body: ClarifyRequest, now: Date, config = DEFAULT_POLICY_CONFIG) {
   await lockTask(client, owner, taskId, body.expected_version);
   const loaded = await load(client, owner, taskId);
+  // The open questions were about the text before the last edit (review PR #16).
+  if (loaded.inputs.evidence_outdated) {
+    throw new DomainError(409, 'VERSION_CONFLICT', "The task's text changed, so its questions are out of date. They will be updated when the task is classified again.");
+  }
   const open = new Map(loaded.inputs.open_questions.map((q) => [q.id, q]));
   if (open.size === 0) throw validation('This task has no open questions.');
   const ids = body.answers.map((a) => a.question_id);
@@ -468,7 +517,7 @@ export async function afterTaskEdit(client: Client, owner: string, taskId: strin
   if (textChanged) {
     await client.query(`UPDATE classifications SET stale=true
       WHERE owner_id=$1 AND task_id=$2 AND state IN ('classified','needs_clarification')`, [owner, taskId]);
-    await client.query(`UPDATE classification_inputs SET evidence_outdated=true, refresh_due_at=NULL, updated_at=now()
+    await client.query(`UPDATE classification_inputs SET evidence_outdated=true, open_questions='[]'::jsonb, refresh_due_at=NULL, updated_at=now()
       WHERE owner_id=$1 AND task_id=$2`, [owner, taskId]);
     return;
   }
