@@ -16,6 +16,7 @@
   ],
   "scripts": {
     "dev": "concurrently --kill-others --names api,web npm:dev:api npm:dev:web",
+    "predev:api": "npm run build --workspace @plan-pal/domain",
     "dev:api": "node --env-file-if-exists=.env --import tsx apps/api/src/server.ts",
     "dev:web": "vite --config apps/web/vite.config.ts --host 127.0.0.1",
     "build": "npm run build --workspaces",
@@ -31,6 +32,8 @@
     "test:intentional-failure": "vitest run --config vitest.failure-proof.config.ts",
     "db:migrate": "node --env-file-if-exists=.env scripts/db/migrate.mjs",
     "db:seed": "node --env-file-if-exists=.env scripts/db/seed.mjs",
+    "prejobs:classification:refresh": "npm run build --workspace @plan-pal/domain",
+    "jobs:classification:refresh": "node --env-file-if-exists=.env --import tsx apps/api/src/jobs/classification-refresh.ts",
     "verify:models": "node --env-file-if-exists=.env scripts/verify-models.mjs",
     "verify:dc001": "node scripts/verify-part-a.mjs",
     "verify:part-a": "node scripts/verify-part-a.mjs",
@@ -42,7 +45,8 @@
     "test:identity": "vitest run --config vitest.identity.config.ts",
     "test:identity:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.identity-db.config.ts",
     "test:profile:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.profile-db.config.ts",
-    "test:tasks:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.tasks-db.config.ts"
+    "test:tasks:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.tasks-db.config.ts",
+    "test:classification:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.classification-db.config.ts"
   },
   "dependencies": {
     "pg": "8.23.1"
