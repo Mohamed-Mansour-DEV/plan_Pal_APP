@@ -44,6 +44,18 @@ export function decideImportance(input: PolicyInput): DimensionDecision {
     };
   }
 
+  // DC-011: the user's own clarification answer resolves importance.
+  const answer = input.confirmations.important;
+  if (answer !== undefined && answer !== null) {
+    return {
+      value: answer,
+      reasons: ["importance.user_answer"],
+      explanation: `You said this task is ${answer ? "important" : "not important"}.`,
+      evidence_refs: ["clarification.important"],
+      questions: [],
+    };
+  }
+
   const active = new Set(input.active_goal_ids);
   const highReasons: string[] = [];
   const highRefs: string[] = [];

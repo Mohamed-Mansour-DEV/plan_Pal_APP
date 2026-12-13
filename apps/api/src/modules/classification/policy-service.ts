@@ -28,9 +28,9 @@
  * closes tomorrow, ... a late fee") is never tied to the consequence.
  */
 import {
-  classify, DEFAULT_POLICY_CONFIG,
-  type AvailabilitySnapshot, type ClarificationQuestion, type Confirmations, type Locks,
-  type PolicyConfig, type PolicyResult, type Quadrant, type ReservedBlock,
+  classify, DEFAULT_POLICY_CONFIG, nextRefreshAt,
+  type AvailabilitySnapshot, type ClarificationQuestion, type Confirmations, type Locks, type OpenQuestion,
+  type PolicyConfig, type PolicyInput, type PolicyResult, type Quadrant, type ReservedBlock,
 } from "@plan-pal/domain/classification";
 import { contextFromProfile, taskFromContract, type ContractUserProfile } from "./contract.js";
 import { consequenceTiming } from "./consequence-timing.js";
@@ -58,6 +58,64 @@ export interface ServiceTask {
 export interface StoredClassificationState {
   locks: Locks;
   confirmations: Confirmations;
+  /** DC-011 answers that override what was read from the text (absent: none). */
+  answers?: AnswerOverrides;
+}
+
+/**
+ * DC-011: clarification answers that replace what DC-009 read from the text.
+ * They apply while the text is unchanged; editing the title, notes or
+ * consequence resets them, because the new text may say something else.
+ */
+export interface AnswerOverrides {
+  /** "When does the consequence happen?" was answered with this instant. */
+  consequence_at: string | null;
+  /** The user gave the deadline (or said there is none): the text's date is not used. */
+  ignore_text_deadline: boolean;
+  /** The user said the consequence is not time-sensitive. */
+  ignore_text_consequence: boolean;
+}
+
+/**
+ * Inputs a later deterministic refresh needs (DC-011 `classification_inputs`),
+ * saved with each provider-backed classification so a refresh needs no new call.
+ */
+export interface PolicyInputsRecord {
+  consequence_times: string[];
+  timing_questions: OpenQuestion[];
+  duration_questions: OpenQuestion[];
+  /** The questions currently blocking the classification; only these can be answered. */
+  open_questions: ServiceQuestion[];
+  /** Earliest time the result can change only because time passes (null: never). */
+  refresh_due_at: string | null;
+}
+
+const DEADLINE_QUESTION = /^evidence\.(?:ambiguous_date|unclear_deadline|conflicting_deadlines)\.\d+$/;
+const CONSEQUENCE_QUESTION = /^evidence\.consequence_date\.\d+$/;
+
+/** Apply the user's answers on top of what was extracted from the text. Pure. */
+export function applyAnswerOverrides(
+  evidence: ContractEvidence | null,
+  extracted: { consequence_times: string[]; timing_questions: OpenQuestion[] },
+  answers: AnswerOverrides | undefined,
+): { evidence: ContractEvidence | null; consequence_times: string[]; timing_questions: OpenQuestion[] } {
+  if (!answers) return { evidence, ...extracted };
+  let next = evidence;
+  let consequence_times = extracted.consequence_times;
+  let timing_questions = extracted.timing_questions;
+  if (answers.ignore_text_deadline) {
+    if (next) next = { ...next, deadline_candidate: null };
+    timing_questions = timing_questions.filter((q) => !DEADLINE_QUESTION.test(q.id));
+  }
+  if (answers.ignore_text_consequence) {
+    if (next) next = { ...next, time_sensitive_consequence: { value: null, evidence: null } };
+    consequence_times = [];
+    timing_questions = timing_questions.filter((q) => !CONSEQUENCE_QUESTION.test(q.id));
+  } else if (answers.consequence_at) {
+    consequence_times = [answers.consequence_at];
+    timing_questions = timing_questions.filter((q) => !CONSEQUENCE_QUESTION.test(q.id));
+  }
+  return { evidence: next, consequence_times, timing_questions };
 }
 
 /** DC-002 `#/$defs/Classification`. */
@@ -105,6 +163,7 @@ export interface ClassificationServiceDeps {
    */
   saveClassification(
     ownerId: string, classification: Classification, expectedTaskVersion: number, expectedAvailabilityVersion: number | null,
+    inputs?: PolicyInputsRecord,
   ): Promise<"saved" | "stale">;
   now(): Date;
   config?: PolicyConfig;
@@ -191,7 +250,9 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
       classified_at: policy.state === "classified" ? isoSeconds(now) : null,
       evidence: null,
     };
-    const saved = await deps.saveClassification(ownerId, manual, task.version, null);
+    const saved = await deps.saveClassification(ownerId, manual, task.version, null, {
+      consequence_times: [], timing_questions: [], duration_questions: [], open_questions: policy.questions, refresh_due_at: null,
+    });
     if (saved === "stale") return { outcome: "stale", classification: manual };
     return { outcome: policy.state, classification: manual, questions: policy.questions, follow_up_questions: [], policy };
   }
@@ -216,25 +277,30 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
       classified_at: null,
       evidence: null,
     };
-    const saved = await deps.saveClassification(ownerId, failed, task.version, null);
+    const saved = await deps.saveClassification(ownerId, failed, task.version, null, {
+      consequence_times: [], timing_questions: [], duration_questions: [], open_questions: [], refresh_due_at: null,
+    });
     if (saved === "stale") return { outcome: "stale", classification: failed };
     return { outcome: "failed", classification: failed, questions: [], follow_up_questions: [], policy: null };
   }
 
-  const evidence = extracted.evidence;
+  const extractedEvidence = extracted.evidence;
   const consequence = consequenceTiming(taskFromContract(task), extracted.trace, now, profile.timezone, context.dateOrder);
-  const consequence_times = consequence.times;
+  const extractedConsequenceTimes = consequence.times;
   const dc009Questions = extracted.questions.map((q, i) => ({ kind: q.kind, ...asQuestion(q, i) }));
   const dc009Texts = new Set(dc009Questions.map((q) => q.question));
-  const timing_questions = [
+  const extractedTimingQuestions = [
     ...dc009Questions.filter((q) => TIMING_QUESTION_KINDS.includes(q.kind)).map(({ id, question }) => ({ id, question })),
     // An unresolvable date in the consequence's own clause ("late fee after 03/04") is unresolved timing too.
     ...consequence.questions.filter((q) => !dc009Texts.has(q)).map((question, i) => ({ id: `evidence.consequence_date.${i}`, question })),
   ];
   const duration_questions = dc009Questions.filter((q) => q.kind === "unclear_duration").map(({ id, question }) => ({ id, question }));
+  // DC-011: the user's earlier answers about this same text still apply.
+  const { evidence: policyEvidence, consequence_times, timing_questions } = applyAnswerOverrides(
+    extractedEvidence, { consequence_times: extractedConsequenceTimes, timing_questions: extractedTimingQuestions }, state.answers);
 
   // --- Availability (needed up to the latest future deadline or consequence time) ------
-  const horizon = [task.due_at, evidence.deadline_candidate, ...consequence_times]
+  const horizon = [task.due_at, policyEvidence?.deadline_candidate ?? null, ...consequence_times]
     .filter((t): t is string => t !== null && Date.parse(t) > now.getTime())
     .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
   let availability: AvailabilitySnapshot | null = null;
@@ -254,9 +320,9 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
   }
 
   // --- Deterministic policy (Section 4) ----------------------------------------------
-  const policy = classify({
+  const policyInput: PolicyInput = {
     task: policyTask,
-    evidence,
+    evidence: policyEvidence,
     active_goal_ids: activeGoalIds,
     locks: state.locks,
     confirmations: state.confirmations,
@@ -268,7 +334,8 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
     now,
     timezone: profile.timezone,
     config,
-  });
+  };
+  const policy = classify(policyInput);
 
   const classification: Classification = {
     ...base,
@@ -283,7 +350,7 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
     policy_version: policy.policy_version,
     model_id: extracted.meta.model,
     classified_at: policy.state === "classified" ? isoSeconds(now) : null,
-    evidence,
+    evidence: extractedEvidence,
   };
 
   // Blocking questions come only from the policy (DC-009 timing/duration questions included).
@@ -294,7 +361,14 @@ export async function classifyTask(deps: ClassificationServiceDeps, ownerId: str
     .map(({ id, question }) => ({ id, dimension: "evidence" as const, question }));
 
   // When capacity decided urgency, the result is only valid for that availability version.
-  const saved = await deps.saveClassification(ownerId, classification, task.version, policy.capacity?.availability_version ?? null);
+  const saved = await deps.saveClassification(ownerId, classification, task.version, policy.capacity?.availability_version ?? null, {
+    // Stored as extracted; the answers are applied again at every evaluation.
+    consequence_times: extractedConsequenceTimes,
+    timing_questions: extractedTimingQuestions,
+    duration_questions,
+    open_questions: questions,
+    refresh_due_at: task.status === "open" ? nextRefreshAt(policyInput, policy) : null,
+  });
   if (saved === "stale") return { outcome: "stale", classification };
   return { outcome: policy.state, classification, questions, follow_up_questions, policy };
 }

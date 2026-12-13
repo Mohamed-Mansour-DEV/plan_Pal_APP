@@ -1,0 +1,45 @@
+﻿# DC-011 evidence: Outcome demonstration
+# command:   node docs/evidence/dc011/outcome-demo.mjs
+# started:   2026-12-12T20:33:55Z
+# exit code: 0
+
+1. Clarification transitions a task into a real quadrant
+  "Study calculus" (no context)                  -> needs_clarification important=null urgent=null
+                                                   "Needs clarification. Importance is unknown: no goal, responsibility or consequence was given"
+  open questions: importance.goal_or_responsibility, importance.consequence, urgency.deadline
+  answers -> {"kind":"set_goal","goal_id":"a0000000-0000-4000-8000-000000000011"}, {"kind":"no_deadline"}
+  after the answers                              -> Q2                  important=true urgent=false
+                                                   "Q2 Schedule. Important because you linked it to one of your active goals"
+  OK:   needs_clarification -> Q2 (classified)
+
+2. Locked importance survives deadline and context updates
+  goal task due in 5 days (automatic)            -> Q2                  important=true urgent=false
+                                                   "Q2 Schedule. Important because you linked it to one of your active goals"
+  user sets "not important" (locked)             -> Q4                  important=false urgent=false
+                                                   "Q4 Consider later. You set this task as not important and locked that choice"
+  deadline moved to 20 hours away                -> Q3                  important=false urgent=true
+                                                   "Q3 Handle quickly. You set this task as not important and locked that choice"
+  goal deactivated (context change)              -> Q3                  important=false urgent=true
+                                                   "Q3 Handle quickly. You set this task as not important and locked that choice"
+  OK:   importance stays false (locked) while urgency follows the deadline: Q2 -> Q4 -> Q3
+
+3. Unlocking restores the policy
+  return to automatic                            -> Q1                  important=true urgent=true
+                                                   "Q1 Do first. Important because you linked it to one of your active goals"
+  OK:   importance is decided by the policy again (goal contribution) -> Q1
+
+4. An approaching deadline changes urgency, with an explanation
+  due in 72 hours                                -> Q2                  important=true urgent=false
+                                                   "Q2 Schedule. Important because you linked it to one of your active goals"
+  next refresh due at 2026-12-08T10:00:00Z (deadline enters the 48h window, or the daily capacity check)
+  refresh at 2026-12-08T11:00Z                   -> Q1                  important=true urgent=true
+                                                   "Q1 Do first. Important because you linked it to one of your active goals"
+  the API prefixes the explanation: "Updated automatically: Q2 -> Q1." and records history
+  OK:   Q2 -> Q1 once the deadline is within 48 hours
+
+5. Block times remain unchanged
+  The policy never receives a block to change; the lifecycle code never writes schedule_blocks.
+  Proven against PostgreSQL by: 'a saved block keeps its times and version through priority, clarification, edits and refreshes'.
+
+ALL OUTCOME CHECKS PASSED
+

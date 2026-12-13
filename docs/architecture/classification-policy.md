@@ -132,3 +132,7 @@ The row always satisfies the migration's own checks: `quadrant_boolean_invariant
 - DC-009's obligation word list doesn't include academic terms like "assessed" or "assignment". In Reference 1, importance still comes from the goal match. A small DC-009 follow-up could add these words.
 - Explanations are English only.
 - Rule 5 confirmations aren't persisted yet (DC-011). Until then, an unanswered urgency question stays `needs_clarification`, which is safe because it is never Q4.
+
+## DC-011 follow-up
+
+DC-011 stores what this policy needed from clarification: the open questions (with their stable ids) and the user's answers, including the rule 5 confirmations. It also adds the user's stated importance/urgency as policy input (`importance.user_answer`, `urgency.user_answer`) and the refresh time (`nextRefreshAt`). See `docs/architecture/classification-lifecycle.md`.

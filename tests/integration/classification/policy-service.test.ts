@@ -139,7 +139,7 @@ describe("DC-010 service: evidence -> policy -> persisted Classification", () =>
     expect(r.classification).toMatchObject({
       task_id: TASK, important: true, urgent: true, quadrant: "Q1", state: "classified", source: "evidence_policy",
       context_version: 4, model_id: "test-model", classified_at: "2026-12-07T10:00:00Z", stale: false,
-      policy_version: "dc010-policy-1",
+      policy_version: "dc011-policy-2",
     });
     expect(r.classification.evidence!.deadline_candidate).toBe("2026-12-08T20:59:59Z");
     expect(r.classification.reason_codes).toEqual(expect.arrayContaining(["quadrant.Q1", "importance.goal_contribution", "urgency.deadline_within_window"]));

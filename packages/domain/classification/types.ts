@@ -91,6 +91,14 @@ export interface Locks {
 export interface Confirmations {
   no_deadline: boolean;
   no_time_sensitive_consequence: boolean;
+  /**
+   * DC-011: the user's own clarification answer ("important" / "not important",
+   * "urgent" / "not urgent"). It resolves an unknown or contradictory dimension
+   * and is respected like a lock, but it is not a lock: it is the user's evidence,
+   * and "return to automatic" removes locks only.
+   */
+  important?: boolean | null;
+  urgent?: boolean | null;
 }
 
 export interface PolicyConfig {
@@ -194,5 +202,5 @@ export const QUADRANT_LABEL: Record<Quadrant, string> = {
 
 export const DEFAULT_POLICY_CONFIG: PolicyConfig = {
   urgency_window_hours: 48,
-  policy_version: "dc010-policy-1",
+  policy_version: "dc011-policy-2",
 };

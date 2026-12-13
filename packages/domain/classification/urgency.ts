@@ -116,6 +116,29 @@ export function decideUrgency(input: PolicyInput): UrgencyOutcome {
     });
   }
 
+  // --- DC-011: the user's own clarification answer ("urgent" / "not urgent") -------
+  const answer = confirmations.urgent;
+  if (answer !== undefined && answer !== null) {
+    const soon = [effective, consequenceAt].filter((t): t is string => t !== null && withinWindow(t));
+    const warn = answer === false && soon.length > 0;
+    const warnAt = soon.sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+    return result({
+      value: answer,
+      reasons: warn ? ["urgency.user_answer", "urgency.answer_conflicts_deadline"] : ["urgency.user_answer"],
+      explanation:
+        `You said this task is ${answer ? "urgent" : "not urgent"}.` +
+        (warn
+          ? warnAt === effective
+            ? ` Warning: it is due ${formatInstant(warnAt!, timezone)}, within ${windowText}.`
+            : ` Warning: the consequence you described${consequenceQuote} happens ${formatInstant(warnAt!, timezone)}, within ${windowText}.`
+          : ""),
+      evidence_refs: warn
+        ? ["clarification.urgent", warnAt === effective ? deadlineRef : "evidence.consequence_time"]
+        : ["clarification.urgent"],
+      questions: [],
+    });
+  }
+
   // --- Anything unresolved that could change urgency keeps it pending ----------
   const pending: { reason: string; text: string; refs: string[]; questions: ClarificationQuestion[] }[] = [];
   if (deadlinesConflict) {

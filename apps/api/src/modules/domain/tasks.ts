@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { DatabaseDependency } from '../../database.js';
 import { checkVersion, invalid, lockProfile, missing, route, type Client } from './http.js';
+import { afterTaskEdit, refreshDueForOwner, refreshIfDue } from './classification-lifecycle.js';
 
 type Fields = Record<string, unknown>;
 const taskFields = ['title','notes','duration_minutes','due_at','goal_id','consequence','list_id','status'];
@@ -53,6 +54,8 @@ export async function patchTask(client: Client, owner: string, id: string, data:
   if (['title','notes','due_at','goal_id','consequence','duration_minutes'].some(field => Object.hasOwn(data,field))) {
     await client.query("UPDATE classifications SET stale=true WHERE owner_id=$1 AND task_id=$2 AND state='classified'", [owner,id]);
   }
+  // DC-011: re-evaluate unlocked dimensions after a deadline/duration/goal/status edit; text edits wait for a new extraction.
+  await afterTaskEdit(client,owner,id,taskFields.filter(field => Object.hasOwn(data,field)),new Date());
   return task(client,owner,id);
 }
 
@@ -73,6 +76,8 @@ export function registerTasks(app: FastifyInstance, db: DatabaseDependency) {
     const q = req.query as Fields;
     const limit = Number(q.limit ?? 25);
     const [time,id] = cursor(q.cursor);
+    // DC-011: page access refreshes due classifications first, so quadrant filters are current.
+    await refreshDueForOwner(client,owner,new Date());
     const { rows } = await client.query(`
       SELECT to_jsonb(item) AS value, item.created_at::text AS cursor_time FROM (
         ${taskSelect} WHERE t.owner_id=$1 AND ($2::text IS NULL OR t.status=$2)
@@ -95,6 +100,8 @@ export function registerTasks(app: FastifyInstance, db: DatabaseDependency) {
       'INSERT INTO classifications(task_id,owner_id,context_version) VALUES ($1,$2,$3) ON CONFLICT (task_id) DO NOTHING',
       [id, owner, profile.context_version],
     );
+    // DC-011: refresh on access when stale, after a context change, or when a deadline nears.
+    await refreshIfDue(client, owner, id, new Date(), 'access_refresh');
     const { rows } = await client.query(`
       SELECT to_jsonb(c)-'owner_id' AS classification,
         (SELECT to_jsonb(b) FROM schedule_blocks b WHERE b.owner_id=$1 AND b.task_id=$2) AS block

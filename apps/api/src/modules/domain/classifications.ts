@@ -13,7 +13,7 @@
 import type { AvailabilitySnapshot, ReservedBlock } from '@plan-pal/domain/classification';
 import type { ContractUserProfile } from '../classification/contract.js';
 import type {
-  Classification, ClassificationServiceDeps, ServiceTask, StoredClassificationState,
+  Classification, ClassificationServiceDeps, PolicyInputsRecord, ServiceTask, StoredClassificationState,
 } from '../classification/policy-service.js';
 import { lockProfile, type Client } from './http.js';
 import { readOwnedProfile } from './profiles.js';
@@ -22,7 +22,7 @@ import { readOwnedProfile } from './profiles.js';
 export type Transactor = { transaction?<T>(run: (client: Client) => Promise<T>): Promise<T> };
 
 /** UTC instant text without fractional seconds (DC-002 UTCInstant). */
-const utc = (column: string) => `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+export const utc = (column: string) => `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
 export async function readTaskForClassification(client: Client, owner: string, id: string): Promise<ServiceTask | null> {
   const { rows } = await client.query<ServiceTask>(`
@@ -44,19 +44,83 @@ export async function readProfileContext(client: Client, owner: string): Promise
 }
 
 /**
- * Current locks. Clarification confirmations ("no deadline", "no time-sensitive
- * consequence") have no DC-002 column yet; DC-011 records clarification answers
- * and will supply them. Until then they are false.
+ * Current locks plus the user's clarification answers (DC-011
+ * `classification_inputs`). Answers that override the text (a given deadline,
+ * a consequence time) only apply while the text is unchanged: after an edit of
+ * the title, notes or consequence (`evidence_outdated`) the new extraction
+ * starts from the new text.
  */
 export async function readClassificationState(client: Client, owner: string, taskId: string): Promise<StoredClassificationState | null> {
-  const { rows } = await client.query<{ important: boolean | null; urgent: boolean | null; important_lock: boolean; urgent_lock: boolean }>(
-    'SELECT important, urgent, important_lock, urgent_lock FROM classifications WHERE owner_id=$1 AND task_id=$2', [owner, taskId]);
+  const { rows } = await client.query<{
+    important: boolean | null; urgent: boolean | null; important_lock: boolean; urgent_lock: boolean;
+    no_deadline: boolean | null; no_time_sensitive_consequence: boolean | null; stated_important: boolean | null; stated_urgent: boolean | null;
+    answered_consequence_at: string | null; ignore_text_deadline: boolean | null; ignore_text_consequence: boolean | null; evidence_outdated: boolean | null;
+  }>(`
+    SELECT c.important, c.urgent, c.important_lock, c.urgent_lock,
+      i.no_deadline, i.no_time_sensitive_consequence, i.stated_important, i.stated_urgent,
+      ${utc('i.answered_consequence_at')} AS answered_consequence_at, i.ignore_text_deadline, i.ignore_text_consequence, i.evidence_outdated
+    FROM classifications c LEFT JOIN classification_inputs i ON i.owner_id=c.owner_id AND i.task_id=c.task_id
+    WHERE c.owner_id=$1 AND c.task_id=$2`, [owner, taskId]);
   const row = rows[0];
   if (!row) return null;
   return {
     locks: { important_lock: row.important_lock, important: row.important, urgent_lock: row.urgent_lock, urgent: row.urgent },
-    confirmations: { no_deadline: false, no_time_sensitive_consequence: false },
+    confirmations: {
+      no_deadline: row.no_deadline ?? false, no_time_sensitive_consequence: row.no_time_sensitive_consequence ?? false,
+      important: row.stated_important, urgent: row.stated_urgent,
+    },
+    ...(row.evidence_outdated ? {} : {
+      answers: {
+        consequence_at: row.answered_consequence_at,
+        ignore_text_deadline: row.ignore_text_deadline ?? false,
+        ignore_text_consequence: row.ignore_text_consequence ?? false,
+      },
+    }),
   };
+}
+
+/** DC-011: change history is bounded to the newest entries per task. */
+export const HISTORY_LIMIT = 20;
+
+export type ChangeCause =
+  | 'ai_classification' | 'user_priority' | 'clarification' | 'task_edit' | 'access_refresh' | 'scheduled_refresh';
+
+type HistoryState = Pick<Classification, 'important' | 'urgent' | 'quadrant' | 'state'> &
+  Partial<Pick<Classification, 'source' | 'reason_codes' | 'policy_version' | 'model_id' | 'classified_at' | 'important_lock' | 'urgent_lock'>>;
+
+/**
+ * Visible change record (Blueprint 4.5): one compact snapshot per change, then
+ * prune so each task keeps at most HISTORY_LIMIT entries (DC-002 decision: DC-011
+ * implements and bounds the history).
+ */
+export async function recordClassificationChange(
+  client: Client, owner: string, taskId: string, previous: HistoryState | null, current: HistoryState, cause: ChangeCause,
+) {
+  await client.query(
+    'INSERT INTO classification_history(owner_id, task_id, snapshot) VALUES ($1, $2, $3::jsonb)',
+    [owner, taskId, JSON.stringify({ cause, previous, current })]);
+  await client.query(`
+    DELETE FROM classification_history WHERE owner_id=$1 AND task_id=$2 AND id NOT IN (
+      SELECT id FROM classification_history WHERE owner_id=$1 AND task_id=$2 ORDER BY recorded_at DESC, id DESC LIMIT $3)`,
+  [owner, taskId, HISTORY_LIMIT]);
+}
+
+/** Save what a later refresh needs; a new extraction resets answers tied to the old text. */
+export async function saveInputsFromExtraction(client: Client, owner: string, taskId: string, inputs: PolicyInputsRecord) {
+  await client.query(`
+    INSERT INTO classification_inputs AS i (task_id, owner_id, consequence_times, timing_questions, duration_questions, open_questions, refresh_due_at)
+    VALUES ($1, $2, $3::timestamptz[], $4::jsonb, $5::jsonb, $6::jsonb, $7::timestamptz)
+    ON CONFLICT (task_id) DO UPDATE SET
+      consequence_times=EXCLUDED.consequence_times, timing_questions=EXCLUDED.timing_questions,
+      duration_questions=EXCLUDED.duration_questions, open_questions=EXCLUDED.open_questions,
+      refresh_due_at=EXCLUDED.refresh_due_at,
+      ignore_text_deadline = CASE WHEN i.evidence_outdated THEN false ELSE i.ignore_text_deadline END,
+      ignore_text_consequence = CASE WHEN i.evidence_outdated THEN false ELSE i.ignore_text_consequence END,
+      answered_consequence_at = CASE WHEN i.evidence_outdated THEN NULL ELSE i.answered_consequence_at END,
+      evidence_outdated=false, updated_at=now()
+    WHERE i.owner_id=EXCLUDED.owner_id`,
+  [taskId, owner, inputs.consequence_times, JSON.stringify(inputs.timing_questions), JSON.stringify(inputs.duration_questions),
+    JSON.stringify(inputs.open_questions), inputs.refresh_due_at]);
 }
 
 /**
@@ -90,7 +154,7 @@ export async function readReservedBlocks(client: Client, owner: string, fromUtc:
 }
 
 type PreviousRow = {
-  important: boolean | null; urgent: boolean | null; quadrant: string | null; state: string;
+  important: boolean | null; urgent: boolean | null; quadrant: Classification['quadrant']; state: Classification['state'];
   important_lock: boolean; urgent_lock: boolean;
 };
 
@@ -107,6 +171,7 @@ type PreviousRow = {
  */
 export async function saveClassification(
   client: Client, owner: string, c: Classification, expectedTaskVersion: number, expectedAvailabilityVersion: number | null = null,
+  inputs?: PolicyInputsRecord,
 ): Promise<'saved' | 'stale'> {
   // Lock order is the same as task and profile editing (createTask / patchTask in tasks.ts):
   // user_profiles (the team's lockProfile, FOR UPDATE) -> tasks -> classifications.
@@ -152,20 +217,17 @@ export async function saveClassification(
     c.policy_version, c.context_version, c.model_id, c.classified_at, c.important_lock, c.urgent_lock,
   ]);
   if (written.rowCount !== 1) return 'stale';
+  if (inputs) await saveInputsFromExtraction(client, owner, c.task_id, inputs);
 
   const changed = !previous || previous.important !== c.important || previous.urgent !== c.urgent ||
     previous.quadrant !== c.quadrant || previous.state !== c.state;
   if (changed) {
-    // Visible change record (Blueprint 4.5). Retention/bounding belongs to DC-011.
-    await client.query(
-      'INSERT INTO classification_history(owner_id, task_id, snapshot) VALUES ($1, $2, $3::jsonb)',
-      [owner, c.task_id, JSON.stringify({
-        previous: previous ? { important: previous.important, urgent: previous.urgent, quadrant: previous.quadrant, state: previous.state } : null,
-        current: {
-          important: c.important, urgent: c.urgent, quadrant: c.quadrant, state: c.state, source: c.source,
-          reason_codes: c.reason_codes, policy_version: c.policy_version, model_id: c.model_id, classified_at: c.classified_at,
-        },
-      })]);
+    await recordClassificationChange(client, owner, c.task_id,
+      previous ? { important: previous.important, urgent: previous.urgent, quadrant: previous.quadrant, state: previous.state } : null,
+      {
+        important: c.important, urgent: c.urgent, quadrant: c.quadrant, state: c.state, source: c.source,
+        reason_codes: c.reason_codes, policy_version: c.policy_version, model_id: c.model_id, classified_at: c.classified_at,
+      }, 'ai_classification');
   }
   return 'saved';
 }
@@ -189,8 +251,8 @@ export function createClassificationPorts(
     extractEvidence: rest.extractEvidence,
     getAvailabilitySnapshot: rest.getAvailabilitySnapshot ?? ((owner, from, to) => tx((c) => readAvailabilitySnapshot(c, owner, from, to))),
     getReservedBlocks: (owner, from, to) => tx((c) => readReservedBlocks(c, owner, from, to)),
-    saveClassification: (owner, classification, version, availabilityVersion) =>
-      tx((c) => saveClassification(c, owner, classification, version, availabilityVersion)),
+    saveClassification: (owner, classification, version, availabilityVersion, inputs) =>
+      tx((c) => saveClassification(c, owner, classification, version, availabilityVersion, inputs)),
     now: rest.now,
   };
   if (rest.config) ports.config = rest.config;
