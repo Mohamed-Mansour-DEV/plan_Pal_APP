@@ -191,8 +191,8 @@ it('retains the exact block on completion and reopening and deletes both atomica
   expect((await snapshot(t.id))[0].block).toBe(before.block);
   const original = await snapshot(t.id);
   await sql(`
-    CREATE FUNCTION fail_delete() RETURNS trigger LANGUAGE plpgsql AS $
-    BEGIN RAISE EXCEPTION 'injected task deletion failure'; END $;
+    CREATE FUNCTION fail_delete() RETURNS trigger LANGUAGE plpgsql AS $body$
+    BEGIN RAISE EXCEPTION 'injected task deletion failure'; END; $body$;
     CREATE TRIGGER reject_delete BEFORE DELETE ON tasks FOR EACH ROW EXECUTE FUNCTION fail_delete()
   `);
   try {
