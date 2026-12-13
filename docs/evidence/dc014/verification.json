@@ -1,0 +1,85 @@
+{
+  "task": "SCRUM-20 / DC-014",
+  "date": "2026-12-13",
+  "branch": "arda-dc-014",
+  "base": "6fa0194a55292f045c0c48fe4408256da60564cf",
+  "tested": "ef77049c0168c65d89d527e1e446399360a96a5a",
+  "runtime": {
+    "node": "v24.21.0",
+    "npm": "11.19.0",
+    "database": "loopback PostgreSQL, disposable databases"
+  },
+  "checks": [
+    {
+      "command": "npm ci",
+      "exit": 0,
+      "result": "passed",
+      "log": "ci.log"
+    },
+    {
+      "command": "npm run lint",
+      "exit": 0,
+      "result": "passed",
+      "log": "lint.log"
+    },
+    {
+      "command": "npm run typecheck",
+      "exit": 0,
+      "result": "passed",
+      "log": "typecheck.log"
+    },
+    {
+      "command": "npm test",
+      "exit": 0,
+      "result": "Tests  480 passed | 3 skipped (483)",
+      "log": "test.log"
+    },
+    {
+      "command": "npm run build",
+      "exit": 0,
+      "result": "passed",
+      "log": "build.log"
+    },
+    {
+      "command": "npm run test:availability:db",
+      "exit": 0,
+      "result": "Tests  6 passed (6)",
+      "log": "test-availability-db.log"
+    },
+    {
+      "command": "npm run test:classification:db",
+      "exit": 0,
+      "result": "Tests  23 passed (23)",
+      "log": "test-classification-db.log"
+    },
+    {
+      "command": "npm run test:contracts:db",
+      "exit": 0,
+      "result": "39 checks passed",
+      "log": "test-contracts-db.log"
+    }
+  ],
+  "files": [
+    "apps/api/src/app.ts",
+    "apps/api/src/modules/classification/policy-service.ts",
+    "apps/api/src/modules/domain/availability.ts",
+    "apps/api/src/modules/domain/classification-lifecycle.ts",
+    "apps/api/src/modules/domain/classifications.ts",
+    "apps/api/src/modules/domain/http.ts",
+    "apps/api/src/modules/domain/time.ts",
+    "package.json",
+    "tests/availability-db/availability.test.mjs",
+    "tests/domain/time.test.ts",
+    "vitest.availability-db.config.ts",
+    "docs/evidence/dc014/build.log",
+    "docs/evidence/dc014/ci.log",
+    "docs/evidence/dc014/handoff.md",
+    "docs/evidence/dc014/lint.log",
+    "docs/evidence/dc014/test-availability-db.log",
+    "docs/evidence/dc014/test-classification-db.log",
+    "docs/evidence/dc014/test-contracts-db.log",
+    "docs/evidence/dc014/test.log",
+    "docs/evidence/dc014/typecheck.log",
+    "docs/evidence/dc014/verification.json"
+  ]
+}

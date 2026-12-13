@@ -16,7 +16,7 @@ export const stale = () => new DomainError(409, 'VERSION_CONFLICT', 'Resource ve
 export const invalid = () => new DomainError(422, 'VALIDATION_ERROR', 'Invalid request.');
 
 const validator = createValidator(Ajv2020, formats) as {
-  request(operation: string, input: unknown): { valid: boolean };
+  request(operation: string, input: unknown, context?: { timezone: string }): { valid: boolean };
   response(operation: string, status: number, output: unknown): { valid: boolean };
 };
 
@@ -25,12 +25,14 @@ function normalizeDates(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(normalizeDates);
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).map(([key, item]) =>
-    [key, dateFields.has(key) && typeof item === 'string' ? new Date(item).toISOString() : normalizeDates(item)]));
+    [key, dateFields.has(key) && typeof item === 'string' && !item.endsWith('Z')
+      ? new Date(item).toISOString() : normalizeDates(item)]));
 }
 
 export function route(app: FastifyInstance, db: DatabaseDependency,
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, operation: string, status: number,
   run: (client: Client, owner: string, request: FastifyRequest) => Promise<unknown>,
+  context?: (client: Client, owner: string) => Promise<{ timezone: string }>,
 ) {
   app.route({ method, url: '/api/v1' + path, async handler(request, reply) {
     const query = { ...request.query as Record<string, unknown> };
@@ -39,10 +41,13 @@ export function route(app: FastifyInstance, db: DatabaseDependency,
       if (typeof value === 'string' && /^\d+$/.test(value)) query[name] = Number(value);
     }
     request.query = query;
-    if (!validator.request(operation, { params: request.params, query, body: request.body }).valid) throw invalid();
+    const input = { params: request.params, query, body: request.body };
+    if (!context && !validator.request(operation, input).valid) throw invalid();
     if (!db.transaction) throw new DomainError(503, 'PROVIDER_UNAVAILABLE', 'Data service is unavailable.');
     const payload = await db.transaction(async client => {
-      const result = normalizeDates(await run(client, requireIdentity(request).ownerId, request));
+      const owner = requireIdentity(request).ownerId;
+      if (context && !validator.request(operation, input, await context(client,owner)).valid) throw invalid();
+      const result = normalizeDates(await run(client, owner, request));
       if (!validator.response(operation, status, result).valid) throw new Error('Invalid domain response.');
       return result;
     });
