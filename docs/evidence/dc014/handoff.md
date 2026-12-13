@@ -1,6 +1,6 @@
 # SCRUM-20 · DC-014 availability and time normalization
 
-Group B implemented this ticket in one local session for review by A. Review and publication are pending. Branch `arda-dc-014` starts at origin/main `6fa0194a55292f045c0c48fe4408256da60564cf`. No push or PR was made.
+Group B implemented this ticket for review by Group A. It is published as PR #18 (https://github.com/Project-SENG/plan_Pal_APP/pull/18). Branch `arda-dc-014` starts at origin/main `6fa0194a55292f045c0c48fe4408256da60564cf`. The evidence in this folder was recorded at commit `ef77049` (see verification.json); log paths are shown as `<repo>`.
 
 ## Inputs and scope
 
@@ -20,7 +20,7 @@ Run the commands in verification.json from the repo root. DB suites require a lo
 | Half-open ownership and versions | The first availability DB test creates adjacent windows out of order, reads intersecting windows, permits a different owner at the same time, rejects foreign deletion with 404 and stale deletion with 409. |
 | Overlap and validation | The first three DB tests cover sequential and concurrent overlap, one 201 and one 409, authentication, invalid UTC and reversed intervals. |
 | Timezone changes | The fourth DB test changes Istanbul to Berlin, reads the unchanged deadline and window, and checks both DST directions for the 31-local-day limit. |
-| Saved blocks | The fifth DB test rejects removal of the containing window with TIME_CONFLICT, permits removing an adjacent window and compares the complete surviving block row. |
+| Saved blocks | A window cannot be deleted while any saved block intersects it (TIME_CONFLICT). This is stricter than containment: a block spanning two adjacent windows blocks deletion of either. The fifth DB test rejects removal of an intersected window, permits removing an untouched adjacent window and compares the complete surviving block row. CI runs this suite (`npm run test:availability:db`). |
 | DC-010 integration | The last DB test runs classifyTask through the default availability port. A 90-minute goal task five days out starts in Q2 with 120 minutes free. Reserving 60 minutes changes it to Q1 with urgency.capacity_warning. An intervening window creation invalidates the pending save. A fresh read restores Q2. |
 
 ## Limitations and downstream work

@@ -1,8 +1,8 @@
-npm run test:contracts:db
 
 > plan-pal@0.0.0 test:contracts:db
 > node --env-file-if-exists=.env scripts/contracts/test-db.mjs
 
+.env not found. Continuing without it.
 PASS migration applies transactionally on an empty database
 PASS fixtures load two synthetic owners, four quadrants and unresolved/stale data
 PASS Inbox created for both owners and used by title-only inserts
@@ -43,6 +43,3 @@ PASS profile deletion can erase owned rows without preserving an orphan Inbox
 PASS overlap exclusion holds across two concurrent database transactions
 PASS concurrent context writers cannot admit a sixth active goal
 DC-002 database: 39 checks passed; scratch database removed.
-.env not found. Continuing without it.
-
-exit 0

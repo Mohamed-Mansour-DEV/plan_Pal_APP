@@ -1,4 +1,3 @@
-npm run typecheck
 
 > plan-pal@0.0.0 typecheck
 > npm run typecheck --workspaces && tsc --project tsconfig.tests.json
@@ -27,5 +26,3 @@ npm run typecheck
 > @plan-pal/contracts@0.1.0 typecheck
 > node --check src/definitions.mjs && node --check src/semantics.mjs && node --check src/validation.mjs
 
-
-exit 0
