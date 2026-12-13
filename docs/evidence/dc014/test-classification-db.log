@@ -1,0 +1,17 @@
+npm run test:classification:db
+
+> plan-pal@0.0.0 test:classification:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.classification-db.config.ts
+
+
+ RUN  v5.1.0 C:/Users/ardab/Documents/ChatGPT/plan_Pal_APP
+
+
+ Test Files  1 passed (1)
+      Tests  23 passed (23)
+   Start at  13:44:50
+   Duration  50.52s (tests 98%, import 1%, transform 1%)
+
+.env not found. Continuing without it.
+
+exit 0
