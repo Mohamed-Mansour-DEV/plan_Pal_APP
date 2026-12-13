@@ -116,12 +116,29 @@ it('uses the injected local week, profile gap and expiry across DST and excludes
   await task();
   await task();
   const stale = await task();
-  await sql('UPDATE classifications SET stale=true WHERE task_id=$1',[stale.id]);
+  // A stale automatic (policy-managed) result is excluded; a both-locked manual priority is not (see below).
+  await sql(`UPDATE classifications SET stale=true,urgent_lock=false,source='evidence_policy' WHERE task_id=$1`,[stale.id]);
   const p = await db.transaction(client => createProposal(client,a,{},() => new Date('2027-03-14T12:00Z')));
   expect(p.input_versions).toMatchObject({profile:2,context:2});
   expect(p.expires_at).toBe('2027-03-14T12:10:00.000000Z');
   expect(p.placements.map(t => t.start_at)).toEqual(['2027-03-15T02:30:00.000000Z','2027-03-15T03:15:00.000000Z']);
   expect(p.unplaced.map(t => t.reason)).toEqual(['insufficient_contiguous_time','needs_clarification']);
+});
+
+it('keeps planning manual priorities after profile and title edits mark them stale',async () => {
+  await available();
+  const t = await task('Q1');
+  const u = await task('Q1');
+  // Both edits mark the manual rows stale; DC-011 never refreshes manual rows.
+  const me = await request(a,'GET','/me',200);
+  await request(a,'PATCH','/me',200,{expected_version:me.version,planning_gap_minutes:15});
+  await request(a,'PATCH','/tasks/'+u.id,200,{expected_version:u.version,title:'Review again'});
+  const rows = (await sql('SELECT stale,source FROM classifications WHERE task_id = ANY($1) ORDER BY task_id',[[t.id,u.id]])).rows;
+  expect(rows).toEqual([{stale:true,source:'manual'},{stale:true,source:'manual'}]);
+  const p = await propose();
+  expect(p.placements.map(x => x.task_id).sort()).toEqual([t.id,u.id].sort());
+  expect(p.unplaced).toEqual([]);
+  expect(await saved()).toEqual([]);
 });
 
 it('previews only selected unlocked auto replacements and keeps incomplete tasks visible',async () => {

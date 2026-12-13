@@ -31,9 +31,15 @@ export async function createProposal(client: Client, owner: string, data: Reques
   const open = new Set(tasks.map(t => t.id));
   if (replan.some(id => !open.has(id))) throw missing();
 
+  // A quadrant the user set by locking both dimensions does not depend on the
+  // task text or the profile context, so a stale flag or an older context does
+  // not make it outdated. Manual rows are never refreshed by DC-011, so without
+  // this they would stay excluded after any profile or title edit.
   const classifications = await client.query<{ task_id: string; quadrant: Task['quadrant'] }>(`
     SELECT task_id, quadrant FROM classifications
-    WHERE owner_id=$1 AND state='classified' AND NOT stale AND context_version=$2
+    WHERE owner_id=$1 AND state='classified' AND quadrant IS NOT NULL AND (
+      (NOT stale AND context_version=$2)
+      OR (important_lock AND urgent_lock AND important IS NOT NULL AND urgent IS NOT NULL))
     ORDER BY task_id FOR UPDATE`,[owner,profile.context_version]);
   const quadrants = new Map(classifications.rows.map(c => [c.task_id,c.quadrant]));
   const now = clock();
