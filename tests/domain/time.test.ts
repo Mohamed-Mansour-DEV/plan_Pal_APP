@@ -30,3 +30,13 @@ it('computes both week boundaries independently across DST', () => {
     expect(Date.parse(to) - Date.parse(from)).toBe(hours * 3600000);
   }
 });
+
+it('never fails when a local Monday midnight is skipped by a DST gap', () => {
+  // Tehran 2021: Monday 22 March 00:00 (+03:30) jumped to 01:00 (+04:30).
+  expect(localWeekBounds(new Date('2021-03-18T12:00:00Z'),'Asia/Tehran')).toEqual({
+    from:'2021-03-14T20:30:00.000Z', to:'2021-03-21T20:30:00.000Z',
+  });
+  const next = localWeekBounds(new Date('2021-03-24T12:00:00Z'),'Asia/Tehran');
+  expect(next.from).toBe('2021-03-21T20:30:00.000Z');
+  expect(Date.parse(next.to) - Date.parse(next.from)).toBe(167 * 3600000);
+});

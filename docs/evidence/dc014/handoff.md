@@ -15,7 +15,7 @@ Run the commands in verification.json from the repo root. DB suites require a lo
 
 | Requirement | Evidence |
 | --- | --- |
-| UTC and week bounds | tests/domain/time.test.ts checks Istanbul year rollover, microseconds, local Monday and 167/169-hour Berlin weeks. |
+| UTC and week bounds | tests/domain/time.test.ts checks Istanbul year rollover, microseconds, local Monday, 167/169-hour Berlin weeks and a skipped Monday midnight (Tehran, 22 March 2021). A scan of every IANA zone for each week of 2015-2030 produced no failures. |
 | DST clarification | The same suite rejects missing times and requires earlier/later for repeated times in Berlin, New York and Lord Howe. |
 | Half-open ownership and versions | The first availability DB test creates adjacent windows out of order, reads intersecting windows, permits a different owner at the same time, rejects foreign deletion with 404 and stale deletion with 409. |
 | Overlap and validation | The first three DB tests cover sequential and concurrent overlap, one 201 and one 409, authentication, invalid UTC and reversed intervals. |
@@ -26,6 +26,9 @@ Run the commands in verification.json from the repo root. DB suites require a lo
 ## Limitations and downstream work
 
 - ISO Monday midnight is the chosen week boundary. The blueprint does not specify a first weekday. Local helpers reject gaps and require explicit fold choices before submission. Existing routes accept only UTC instants, so callers must resolve local form inputs before sending them. No local-time fields were added.
+- Week bounds never fail: a repeated Monday midnight uses its first occurrence, and a skipped one starts at the first instant after the gap. Only user-entered local times are strict.
+- The strict local-time helper (apps/api/src/modules/domain/time.ts) is not yet called by any route. The classification date resolver (apps/api/src/modules/classification/dates.ts) still resolves gaps and repeated hours itself; this ticket does not change classification behaviour. DC-015 and the UI should use the strict helper for local form input.
+- Shared response formatting (normalizeDates in apps/api/src/modules/domain/http.ts) now passes through strings that already end in Z. Classification timestamps built with utc() are returned as ...SSZ instead of ...SS.000Z, and availability returns microsecond fractions. Both match the DC-002 UTCInstant pattern and all contract tests pass, but timestamp precision differs between endpoints.
 - Schedule endpoints belong to DC-015. Tests seed saved blocks directly in PostgreSQL. Future block writers must take the same owner lock, check containment and advance schedule_version in the transaction. Direct SQL outside that protocol can bypass application checks.
 - Identity and the extraction provider are simulated in the integration suite. No live provider requests were made. Three gated live tests remain skipped. No additional upstream DC-014 suite was supplied.
 - The locked npm install reported nine moderate vulnerabilities and one critical vulnerability, plus an esbuild install-script warning. Dependency remediation requires separate review.

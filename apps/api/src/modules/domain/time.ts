@@ -34,12 +34,39 @@ export function localToUtc(local: string, timezone: string, choice?: 'earlier' |
   return new Date(instant).toISOString().slice(0,19) + (match[3] ?? '.000') + 'Z';
 }
 
+// First instant whose local wall time is at or after `stamp`, when `stamp`
+// itself falls in a skipped interval (DST gap or skipped day).
+function firstInstantAfterGap(stamp: string, timezone: string): string {
+  const clock = wallClock(timezone);
+  const wall = Date.parse(stamp + 'Z');
+  const offset = (t: number) => clock(t) - t;
+  const after = offset(wall + day);
+  // Seconds: before the transition the old offset applies, from it the new one.
+  let lo = Math.floor((wall - after) / 1000);
+  let hi = Math.ceil((wall - offset(wall - day)) / 1000);
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (offset(mid * 1000) === after) hi = mid; else lo = mid;
+  }
+  return new Date(hi * 1000).toISOString().slice(0,19) + '.000Z';
+}
+
 // ISO week, Monday midnight through the following Monday (exclusive).
+// A week boundary never fails: a repeated midnight uses its first occurrence,
+// and a skipped midnight starts at the first instant after the gap.
 export function localWeekBounds(reference: Date, timezone: string) {
   const local = new Date(wallClock(timezone)(reference.getTime()));
   local.setUTCHours(0,0,0,0);
   local.setUTCDate(local.getUTCDate() - (local.getUTCDay() + 6) % 7);
-  const midnight = (days: number) => localToUtc(
-    new Date(local.getTime() + days * day).toISOString().slice(0,16), timezone);
+  const midnight = (days: number) => {
+    const stamp = new Date(local.getTime() + days * day).toISOString().slice(0,16);
+    try {
+      return localToUtc(stamp, timezone, 'earlier');
+    } catch (error) {
+      if (error instanceof RangeError && error.message === 'Nonexistent local time.')
+        return firstInstantAfterGap(stamp + ':00', timezone);
+      throw error;
+    }
+  };
   return { from: midnight(0), to: midnight(7) };
 }
