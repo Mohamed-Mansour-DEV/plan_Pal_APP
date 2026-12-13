@@ -35,9 +35,10 @@ import {
 } from '../classification/policy-service.js';
 import type { ContractUserProfile } from '../classification/contract.js';
 import {
-  readAvailabilitySnapshot, readProfileContext, readReservedBlocks, readTaskForClassification,
+  readProfileContext, readReservedBlocks, readTaskForClassification,
   recordClassificationChange, utc, type ChangeCause,
 } from './classifications.js';
+import { readAvailabilitySnapshot } from './availability.js';
 import { checkVersion, DomainError, lockProfile, missing, route, type Client } from './http.js';
 
 const validation = (message: string) => new DomainError(422, 'VALIDATION_ERROR', message);

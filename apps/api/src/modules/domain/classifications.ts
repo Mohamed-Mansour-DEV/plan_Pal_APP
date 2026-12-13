@@ -10,7 +10,8 @@
  *
  * Every query is owner-scoped and parameterized.
  */
-import type { AvailabilitySnapshot, ReservedBlock } from '@plan-pal/domain/classification';
+import { readAvailabilitySnapshot } from './availability.js';
+import type { ReservedBlock } from '@plan-pal/domain/classification';
 import type { ContractUserProfile } from '../classification/contract.js';
 import type {
   Classification, ClassificationServiceDeps, PolicyInputsRecord, ServiceTask, StoredClassificationState,
@@ -123,27 +124,6 @@ export async function saveInputsFromExtraction(client: Client, owner: string, ta
     JSON.stringify(inputs.open_questions), inputs.refresh_due_at]);
 }
 
-/**
- * Interim read-only adapter for the availability interface agreed with B
- * (getAvailabilitySnapshot(ownerId, fromUtc, toUtc)). It reads the DC-002
- * `availability` table that DC-014 will write. Replace it with DC-014's own
- * module when that merges; the DC-014 integration test is a DC-010 closure gate.
- */
-export async function readAvailabilitySnapshot(client: Client, owner: string, fromUtc: string, toUtc: string): Promise<AvailabilitySnapshot> {
-  const profile = await client.query<{ timezone: string; schedule_version: number }>(
-    'SELECT timezone, schedule_version::float8 AS schedule_version FROM user_profiles WHERE owner_id=$1', [owner]);
-  const { rows } = await client.query<AvailabilitySnapshot['intervals'][number]>(`
-    SELECT id, owner_id, version::float8 AS version, ${utc('start_at')} AS start_at, ${utc('end_at')} AS end_at
-    FROM availability WHERE owner_id=$1 AND start_at < $3::timestamptz AND end_at > $2::timestamptz
-    ORDER BY start_at, id`, [owner, fromUtc, toUtc]);
-  return {
-    owner_id: owner,
-    timezone: profile.rows[0]?.timezone ?? 'UTC',
-    version: profile.rows[0]?.schedule_version ?? 1,
-    intervals: rows,
-  };
-}
-
 /** Saved schedule blocks (never proposals) overlapping the range. */
 export async function readReservedBlocks(client: Client, owner: string, fromUtc: string, toUtc: string): Promise<ReservedBlock[]> {
   const { rows } = await client.query<ReservedBlock>(`
@@ -165,9 +145,7 @@ type PreviousRow = {
  * (flags or locked values) or, when capacity was used, the availability
  * version have changed.
  *
- * The availability version is `user_profiles.schedule_version`, matching the
- * interim `readAvailabilitySnapshot` below; it moves to DC-014's version when
- * DC-014's module replaces that adapter.
+ * The availability version is `user_profiles.schedule_version`, shared with DC-014.
  */
 export async function saveClassification(
   client: Client, owner: string, c: Classification, expectedTaskVersion: number, expectedAvailabilityVersion: number | null = null,

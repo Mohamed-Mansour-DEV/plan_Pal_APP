@@ -7,7 +7,7 @@
  *
  * All collaborators are injected ports, so the service has no hidden I/O:
  *  - availability uses the interface agreed with B on 2026-12-07
- *    (getAvailabilitySnapshot(ownerId, fromUtc, toUtc)); mock until DC-014 merges;
+ *    (getAvailabilitySnapshot(ownerId, fromUtc, toUtc));
  *  - reserved blocks come from saved schedule blocks only (never proposals).
  *
  * Failure handling (Blueprint 4.2): provider refusal/timeout/invalid output

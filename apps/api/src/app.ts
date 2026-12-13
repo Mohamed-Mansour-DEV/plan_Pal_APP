@@ -1,3 +1,4 @@
+import { registerAvailability } from './modules/domain/availability.js';
 import { registerTasks } from './modules/domain/tasks.js';
 import { registerProfiles } from './modules/domain/profiles.js';
 import { registerClassificationLifecycle } from './modules/domain/classification-lifecycle.js';
@@ -12,6 +13,7 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
   const app = Fastify({ logger: false });
   registerIdentity(app, dependencies.identity, dependencies.allowedOrigins ?? [], database);
   registerProfiles(app, database);
+  registerAvailability(app, database);
   registerTasks(app, database);
   registerClassificationLifecycle(app, database);
   app.addHook('onClose', async () => database.close());
