@@ -1,4 +1,4 @@
-npm run test:classification:db
+
 > plan-pal@0.0.0 test:classification:db
 > node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.classification-db.config.ts
 
@@ -6,41 +6,9 @@ npm run test:classification:db
 
  RUN  v5.1.0 <repo>
 
- ✓ tests/classification-db/lifecycle.test.mjs (23 tests) 41473ms
-   ✓ clarification transitions a task into a real quadrant (4)
-     ✓ goal + "no deadline" answers move a needs-clarification task to Q2, with the task updated and versioned 884ms
-     ✓ a deadline answer (local date) makes the clarified task urgent -> Q1 787ms
-     ✓ the user's deadline replaces a conflicting deadline written in the text 1084ms
-     ✓ rejects closed questions, invalid answers, duplicates, stale versions and foreign tasks without changing anything 1798ms
-   ✓ locks survive updates; unlocking restores the policy (4)
-     ✓ locked importance survives a deadline change and a context change 3156ms
-     ✓ return to automatic: unlocking importance restores the policy decision 426ms
-     ✓ a quadrant sets and locks both dimensions (source manual); unlocking one hands it back to the policy 862ms
-     ✓ rejects contradictory or empty priority changes 977ms
-   ✓ time-based refresh (3)
-     ✓ an approaching deadline changes urgency, with a visible explanation and history record 2150ms
-     ✓ opening the task list refreshes due classifications first, so the quadrant filter is current 1278ms
-     ✓ a refresh that changes nothing writes no history; a task that is not due is not touched 1229ms
-   ✓ the calendar never moves because the quadrant changed (1)
-     ✓ a saved block keeps its times and version through priority, clarification, edits and refreshes 3321ms
-   ✓ bounded history (1)
-     ✓ keeps at most 20 change records per task, newest first 6198ms
-   ✓ evidence and plans (3)
-     ✓ a text edit marks the evidence outdated: no deterministic refresh until a new extraction 2114ms
-     ✓ a text edit on a needs-clarification task marks it stale too 1232ms
-     ✓ a hand-prioritised task (no provider extraction) stays manual and never calls a provider 623ms
-   ✓ review PR #16: after a text edit, the old classification never looks current (3)
-     ✓ a priority lock applies at once but keeps the classification stale until DC-010 classifies the new text 2457ms
-     ✓ clarify after a text edit is rejected (409) and changes nothing; the old questions are cleared 1450ms
-     ✓ a hand-prioritised task is unaffected: its result never depended on extracted evidence 825ms
-   ✓ concurrency (4)
-     ✓ two priority changes with the same version: exactly one wins 1033ms
-     ✓ a clarification racing a task edit with the same version: exactly one wins 839ms
-     ✓ the daily refresh racing a user lock never loses the lock 4244ms
-     ✓ a provider result that finishes after the user changed the priority is discarded (stale) 914ms
 
  Test Files  1 passed (1)
       Tests  23 passed (23)
-   Start at  17:04:02
-   Duration  42.55s (tests 98%, import 1%, transform 1%)
-exit 0
+   Start at  17:19:52
+   Duration  41.14s (tests 98%, import 1%)
+

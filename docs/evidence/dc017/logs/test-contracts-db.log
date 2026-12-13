@@ -1,4 +1,4 @@
-npm run test:contracts:db
+
 > plan-pal@0.0.0 test:contracts:db
 > node --env-file-if-exists=.env scripts/contracts/test-db.mjs
 
@@ -43,4 +43,3 @@ PASS profile deletion can erase owned rows without preserving an orphan Inbox
 PASS overlap exclusion holds across two concurrent database transactions
 PASS concurrent context writers cannot admit a sixth active goal
 DC-002 database: 39 checks passed; scratch database removed.
-exit 0

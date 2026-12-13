@@ -4,7 +4,7 @@ Group B implementation by one Codex session. Group A reviews. Dependency DC-016 
 
 ## Behavior
 
-POST /api/v1/plans/{id}/apply uses DC-002 PlanApply and returns 200 AppliedPlan with the saved blocks and schedule version. The route transaction takes the profile lock, checks owner/key replay first, then checks the owned proposal and expected version, membership, profile/context/schedule versions, the complete open task set and versions, and every recorded availability ID/version. New windows are covered by the schedule version. It locks open tasks and eligible classifications in DC-016 order. It checks expiry after these reads, before writing.
+POST /api/v1/plans/{id}/apply uses DC-002 PlanApply and returns 200 AppliedPlan with the saved blocks and schedule version. The route transaction takes the profile lock, checks owner/key replay first, then checks the owned proposal, expected version and expiry, then membership, profile/context/schedule versions, the complete open task set and versions, and every recorded availability ID/version. New windows are covered by the schedule version. It locks open tasks and eligible classifications in DC-016 order.
 
 The service processes selected placements in proposal order. Each write follows a priority and start-time check, DC-015 duration, availability, overlap and deadline checks, and a gap check within the containing window. Later checks see earlier writes. Only unlocked auto rows can be updated. Replacements keep their IDs and advance their block version. Any failure rolls back the whole transaction. Nonempty selections advance schedule_version once.
 
@@ -27,11 +27,14 @@ Numbers follow [the verbose run](logs/test-apply-db.log).
 | 14–16 | Two sessions queue on the owner lock for each race. Identical retries share a result, distinct keys have one winner, and manual versus automatic yields one manual block or both automatic blocks. |
 | 17 | A larger gap rejects the second placement and rolls back the first. |
 | 18 | Empty selection replays without a schedule bump. |
-| 19 | A passed start fails even before expiry. |
+| 19 | A start earlier than the proposal's generation time fails even before expiry. |
+| 20 | With the real clock, a plan-now preview whose first start equals its generation time applies. |
+| 21 | An expired proposal with a stale dependency returns EXPIRED_PROPOSAL. |
 
 ## Decisions for shared review
 
 - DC-002 has no classification version or stored quadrant toggles. Apply uses DC-016 eligibility and requires the selected task's current quadrant to match the deterministic prefix of its saved explanation. Both locks still override stale/context flags. Same-quadrant policy changes are invisible. Confirm with Group A and DC-011. If explanation formatting changes, provide structured priority metadata or update the check together.
 - Confirm treating selection as a set and an empty selection as a successful recorded no-op. DC-002 permits an empty array. A changed open task set invalidates the preview even when the changed task is unselected.
-- Confirm rejecting starts in the past. A preview starting exactly at generation time can require deselecting that slot or choosing a later range. The service checks the clock once before the batch. DC-016 window boundaries reset gaps.
+- Starts are checked against the proposal's `created_at`, not the apply clock. DC-016 places the first block at generation time, so a clock check would reject every plan-now preview. The 10-minute TTL bounds how far a saved start can lag behind the clock. DC-016 window boundaries reset gaps.
+- A classification change on an unselected task is not detected, because automated reclassification does not bump the task version. Detecting it needs a classification version from DC-011/DC-016.
 - Writers must follow the owner-lock and version protocol. The suite uses disposable local PostgreSQL databases and simulated verified identities. Large-batch throughput and live provider behavior were outside scope.

@@ -1,4 +1,4 @@
-npm test
+
 > plan-pal@0.0.0 pretest
 > npm run build --workspace @plan-pal/api
 
@@ -16,57 +16,17 @@ npm test
 
 
 > plan-pal@0.0.0 test
-> vitest run e s t
+> vitest run
 
 
  RUN  v5.1.0 <repo>
 
- ✓ tests/integration/classification/policy-service.test.ts (29 tests) 84ms
- ✓ tests/domain/classification/policy-rules.test.ts (113 tests) 55ms
- ✓ tests/integration/classification/acceptance.test.ts (40 tests) 64ms
- ✓ tests/integration/classification/re-review-findings.test.ts (34 tests) 68ms
- ✓ tests/integration/classification/consequence-timing.test.ts (23 tests) 55ms
- ✓ tests/integration/classification/review-findings.test.ts (19 tests) 35ms
- ✓ tests/integration/classification/follow-up-findings.test.ts (25 tests) 57ms
- ✓ tests/integration/classification/contract.test.ts (10 tests) 52ms
- ✓ tests/domain/classification/lifecycle-rules.test.ts (25 tests) 30ms
- ✓ tests/domain/classification/invariants.test.ts (11 tests) 7415ms
-   ✓ Section 4 invariants hold for 3000 generated inputs (11)
-     ✓ quadrant is set exactly when both dimensions are known, and matches 4.5 780ms
-     ✓ Q4 only with an explicit 'not important' AND an explicit 'not urgent' basis (never from missing input) 823ms
-     ✓ every unresolved dimension asks at least one targeted question 863ms
-     ✓ a user lock with a value always wins 753ms
-     ✓ an open timing question never coexists with a decided urgency, unless the user locked urgency 645ms
-     ✓ a verified consequence within 48h is never ignored: urgency is never false unless locked 624ms
-     ✓ a consequence with unknown timing never makes the task 'not urgent', unless locked 742ms
-     ✓ never invents a deadline 980ms
-     ✓ DC-002 bounds hold: explanation, unique reason codes, unique evidence refs 866ms
-     ✓ is deterministic and does not mutate its input 334ms
- ✓ packages/domain/planner/planner.test.mjs (7 tests) 21ms
- ✓ tests/integration/classification/provider-and-schema.test.ts (15 tests) 38ms
- ✓ tests/domain/classification/reference-examples.test.ts (6 tests) 19ms
- ✓ tests/foundation/matrix.test.ts (10 tests) 5ms
- ✓ tests/foundation/web-shell.test.ts (12 tests) 7ms
- ✓ tests/integration/classification/lock-order.test.ts (2 tests) 9ms
- ✓ tests/integration/classification/durations-and-contract-inputs.test.ts (23 tests) 18ms
- ✓ tests/integration/classification/dates.test.ts (42 tests) 35ms
- ✓ tests/foundation/startup.test.ts (2 tests) 1209ms
-   ✓ starts the built API and serves liveness while an unavailable database keeps readiness false 728ms
-   ✓ the built process fails on missing environment configuration without printing secrets 480ms
- ✓ tests/domain/time.test.ts (10 tests) 47ms
- ✓ tests/domain/classification/capacity.test.ts (6 tests) 4ms
- ✓ tests/foundation/api.test.ts (5 tests) 132ms
- ✓ tests/foundation/database-safety.test.ts (4 tests) 243ms
- ✓ tests/foundation/config.test.ts (11 tests) 8ms
- ↓ tests/evaluation/classification/live.test.ts (3 tests | 3 skipped)
- ✓ tests/foundation/matrix-labels.test.ts (3 tests) 4ms
 
  Test Files  25 passed | 1 skipped (26)
       Tests  487 passed | 3 skipped (490)
-   Start at  17:02:05
-   Duration  18.52s (tests 68%, import 26%, transform 5%, worker 1%)
+   Start at  17:17:55
+   Duration  17.84s (tests 70%, import 27%, transform 2%, worker 1%)
 
-     Import  86 modules were evaluated 143 times · 3.72s total, 26% of tracked time
-             ~1.48s faster with isolate: false — shared modules are evaluated once per worker instead of once per file
-             learn more: https://vitest.dev/guide/improving-performance#test-isolation
-exit 0
+    Isolate  26 workers spawned · ~160ms startup each (spawn + environment, per file)
+             at least ~3.99s faster with isolate: false — reuses workers across files instead of one per file
+

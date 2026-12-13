@@ -1,4 +1,4 @@
-npm run test:planner:db
+
 > plan-pal@0.0.0 test:planner:db
 > node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.planner-db.config.ts
 
@@ -6,17 +6,9 @@ npm run test:planner:db
 
  RUN  v5.1.0 <repo>
 
- ✓ tests/planner-db/planner.test.mjs (7 tests) 16207ms
-   ✓ stores exact input versions, ten-minute TTL, protected blocks and repeatable placements without schedule writes 2456ms
-   ✓ rejects unauthenticated, foreign and invalid range requests without a proposal 1655ms
-   ✓ provides fresh snapshots after priority and availability changes and leaves stale proposals intact 2410ms
-   ✓ uses the injected local week, profile gap and expiry across DST and excludes stale priorities 2656ms
-   ✓ keeps planning manual priorities after profile and title edits mark them stale 2400ms
-   ✓ previews only selected unlocked auto replacements and keeps incomplete tasks visible 2287ms
-   ✓ serializes concurrent previews with availability creation as complete before or after snapshots 1489ms
 
  Test Files  1 passed (1)
       Tests  7 passed (7)
-   Start at  17:03:15
-   Duration  17.10s (tests 96%, import 2%, transform 2%)
-exit 0
+   Start at  17:19:08
+   Duration  16.53s (tests 97%, import 2%, transform 1%)
+
