@@ -1,0 +1,14 @@
+> plan-pal@0.0.0 test:availability:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.availability-db.config.ts
+
+.env not found. Continuing without it.
+
+ RUN  v5.1.0 <repo>
+
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  14:59:29
+   Duration  9.37s (tests 91%, import 5%, transform 3%)
+
+Exit code 0
