@@ -1,0 +1,33 @@
+npm run test:apply:db -- --reporter=verbose
+> plan-pal@0.0.0 test:apply:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.apply-db.config.ts --reporter=verbose
+
+.env not found. Continuing without it.
+
+ RUN  v5.1.0 <repo>
+
+ ✓ tests/apply-db/apply.test.mjs > returns persisted IDs and replays a canonical selection even after expiry 2707ms
+ ✓ tests/apply-db/apply.test.mjs > rejects key reuse across selections, versions and proposals 2839ms
+ ✓ tests/apply-db/apply.test.mjs > checks ownership, schema, membership and proposal version before saving only the selection 2222ms
+ ✓ tests/apply-db/apply.test.mjs > rejects at the exact TTL boundary with an injected clock 1826ms
+ ✓ tests/apply-db/apply.test.mjs > rejects an isolated stale window version dependency 1807ms
+ ✓ tests/apply-db/apply.test.mjs > rejects an isolated stale removed window dependency 1859ms
+ ✓ tests/apply-db/apply.test.mjs > rejects an isolated stale task dependency 1818ms
+ ✓ tests/apply-db/apply.test.mjs > rejects an isolated stale profile dependency 1807ms
+ ✓ tests/apply-db/apply.test.mjs > rejects an isolated stale context dependency 1815ms
+ ✓ tests/apply-db/apply.test.mjs > rejects an isolated stale schedule dependency 2031ms
+ ✓ tests/apply-db/apply.test.mjs > rolls back the first write when the second deadline fails and leaves the key usable 2106ms
+ ✓ tests/apply-db/apply.test.mjs > detects classification-only quadrant changes and accepts stale fully locked priorities 2061ms
+ ✓ tests/apply-db/apply.test.mjs > moves only selected unlocked auto blocks and protects manual and locked rows 2272ms
+ ✓ tests/apply-db/apply.test.mjs > serializes concurrent retries to one durable batch 1951ms
+ ✓ tests/apply-db/apply.test.mjs > allows only one competing application with different keys 1880ms
+ ✓ tests/apply-db/apply.test.mjs > serializes an overlapping manual write against the entire batch 2080ms
+ ✓ tests/apply-db/apply.test.mjs > rechecks the current gap between selected placements even without a version bump 1812ms
+ ✓ tests/apply-db/apply.test.mjs > records an empty selection as a replayable no-op 2108ms
+ ✓ tests/apply-db/apply.test.mjs > rejects a passed start during the ten-minute preview lifetime 1883ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  17:02:34
+   Duration  40.50s (tests 99%, import 1%)
+exit 0

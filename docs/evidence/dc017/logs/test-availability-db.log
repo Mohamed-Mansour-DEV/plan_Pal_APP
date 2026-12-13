@@ -1,0 +1,19 @@
+npm run test:availability:db
+> plan-pal@0.0.0 test:availability:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.availability-db.config.ts
+
+.env not found. Continuing without it.
+
+ RUN  v5.1.0 <repo>
+
+ ✓ tests/availability-db/availability.test.mjs (6 tests) 7262ms
+   ✓ isolates owners, lists intersecting half-open windows and versions successful mutations only 1236ms
+   ✓ preserves availability and task instants after timezone changes and validates 31 local days 1235ms
+   ✓ keeps a saved block and its containing window while allowing adjacent deletion 1163ms
+   ✓ DC-010 classifies against actual DC-014 capacity and subtracts saved blocks 1731ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  17:03:53
+   Duration  8.31s (tests 89%, import 6%, transform 5%)
+exit 0

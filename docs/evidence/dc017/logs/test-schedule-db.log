@@ -1,0 +1,22 @@
+npm run test:schedule:db
+> plan-pal@0.0.0 test:schedule:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.schedule-db.config.ts
+
+.env not found. Continuing without it.
+
+ RUN  v5.1.0 <repo>
+
+ ✓ tests/schedule-db/schedule.test.mjs (7 tests) 15963ms
+   ✓ serializes overlapping creates and moves and allows exact adjacency 1803ms
+   ✓ rolls back failed moves and resizes byte for byte and commits valid duration changes together 3258ms
+   ✓ requires explicit late acknowledgment without bypassing availability or overlap 3061ms
+   ✓ a resize racing a new block in the same slot: exactly one wins, never an overlap 1039ms
+   ✓ rejects foreign resources and stale task, schedule and block versions, unschedules without deleting 2439ms
+   ✓ retains the exact block on completion and reopening and deletes both atomically 1778ms
+   ✓ invalidates an in-flight classification when the schedule changes 977ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  17:03:33
+   Duration  17.05s (tests 95%, import 3%, transform 2%)
+exit 0

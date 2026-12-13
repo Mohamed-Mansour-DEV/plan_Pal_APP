@@ -1,0 +1,23 @@
+npm run test:tasks:db
+> plan-pal@0.0.0 test:tasks:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.tasks-db.config.ts
+
+.env not found. Continuing without it.
+
+ RUN  v5.1.0 <repo>
+
+ ✓ tests/tasks-db/tasks.test.mjs (8 tests) 10418ms
+   ✓ runs real task CRUD with isolation, stable paging and no paid job 1646ms
+   ✓ atomically reassigns an owned list and preserves Inbox 1453ms
+   ✓ rejects version-only edits, null task lists, and invalid page sizes 811ms
+   ✓ rejects a goal from another account on create and edit 1255ms
+   ✓ accepts only one of two concurrent edits with the same version 689ms
+   ✓ versions list reorder and archive, and rejects reassignment to a stale or archived list 2428ms
+   ✓ uses the persisted Inbox and cascades an existing schedule row with task deletion 851ms
+   ✓ can list and open a legacy task without an existing classification 416ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  17:04:45
+   Duration  11.33s (tests 93%, import 4%, transform 3%)
+exit 0
