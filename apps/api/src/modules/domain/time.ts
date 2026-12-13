@@ -31,7 +31,8 @@ export function localToUtc(local: string, timezone: string, choice?: 'earlier' |
   if (candidates.length > 1 && choice !== 'earlier' && choice !== 'later')
     throw new RangeError('Ambiguous local time. Choose earlier or later.');
   const instant = candidates[choice === 'later' ? candidates.length - 1 : 0]!;
-  return new Date(instant).toISOString().slice(0,19) + (match[3] ?? '.000') + 'Z';
+  // At least millisecond precision (".5" -> ".500"); microseconds are kept.
+  return new Date(instant).toISOString().slice(0,19) + (match[3] ?? '.').padEnd(4, '0') + 'Z';
 }
 
 // First instant whose local wall time is at or after `stamp`, when `stamp`

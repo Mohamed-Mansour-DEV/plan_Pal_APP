@@ -3,6 +3,8 @@ import { localToUtc, localWeekBounds } from '../../apps/api/src/modules/domain/t
 
 it('resolves Istanbul task times and preserves fractional seconds', () => {
   expect(localToUtc('2026-01-01T01:15:10.123456','Europe/Istanbul')).toBe('2025-12-31T22:15:10.123456Z');
+  expect(localToUtc('2026-01-01T01:15:10.5','Europe/Istanbul')).toBe('2025-12-31T22:15:10.500Z');
+  expect(localToUtc('2026-01-01T01:15','Europe/Istanbul')).toBe('2025-12-31T22:15:00.000Z');
   expect(localWeekBounds(new Date('2026-01-04T21:00:00Z'),'Europe/Istanbul')).toEqual({
     from:'2026-01-04T21:00:00.000Z', to:'2026-01-11T21:00:00.000Z',
   });

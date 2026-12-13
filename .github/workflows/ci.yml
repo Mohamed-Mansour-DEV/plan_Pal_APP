@@ -60,6 +60,8 @@ jobs:
         run: npm run test:classification:db
       - name: Run the DC-011 classification refresh job once
         run: npm run jobs:classification:refresh
+      - name: Verify DC-014 availability overlap, ownership, block safety and DC-010 integration
+        run: npm run test:availability:db
       - name: Verify DC-003 owner boundaries on isolated PostgreSQL
         run: npm run test:identity:db
       - name: Verify DC-002 migrations and invariants on an isolated database
