@@ -1,3 +1,4 @@
+
 > plan-pal@0.0.0 test:planner:db
 > node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.planner-db.config.ts
 
@@ -7,6 +8,7 @@
 
 
  Test Files  1 passed (1)
-      Tests  6 passed (6)
-   Start at  16:20:25
-   Duration  14.99s (tests 95%, import 3%, transform 2%)
+      Tests  7 passed (7)
+   Start at  16:32:34
+   Duration  16.82s (tests 97%, import 3%, transform 1%)
+

@@ -16,14 +16,14 @@ Run the recorded commands at the repository root with a loopback PostgreSQL conn
 | Behavior | Evidence |
 | --- | --- |
 | Stable output and first fit | Domain fixtures 1-2 compare serialized bytes, including reversed input and the quadrant, deadline, creation and ID sort. With a ten-minute gap, protected blocks at 08:40-09:10 and 10:00-11:00 yield 30-minute starts at 08:00, 09:20 and 11:10 UTC, all at microsecond 1. |
-| Explanations and scope | Fixture 3 checks missing priority, missing duration and each independent opt-in. DB tests 3-5 cover omitted Q4, a stale automatic priority, missing duration, unclassified tasks and lack of windows. DB test 5 also shows that a manual priority (both dimensions locked) is still planned after a profile edit and a title edit mark it stale. |
+| Explanations and scope | Fixture 3 checks missing priority, missing duration and each independent opt-in. DB tests 3, 4 and 6 cover omitted Q4, a stale automatic priority, missing duration, unclassified tasks and lack of windows. DB test 5 also shows that a manual priority (both dimensions locked) is still planned after a profile edit and a title edit mark it stale. |
 | Feasibility | Fixtures 4-5 cover touching windows, clipped ranges, zero and nonzero gaps, past time, exact deadline equality and a miss by one microsecond. Fixture 7 and DB test 4 exercise the New York spring transition and Monday boundary. |
-| Preservation and selection | Fixtures 1 and 6 cover locked auto, unlocked manual, default preservation and moves. DB tests 1 and 5 compare entire stored block rows and preview only selected unlocked auto changes. |
-| Ownership, expiry and snapshots | DB tests 1-4 verify persisted inputs, clock, TTL, authentication, foreign IDs, malformed requests and immutable old snapshots after task and schedule changes. Test 6 queues two previews and an availability write behind the same owner lock and accepts either coherent snapshot. |
+| Preservation and selection | Fixtures 1 and 6 cover locked auto, unlocked manual, default preservation and moves. DB tests 1 and 6 compare entire stored block rows and preview only selected unlocked auto changes. |
+| Ownership, expiry and snapshots | DB tests 1-4 verify persisted inputs, clock, TTL, authentication, foreign IDs, malformed requests and immutable old snapshots after task and schedule changes. Test 7 queues two previews and an availability write behind the same owner lock and accepts either coherent snapshot. |
 
 ## Results
 
-All eleven commands exited 0. npm ci --no-fund --no-audit installed 261 packages and warned about the esbuild install script. Lint, typecheck and build passed. npm test passed 487 tests including seven planner fixtures. Three optional real-provider demos were skipped. The PostgreSQL suites passed 6 planner, 7 schedule, 6 availability, 23 classification and 8 task tests. DC-002 passed 39 database checks. Its generated evidence file was restored after the run.
+All eleven commands exited 0 (rerun at the commit in verification.json after the independent review; npm ci was not repeated). npm ci --no-fund --no-audit installed 261 packages and warned about the esbuild install script. Lint, typecheck and build passed. npm test passed 487 tests including seven planner fixtures. Three optional real-provider demos were skipped. The PostgreSQL suites passed 7 planner, 7 schedule, 6 availability, 23 classification and 8 task tests. DC-002 passed 39 database checks. Its generated evidence file was restored after the run.
 
 ## Open shared decisions and limitations
 

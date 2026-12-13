@@ -1,3 +1,4 @@
+
 > plan-pal@0.0.0 pretest
 > npm run build --workspace @plan-pal/api
 
@@ -23,8 +24,9 @@
 
  Test Files  25 passed | 1 skipped (26)
       Tests  487 passed | 3 skipped (490)
-   Start at  16:19:56
-   Duration  20.05s (tests 70%, import 24%, transform 5%, worker 1%)
+   Start at  16:32:07
+   Duration  18.09s (tests 71%, import 26%, transform 2%, worker 1%)
 
-    Isolate  26 workers spawned · ~154ms startup each (spawn + environment, per file)
-             at least ~3.85s faster with isolate: false — reuses workers across files instead of one per file
+    Isolate  26 workers spawned · ~155ms startup each (spawn + environment, per file)
+             at least ~3.87s faster with isolate: false — reuses workers across files instead of one per file
+

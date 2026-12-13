@@ -1,3 +1,4 @@
+
 > plan-pal@0.0.0 test:contracts:db
 > node --env-file-if-exists=.env scripts/contracts/test-db.mjs
 

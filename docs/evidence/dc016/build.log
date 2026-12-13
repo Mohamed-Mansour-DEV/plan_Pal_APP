@@ -1,3 +1,4 @@
+
 > plan-pal@0.0.0 build
 > npm run build --workspaces
 
@@ -21,7 +22,7 @@
 > @plan-pal/web@0.0.0 build
 > tsc --project tsconfig.json && vite build
 
-vite v8.3.5 building client environment for production...
+[36mvite v8.3.5 [32mbuilding client environment for production...[36m[39m
 transforming...
 ✓ 138 modules transformed.
 rendering chunks...
@@ -30,7 +31,7 @@ dist/index.html                   0.40 kB │ gzip:   0.27 kB
 dist/assets/index-BaLx7MOd.css   19.92 kB │ gzip:   4.19 kB
 dist/assets/index-D1cZ7IiU.js   335.05 kB │ gzip: 104.16 kB
 
-✓ built in 207ms
+[32m✓ built in 216ms[39m
 
 > @plan-pal/contracts@0.1.0 build
 > node ../../scripts/contracts/build.mjs

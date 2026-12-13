@@ -1,3 +1,4 @@
+
 > plan-pal@0.0.0 test:availability:db
 > node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.availability-db.config.ts
 
@@ -8,5 +9,6 @@
 
  Test Files  1 passed (1)
       Tests  6 passed (6)
-   Start at  16:21:00
-   Duration  8.17s (tests 89%, import 6%, transform 4%)
+   Start at  16:33:10
+   Duration  7.93s (tests 91%, import 6%, transform 2%)
+

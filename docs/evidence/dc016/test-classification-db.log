@@ -1,3 +1,4 @@
+
 > plan-pal@0.0.0 test:classification:db
 > node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.classification-db.config.ts
 
@@ -8,5 +9,6 @@
 
  Test Files  1 passed (1)
       Tests  23 passed (23)
-   Start at  16:21:09
-   Duration  44.09s (tests 98%, import 1%, transform 1%)
+   Start at  16:33:19
+   Duration  41.39s (tests 99%, import 1%)
+
