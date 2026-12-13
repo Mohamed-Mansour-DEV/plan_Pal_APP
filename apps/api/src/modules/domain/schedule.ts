@@ -7,7 +7,7 @@ type Versions = { expected_version: number; expected_schedule_version: number };
 type Placement = { start_at: string; end_at: string; expected_task_version: number; late_acknowledged?: boolean };
 type Create = Placement & { task_id: string; expected_schedule_version: number };
 type Patch = Versions & Partial<Placement> & { expected_task_version: number; locked?: boolean };
-const fields = `${intervalFields},task_id,source,locked`;
+export const blockFields = `${intervalFields},task_id,source,locked`;
 const conflict = (message: string) => new DomainError(409,'TIME_CONFLICT',message);
 
 // The caller holds the profile and task locks. Use PostgreSQL instants throughout,
@@ -46,7 +46,7 @@ export async function createBlock(client: Client, owner: string, data: Create) {
   const { rows } = await client.query(`
     INSERT INTO schedule_blocks(owner_id,task_id,start_at,end_at,source,locked)
     VALUES ($1,$2,$3,$4,'manual',true) ON CONFLICT (task_id) DO NOTHING
-    RETURNING ${fields}`,[owner,data.task_id,data.start_at,data.end_at]);
+    RETURNING ${blockFields}`,[owner,data.task_id,data.start_at,data.end_at]);
   if (!rows[0]) throw conflict('The task already has a block.');
   await advanceSchedule(client,owner);
   return rows[0];
@@ -70,7 +70,7 @@ export async function patchBlock(client: Client, owner: string, id: string, data
   const { rows } = await client.query(`
     UPDATE schedule_blocks SET start_at=COALESCE($3,start_at),end_at=COALESCE($4,end_at),
       locked=COALESCE($5,locked),source=CASE WHEN $3::timestamptz IS NULL THEN source ELSE 'manual' END,version=version+1
-    WHERE owner_id=$1 AND id=$2 RETURNING ${fields}`,[owner,id,data.start_at,data.end_at,data.locked]);
+    WHERE owner_id=$1 AND id=$2 RETURNING ${blockFields}`,[owner,id,data.start_at,data.end_at,data.locked]);
   await advanceSchedule(client,owner);
   return rows[0];
 }
@@ -83,7 +83,7 @@ export async function deleteBlock(client: Client, owner: string, id: string, dat
 
 // Called after the task update but before classification refresh in the same transaction.
 export async function resizeBlock(client: Client, owner: string, taskId: string) {
-  const { rows } = await client.query(`SELECT ${fields} FROM schedule_blocks WHERE owner_id=$1 AND task_id=$2`,[owner,taskId]);
+  const { rows } = await client.query(`SELECT ${blockFields} FROM schedule_blocks WHERE owner_id=$1 AND task_id=$2`,[owner,taskId]);
   if (!rows[0]) return;
   await validatePlacement(client,owner,taskId,rows[0].start_at,null);
   await client.query(`
@@ -98,7 +98,7 @@ export function registerSchedule(app: FastifyInstance, db: DatabaseDependency) {
     const { rows } = await client.query(`
       SELECT COALESCE((SELECT schedule_version FROM user_profiles WHERE owner_id=$1),1)::float8 AS schedule_version,
         ARRAY(SELECT row_to_json(b) FROM (
-          SELECT ${fields} FROM schedule_blocks WHERE owner_id=$1
+          SELECT ${blockFields} FROM schedule_blocks WHERE owner_id=$1
             AND tstzrange(start_at,end_at,'[)') && tstzrange($2,$3,'[)') ORDER BY start_at,id
         ) b) AS items`,[owner,from,to]);
     return rows[0];

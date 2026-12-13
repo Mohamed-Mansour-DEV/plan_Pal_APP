@@ -62,6 +62,8 @@ jobs:
         run: npm run jobs:classification:refresh
       - name: Verify DC-014 availability overlap, ownership, block safety and DC-010 integration
         run: npm run test:availability:db
+      - name: Verify DC-015 transactional manual scheduling and concurrency
+        run: npm run test:schedule:db
       - name: Verify DC-003 owner boundaries on isolated PostgreSQL
         run: npm run test:identity:db
       - name: Verify DC-002 migrations and invariants on an isolated database

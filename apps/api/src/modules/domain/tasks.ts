@@ -1,4 +1,4 @@
-import { resizeBlock } from './schedule.js';
+import { blockFields, resizeBlock } from './schedule.js';
 import { advanceSchedule } from './availability.js';
 import type { FastifyInstance } from 'fastify';
 import type { DatabaseDependency } from '../../database.js';
@@ -109,7 +109,7 @@ export function registerTasks(app: FastifyInstance, db: DatabaseDependency) {
     await refreshIfDue(client, owner, id, new Date(), 'access_refresh');
     const { rows } = await client.query(`
       SELECT to_jsonb(c)-'owner_id' AS classification,
-        (SELECT to_jsonb(b) FROM schedule_blocks b WHERE b.owner_id=$1 AND b.task_id=$2) AS block
+        (SELECT row_to_json(b) FROM (SELECT ${blockFields} FROM schedule_blocks WHERE owner_id=$1 AND task_id=$2) b) AS block
       FROM classifications c WHERE owner_id=$1 AND task_id=$2`, [owner,id]);
     return { task: await task(client,owner,id), ...rows[0] };
   });
