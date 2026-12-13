@@ -83,9 +83,16 @@ export async function deleteBlock(client: Client, owner: string, id: string, dat
 
 // Called after the task update but before classification refresh in the same transaction.
 export async function resizeBlock(client: Client, owner: string, taskId: string) {
-  const { rows } = await client.query(`SELECT ${blockFields} FROM schedule_blocks WHERE owner_id=$1 AND task_id=$2`,[owner,taskId]);
+  // TaskPatch has no acknowledgment field. A block that already ended after the
+  // deadline was acknowledged when it was placed; resizing it without moving its
+  // end later (for example shortening it) needs no new acknowledgment.
+  const { rows } = await client.query(`
+    SELECT b.start_at::text AS start_at, b.end_at > t.due_at
+        AND b.start_at + t.duration_minutes * interval '1 minute' <= b.end_at AS acknowledged
+    FROM schedule_blocks b JOIN tasks t ON t.owner_id=b.owner_id AND t.id=b.task_id
+    WHERE b.owner_id=$1 AND b.task_id=$2`,[owner,taskId]);
   if (!rows[0]) return;
-  await validatePlacement(client,owner,taskId,rows[0].start_at,null);
+  await validatePlacement(client,owner,taskId,rows[0].start_at,null,rows[0].acknowledged === true);
   await client.query(`
     UPDATE schedule_blocks b SET end_at=b.start_at+t.duration_minutes * interval '1 minute',version=b.version+1
     FROM tasks t WHERE t.owner_id=$1 AND t.id=$2 AND b.owner_id=t.owner_id AND b.task_id=t.id`,[owner,taskId]);

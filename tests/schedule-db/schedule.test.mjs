@@ -70,7 +70,7 @@ const snapshot = async id => (await sql(`
   WHERE t.id=$1`,[id])).rows;
 
 // Hold the same owner row until two distinct PostgreSQL sessions are waiting.
-async function race(start) {
+async function race(start, code = 'VERSION_CONFLICT') {
   let pending;
   await db.transaction(async client => {
     await client.query('SELECT 1 FROM user_profiles WHERE owner_id=$1 FOR UPDATE',[a]);
@@ -85,7 +85,7 @@ async function race(start) {
     throw new Error('Two concurrent owner lock waiters required');
   });
   const responses = await pending;
-  expect(responses.find(r => r.statusCode===409)?.json().error.code).toBe('VERSION_CONFLICT');
+  expect(responses.find(r => r.statusCode===409)?.json().error.code).toBe(code);
   return responses.map(r => r.statusCode).sort();
 }
 
@@ -117,9 +117,15 @@ it('rolls back failed moves and resizes byte for byte and commits valid duration
   await book(await task(),slot(11,'09:00','10:00'));
   const before = await snapshot(t.id);
   expect(before).toHaveLength(1);
-  for (const interval of [slot(11,'08:30','09:30'),slot(11,'11:30','12:30'),slot(11,'10:00','10:45')]) {
+  // Each rejection must come from the rule it targets, so one rule cannot hide another.
+  for (const [interval,reason] of [
+    [slot(11,'08:30','09:30'),/overlaps another task/],
+    [slot(11,'11:30','12:30'),/inside one availability window/],
+    [slot(11,'09:30','10:30'),/inside one availability window/],
+    [slot(11,'10:00','10:45'),/duration matching/],
+  ]) {
     const error = await request(a,'PATCH','/schedule/'+block.id,409,move(block,await version(),interval));
-    expect(error.error.code).toBe('TIME_CONFLICT');
+    expect(error.error).toMatchObject({ code:'TIME_CONFLICT',message:expect.stringMatching(reason) });
     expect(await snapshot(t.id)).toEqual(before);
   }
   await book(t,slot(11,'10:00','11:00'),409);
@@ -149,6 +155,29 @@ it('requires explicit late acknowledgment without bypassing availability or over
   await book(t,{ ...late,late_acknowledged:true });
   await book(await task(),{ ...late,late_acknowledged:true },409);
   await book(await task(),{ ...slot(12,'17:30','18:30'),late_acknowledged:true },409);
+  // An acknowledged late block can be shortened through task PATCH (no acknowledgment field there),
+  // but not extended past its acknowledged end.
+  const shortened = await request(a,'PATCH','/tasks/'+t.id,200,{ expected_version:1,duration_minutes:30 });
+  expect((await page(12)).items.find(b => b.task_id===t.id)).toMatchObject({ start_at:at(12,'09:00'),end_at:at(12,'09:30') });
+  const longer = await request(a,'PATCH','/tasks/'+t.id,409,{ expected_version:shortened.version,duration_minutes:90 });
+  expect(longer.error.message).toMatch(/Acknowledge scheduling after the deadline/);
+});
+
+it('rechecks intervals under the owner lock when a resize races a new block',async () => {
+  await windowFor(25,'08:00','12:00');
+  const x = await task();
+  await book(x,slot(25,'08:00','09:00'));
+  const y = await task();
+  const v = await version();
+  const statuses = await race(() => [
+    send(a,'PATCH','/tasks/'+x.id,{ expected_version:x.version,duration_minutes:120 }),
+    send(a,'POST','/schedule',payload(y,slot(25,'09:00','10:00'),v)),
+  ],'TIME_CONFLICT');
+  expect(statuses[1]).toBe(409);
+  expect([200,201]).toContain(statuses[0]);
+  expect(await version()).toBe(v+1);
+  const { items } = await page(13);
+  for (let i = 1; i < items.length; i++) expect(Date.parse(items[i].start_at)).toBeGreaterThanOrEqual(Date.parse(items[i-1].end_at));
 });
 
 it('rejects foreign resources and stale task, schedule and block versions, unschedules without deleting',async () => {
