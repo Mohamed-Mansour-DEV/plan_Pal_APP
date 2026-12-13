@@ -64,6 +64,8 @@ jobs:
         run: npm run test:availability:db
       - name: Verify DC-015 transactional manual scheduling and concurrency
         run: npm run test:schedule:db
+      - name: Verify DC-016 proposals and version snapshots
+        run: npm run test:planner:db
       - name: Verify DC-003 owner boundaries on isolated PostgreSQL
         run: npm run test:identity:db
       - name: Verify DC-002 migrations and invariants on an isolated database
