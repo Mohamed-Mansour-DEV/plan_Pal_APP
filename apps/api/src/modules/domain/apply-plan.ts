@@ -8,7 +8,7 @@ import { blockFields, validatePlacement } from './schedule.js';
 export type PlanApply = { expected_version: number; selected_placement_ids: string[]; idempotency_key: string };
 type Version = { id: string; version: number };
 type Proposal = {
-  version: string; expires_at: Date; placements: ReturnType<typeof plan>['placements'];
+  version: string; created_at: Date; expires_at: Date; placements: ReturnType<typeof plan>['placements'];
   input_versions: { profile: number; context: number; schedule: number; tasks: Version[]; availability: Version[] };
 };
 const outdated = (reason: string) => new DomainError(409,'STALE_PROPOSAL',reason + ' Generate a new plan.');
@@ -74,16 +74,15 @@ export async function applyPlan(client: Client, owner: string, id: string, data:
   }
 
   const proposal = (await client.query<Proposal>(`
-    SELECT version,expires_at,input_versions,placements FROM plan_proposals
+    SELECT version,created_at,expires_at,input_versions,placements FROM plan_proposals
     WHERE owner_id=$1 AND id=$2 FOR UPDATE`,[owner,proposalId])).rows[0];
   if (!proposal) throw missing();
   checkVersion(proposal.version,data.expected_version);
+  if (proposal.expires_at <= clock()) throw new DomainError(409,'EXPIRED_PROPOSAL','Plan expired. Generate a new plan.');
   const placements = proposal.placements.filter(p => selected.has(p.id));
   if (placements.length !== selected.size) throw invalid();
   const snapshot = proposal.input_versions;
   const { versions, quadrants } = await checkInputs(client,owner,profile,snapshot);
-  const now = clock();
-  if (proposal.expires_at <= now) throw new DomainError(409,'EXPIRED_PROPOSAL','Plan expired. Generate a new plan.');
 
   const blocks: Block[] = [];
   for (const p of placements) {
@@ -92,7 +91,8 @@ export async function applyPlan(client: Client, owner: string, id: string, data:
     if (!versions.has(p.task_id) || !quadrant || !p.explanation.startsWith(quadrant + ':')) {
       throw outdated('Task priority changed.');
     }
-    if (Date.parse(p.start_at) < now.getTime()) throw outdated('A selected start time has passed.');
+    // A plan-now preview starts at generation time; the ten-minute TTL bounds how far it can lag.
+    if (Date.parse(p.start_at) < proposal.created_at.getTime()) throw outdated('A selected start is before the plan.');
     blocks.push(await savePlacement(client,owner,p,profile.planning_gap_minutes));
   }
   if (blocks.length) await advanceSchedule(client,owner);

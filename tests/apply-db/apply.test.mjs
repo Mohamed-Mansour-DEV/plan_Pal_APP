@@ -252,10 +252,30 @@ it('records an empty selection as a replayable no-op',async () => {
   expect(await state()).toEqual({version:2,records:1});
 });
 
-it('rejects a passed start during the ten-minute preview lifetime',async () => {
+it('rejects a start earlier than the proposal generation time',async () => {
   const p = await batch();
   await sql(`UPDATE plan_proposals SET created_at=$2,expires_at=$2::timestamptz + interval '10 minutes'
-    WHERE id=$1`,[p.id,at('07:59')]);
-  await expect(timed(p,at('08:01'))).rejects.toMatchObject({status:409,code:'STALE_PROPOSAL'});
+    WHERE id=$1`,[p.id,at('08:01')]);
+  await expect(timed(p,at('08:02'))).rejects.toMatchObject({status:409,code:'STALE_PROPOSAL'});
   await untouched();
+});
+
+it('applies a plan-now preview whose first start is the generation time',async () => {
+  const iso = ms => new Date(Math.floor(ms / 60000) * 60000).toISOString();
+  const now = Date.now();
+  const window = {start_at:iso(now - 3600000),end_at:iso(now + 3 * 3600000)};
+  await request(a,'POST','/availability',201,window);
+  await task();
+  const p = await request(a,'POST','/plans',200,{from:window.start_at,to:window.end_at});
+  expect(p.placements).toHaveLength(1);
+  expect(Date.parse(p.placements[0].start_at)).toBeLessThanOrEqual(Date.now());
+  const result = await apply(p);
+  expect(result.blocks).toHaveLength(1);
+  expect(await state()).toEqual({version:3,records:1});
+});
+
+it('reports expiry before a stale dependency',async () => {
+  const p = await batch();
+  await sql('UPDATE user_profiles SET version=version+1 WHERE owner_id=$1',[a]);
+  await expect(timed(p,p.expires_at)).rejects.toMatchObject({status:409,code:'EXPIRED_PROPOSAL'});
 });
