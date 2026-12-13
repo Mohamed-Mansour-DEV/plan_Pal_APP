@@ -1,3 +1,4 @@
+
 > plan-pal@0.0.0 pretest
 > npm run build --workspace @plan-pal/api
 
@@ -15,7 +16,7 @@
 
 
 > plan-pal@0.0.0 test
-> vitest run e s t
+> vitest run
 
 
  RUN  v5.1.0 <repo>
@@ -23,11 +24,10 @@
 
  Test Files  24 passed | 1 skipped (25)
       Tests  480 passed | 3 skipped (483)
-   Start at  15:00:16
-   Duration  14.79s (tests 65%, import 32%, transform 2%, worker 1%)
+   Start at  15:15:19
+   Duration  16.60s (tests 63%, import 30%, transform 5%, worker 1%)
 
-     Import  81 modules were evaluated 107 times · 3.58s total, 32% of tracked time
-             ~870ms faster with isolate: false — shared modules are evaluated once per worker instead of once per file
+     Import  81 modules were evaluated 104 times · 3.86s total, 30% of tracked time
+             ~853ms faster with isolate: false — shared modules are evaluated once per worker instead of once per file
              learn more: https://vitest.dev/guide/improving-performance#test-isolation
 
-Exit code 0

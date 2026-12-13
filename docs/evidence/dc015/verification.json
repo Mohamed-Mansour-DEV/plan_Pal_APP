@@ -3,7 +3,7 @@
   "date": "2026-12-13",
   "branch": "arda-dc-015",
   "base": "0cb23ddd067637b7b396b89033b9277f8c51eb60",
-  "tested": "661915d801f1a9a35fbf98e00221f7392465d28d",
+  "tested": "00106848fb6cac2d33cc3805b851716338b86250",
   "runtime": {
     "node": "v24.21.0",
     "npm": "11.19.0",
@@ -18,7 +18,7 @@
     {
       "command": "npm run test:schedule:db",
       "exit": 0,
-      "result": "6 passed (6)",
+      "result": "7 passed (7)",
       "log": "test-schedule-db.log"
     },
     {
