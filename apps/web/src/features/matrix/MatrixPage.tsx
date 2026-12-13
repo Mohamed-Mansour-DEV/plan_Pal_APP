@@ -16,6 +16,7 @@ import {
   type Quadrant,
   type TaskStatus,
 } from './model';
+import { explanationLabel } from './labels';
 import './matrix.css';
 
 type TaskPage = { items: Array<{ id: string }>; nextCursor: string | null };
@@ -114,14 +115,8 @@ export function MatrixPage() {
     <article className="matrix-row" key={item.task.id}>
       <Link className="matrix-row-title" to={`/tasks/${item.task.id}`}>{item.task.title}</Link>
       {item.task.status === 'completed' && <span className="pp-tag pp-tag--unknown">Completed</span>}
-      {item.classification.source === 'evidence_policy' && item.classification.explanation && (
-        <p className="matrix-context">
-          {item.classification.state === 'classified'
-            ? 'Paid contextual assignment'
-            : item.classification.state === 'failed'
-              ? 'Automated classification failed'
-              : 'Classification note'}: {item.classification.explanation}
-        </p>
+      {explanationLabel(item.classification) && item.classification.explanation && (
+        <p className="matrix-context">{explanationLabel(item.classification)}: {item.classification.explanation}</p>
       )}
       <label className="matrix-control">
         <span>Move to</span>

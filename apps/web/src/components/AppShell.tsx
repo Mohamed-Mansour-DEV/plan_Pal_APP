@@ -111,7 +111,8 @@ export function AppShell() {
   const api = useMemo<ShellApi>(() => ({ openAddTask: () => setAddOpen(true), notify }), [notify]);
   const createTask = async (title: string, due: string | null) => {
     const body: { title: string; due_at?: string } = { title };
-    if (due) body.due_at = new Date(`${due}T00:00:00`).toISOString();
+    // Team rule (DC-009, DC-011): a date without a time means the end of the local day.
+    if (due) body.due_at = new Date(`${due}T23:59:59`).toISOString();
     await account.request('/api/v1/tasks', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
