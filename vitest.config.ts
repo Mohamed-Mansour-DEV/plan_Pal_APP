@@ -7,6 +7,7 @@ export default defineConfig({
   },
   test: {
     include: [
+      'packages/domain/planner/**/*.test.mjs',
       'tests/foundation/**/*.test.ts',
       'tests/integration/classification/**/*.test.ts',
       'tests/evaluation/classification/**/*.ts',

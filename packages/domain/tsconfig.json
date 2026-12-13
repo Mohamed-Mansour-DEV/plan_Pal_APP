@@ -9,5 +9,5 @@
     "types": [],
     "noEmitOnError": true
   },
-  "include": ["classification/**/*.ts"]
+  "include": ["classification/**/*.ts", "planner/index.ts"]
 }
