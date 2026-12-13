@@ -70,7 +70,7 @@ const snapshot = async id => (await sql(`
   WHERE t.id=$1`,[id])).rows;
 
 // Hold the same owner row until two distinct PostgreSQL sessions are waiting.
-async function race(start, code = 'VERSION_CONFLICT') {
+async function race(start, codes = ['VERSION_CONFLICT']) {
   let pending;
   await db.transaction(async client => {
     await client.query('SELECT 1 FROM user_profiles WHERE owner_id=$1 FOR UPDATE',[a]);
@@ -85,7 +85,7 @@ async function race(start, code = 'VERSION_CONFLICT') {
     throw new Error('Two concurrent owner lock waiters required');
   });
   const responses = await pending;
-  expect(responses.find(r => r.statusCode===409)?.json().error.code).toBe(code);
+  expect(codes).toContain(responses.find(r => r.statusCode===409)?.json().error.code);
   return responses.map(r => r.statusCode).sort();
 }
 
@@ -163,7 +163,7 @@ it('requires explicit late acknowledgment without bypassing availability or over
   expect(longer.error.message).toMatch(/Acknowledge scheduling after the deadline/);
 });
 
-it('rechecks intervals under the owner lock when a resize races a new block',async () => {
+it('a resize racing a new block in the same slot: exactly one wins, never an overlap',async () => {
   await windowFor(25,'08:00','12:00');
   const x = await task();
   await book(x,slot(25,'08:00','09:00'));
@@ -172,7 +172,9 @@ it('rechecks intervals under the owner lock when a resize races a new block',asy
   const statuses = await race(() => [
     send(a,'PATCH','/tasks/'+x.id,{ expected_version:x.version,duration_minutes:120 }),
     send(a,'POST','/schedule',payload(y,slot(25,'09:00','10:00'),v)),
-  ],'TIME_CONFLICT');
+  // Resize first: the create's schedule version is stale (VERSION_CONFLICT).
+  // Create first: the resize fails the interval recheck under the lock (TIME_CONFLICT).
+  ],['VERSION_CONFLICT','TIME_CONFLICT']);
   expect(statuses[1]).toBe(409);
   expect([200,201]).toContain(statuses[0]);
   expect(await version()).toBe(v+1);

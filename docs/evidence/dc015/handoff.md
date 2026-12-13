@@ -20,7 +20,7 @@ Use the repo root and a loopback DATABASE_URL with permission to create disposab
 | 4. Ownership and versions | Foreign task and block writes return 404. Other owners cannot list the block. Stale task, schedule and block predicates return 409. Unlocking and unscheduling advance versions and the task survives. |
 | 5. History and deletion | Completion and reopening preserve the exact block. An injected task deletion failure rolls back block removal and the version bump. Successful deletion removes both. |
 | 6. Classification | A block committed between the capacity read and classification save causes a stale outcome. |
-| 7. Resize race | A task duration change that extends a block races a new block in the freed slot, both waiting on the owner lock. Exactly one succeeds, the other gets TIME_CONFLICT from the interval recheck, and the schedule version advances once. |
+| 7. Resize race | A task duration change that extends a block races a new block in the freed slot, both waiting on the owner lock. Exactly one succeeds and the schedule version advances once. If the resize runs first, the create's schedule version is stale (VERSION_CONFLICT); if the create runs first, the resize fails the interval recheck under the lock (TIME_CONFLICT). Blocks never overlap. |
 
 All commands in verification.json exited 0. The main suite passed 480 tests with 3 skipped. PostgreSQL passed 6 scheduling, 6 availability, 23 classification, 8 task and 39 contract checks. Logs use <repo> for the checkout. The DC-002 generated database report was restored. The initial failure-injection fixture had invalid SQL quoting, corrected before the final run.
 
