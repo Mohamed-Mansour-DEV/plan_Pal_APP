@@ -1,0 +1,84 @@
+{
+  "task": "SCRUM-21 / DC-015",
+  "date": "2026-12-13",
+  "branch": "arda-dc-015",
+  "base": "0cb23ddd067637b7b396b89033b9277f8c51eb60",
+  "tested": "00106848fb6cac2d33cc3805b851716338b86250",
+  "runtime": {
+    "node": "v24.21.0",
+    "npm": "11.19.0",
+    "database": "loopback PostgreSQL, disposable databases"
+  },
+  "checks": [
+    {
+      "command": "npm ci --no-progress --loglevel=error",
+      "exit": 0,
+      "result": "261 packages added, 266 audited, 9 moderate and 1 critical vulnerabilities (setup before implementation)"
+    },
+    {
+      "command": "npm run test:schedule:db",
+      "exit": 0,
+      "result": "7 passed (7)",
+      "log": "test-schedule-db.log"
+    },
+    {
+      "command": "npm run lint",
+      "exit": 0,
+      "result": "passed",
+      "log": "lint.log"
+    },
+    {
+      "command": "npm run typecheck",
+      "exit": 0,
+      "result": "passed",
+      "log": "typecheck.log"
+    },
+    {
+      "command": "npm test",
+      "exit": 0,
+      "result": "480 passed | 3 skipped (483)",
+      "log": "test.log"
+    },
+    {
+      "command": "npm run build",
+      "exit": 0,
+      "result": "passed",
+      "log": "build.log"
+    },
+    {
+      "command": "npm run test:availability:db",
+      "exit": 0,
+      "result": "6 passed (6)",
+      "log": "test-availability-db.log"
+    },
+    {
+      "command": "npm run test:classification:db",
+      "exit": 0,
+      "result": "23 passed (23)",
+      "log": "test-classification-db.log"
+    },
+    {
+      "command": "npm run test:tasks:db",
+      "exit": 0,
+      "result": "8 passed (8)",
+      "log": "test-tasks-db.log"
+    },
+    {
+      "command": "npm run test:contracts:db",
+      "exit": 0,
+      "result": "39 checks passed; scratch database removed.",
+      "log": "test-contracts-db.log"
+    }
+  ],
+  "changed": [
+    ".github/workflows/ci.yml",
+    "apps/api/src/app.ts",
+    "apps/api/src/modules/domain/availability.ts",
+    "apps/api/src/modules/domain/http.ts",
+    "apps/api/src/modules/domain/schedule.ts",
+    "apps/api/src/modules/domain/tasks.ts",
+    "package.json",
+    "tests/schedule-db/schedule.test.mjs",
+    "vitest.schedule-db.config.ts"
+  ]
+}
