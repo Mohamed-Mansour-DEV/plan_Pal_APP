@@ -36,7 +36,7 @@ export function route(app: FastifyInstance, db: DatabaseDependency,
 ) {
   app.route({ method, url: '/api/v1' + path, async handler(request, reply) {
     const query = { ...request.query as Record<string, unknown> };
-    for (const name of ['limit', 'expected_version', 'expected_target_version']) {
+    for (const name of ['limit', 'expected_version', 'expected_target_version', 'expected_schedule_version']) {
       const value = query[name];
       if (typeof value === 'string' && /^\d+$/.test(value)) query[name] = Number(value);
     }
@@ -57,8 +57,8 @@ export function route(app: FastifyInstance, db: DatabaseDependency,
 
 export async function lockProfile(client: Client, owner: string) {
   await client.query('INSERT INTO user_profiles(owner_id) VALUES ($1) ON CONFLICT DO NOTHING', [owner]);
-  const { rows } = await client.query<{ version: string; context_version: string }>(
-    'SELECT version, context_version FROM user_profiles WHERE owner_id=$1 FOR UPDATE', [owner]);
+  const { rows } = await client.query<{ version: string; context_version: string; schedule_version: string }>(
+    'SELECT version, context_version, schedule_version FROM user_profiles WHERE owner_id=$1 FOR UPDATE', [owner]);
   return rows[0]!;
 }
 

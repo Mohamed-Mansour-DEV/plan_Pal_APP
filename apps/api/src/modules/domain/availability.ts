@@ -4,7 +4,7 @@ import type { DatabaseDependency } from '../../database.js';
 import { checkVersion, DomainError, lockProfile, missing, route, type Client } from './http.js';
 
 const conflict = () => new DomainError(409, 'TIME_CONFLICT', 'Availability conflicts with a window or saved block.');
-const fields = `id, owner_id, version::float8 AS version,
+export const intervalFields = `id, owner_id, version::float8 AS version,
   to_char(start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS start_at,
   to_char(end_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS end_at`;
 
@@ -13,7 +13,7 @@ export async function readAvailabilitySnapshot(client: Client, owner: string, fr
   const { rows } = await client.query<AvailabilitySnapshot>(`
     SELECT owner_id, timezone, schedule_version::float8 AS version,
       ARRAY(SELECT row_to_json(w) FROM (
-        SELECT ${fields} FROM availability
+        SELECT ${intervalFields} FROM availability
         WHERE owner_id=$1 AND tstzrange(start_at,end_at,'[)') && tstzrange($2,$3,'[)')
         ORDER BY start_at,id
       ) w) AS intervals
@@ -21,7 +21,7 @@ export async function readAvailabilitySnapshot(client: Client, owner: string, fr
   return rows[0] ?? { owner_id: owner, timezone: 'UTC', version: 1, intervals: [] };
 }
 
-async function changed(client: Client, owner: string) {
+export async function advanceSchedule(client: Client, owner: string) {
   await client.query('UPDATE user_profiles SET schedule_version=schedule_version+1 WHERE owner_id=$1', [owner]);
 }
 
@@ -30,11 +30,7 @@ export function registerAvailability(app: FastifyInstance, db: DatabaseDependenc
     const { from,to } = req.query as { from: string; to: string };
     const snapshot = await readAvailabilitySnapshot(client,owner,from,to);
     return { items: snapshot.intervals };
-  }, async (client,owner) => {
-    const { rows } = await client.query<{ timezone: string }>(
-      'SELECT timezone FROM user_profiles WHERE owner_id=$1 FOR SHARE', [owner]);
-    return rows[0] ?? { timezone: 'UTC' };
-  });
+  }, rangeContext);
 
   route(app,db,'POST','/availability','createAvailability',201,async (client,owner,req) => {
     const { start_at,end_at } = req.body as { start_at: string; end_at: string };
@@ -43,8 +39,8 @@ export function registerAvailability(app: FastifyInstance, db: DatabaseDependenc
       // DC-002's exclusion constraint arbitrates even concurrent inserts.
       const { rows } = await client.query(`
         INSERT INTO availability(owner_id,start_at,end_at) VALUES ($1,$2,$3)
-        RETURNING ${fields}`, [owner,start_at,end_at]);
-      await changed(client,owner);
+        RETURNING ${intervalFields}`, [owner,start_at,end_at]);
+      await advanceSchedule(client,owner);
       return rows[0];
     } catch (error) {
       if (error instanceof Error && 'code' in error && error.code === '23P01') throw conflict();
@@ -65,6 +61,12 @@ export function registerAvailability(app: FastifyInstance, db: DatabaseDependenc
     checkVersion(rows[0].version,expected_version);
     if (rows[0].occupied) throw conflict();
     await client.query('DELETE FROM availability WHERE owner_id=$1 AND id=$2', [owner,id]);
-    await changed(client,owner);
+    await advanceSchedule(client,owner);
   });
+}
+
+export async function rangeContext(client: Client, owner: string) {
+  const { rows } = await client.query<{ timezone: string }>(
+    'SELECT timezone FROM user_profiles WHERE owner_id=$1 FOR SHARE', [owner]);
+  return rows[0] ?? { timezone: 'UTC' };
 }

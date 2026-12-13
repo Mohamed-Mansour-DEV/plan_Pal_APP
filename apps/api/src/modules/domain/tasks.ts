@@ -1,3 +1,5 @@
+import { resizeBlock } from './schedule.js';
+import { advanceSchedule } from './availability.js';
 import type { FastifyInstance } from 'fastify';
 import type { DatabaseDependency } from '../../database.js';
 import { checkVersion, invalid, lockProfile, missing, route, type Client } from './http.js';
@@ -51,6 +53,9 @@ export async function patchTask(client: Client, owner: string, id: string, data:
   if (data.status === 'completed' && before.status !== 'completed') assignments.push('completed_at=now()');
   if (data.status === 'open') assignments.push('completed_at=NULL');
   await client.query(`UPDATE tasks SET ${assignments.join(',')},version=version+1,updated_at=now() WHERE owner_id=$1 AND id=$2`, [owner,id,...values]);
+  if (Object.hasOwn(data,'duration_minutes') && data.duration_minutes !== before.duration_minutes) {
+    await resizeBlock(client,owner,id);
+  }
   if (['title','notes','due_at','goal_id','consequence','duration_minutes'].some(field => Object.hasOwn(data,field))) {
     await client.query("UPDATE classifications SET stale=true WHERE owner_id=$1 AND task_id=$2 AND state='classified'", [owner,id]);
   }
@@ -114,6 +119,8 @@ export function registerTasks(app: FastifyInstance, db: DatabaseDependency) {
     const { id } = req.params as { id:string };
     await lockProfile(client,owner);
     checkVersion((await row(client,'tasks',owner,id)).version,Number((req.query as Fields).expected_version));
+    const removed = await client.query('DELETE FROM schedule_blocks WHERE owner_id=$1 AND task_id=$2',[owner,id]);
+    if (removed.rowCount) await advanceSchedule(client,owner);
     await client.query('DELETE FROM tasks WHERE owner_id=$1 AND id=$2',[owner,id]);
   });
   route(app,db,'GET','/lists','listLists',200,async (client,owner) => {
