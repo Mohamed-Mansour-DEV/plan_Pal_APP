@@ -9,6 +9,10 @@
     "typecheck": "tsc --project tsconfig.json --noEmit"
   },
   "exports": {
+    "./planner": {
+      "types": "./dist/planner/index.d.ts",
+      "default": "./dist/planner/index.js"
+    },
     "./classification": {
       "types": "./dist/classification/index.d.ts",
       "default": "./dist/classification/index.js"

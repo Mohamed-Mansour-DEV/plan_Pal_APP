@@ -1,12 +1,13 @@
-import { fileURLToPath } from 'node:url';
+import { domainAliases } from './vitest.domain.js';
 import { defineConfig } from 'vitest/config';
 export default defineConfig({
   resolve: {
     // Tests use the DC-010 policy source directly (no build step needed).
-    alias: { '@plan-pal/domain/classification': fileURLToPath(new URL('./packages/domain/classification/index.ts', import.meta.url)) },
+    alias: domainAliases,
   },
   test: {
     include: [
+      'packages/domain/planner/**/*.test.mjs',
       'tests/foundation/**/*.test.ts',
       'tests/integration/classification/**/*.test.ts',
       'tests/evaluation/classification/**/*.ts',

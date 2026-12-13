@@ -1,0 +1,103 @@
+{
+  "task": "SCRUM-22 / DC-016",
+  "date": "2026-12-13",
+  "branch": "arda-dc-016",
+  "base": "56dd05939de11ec85dc6c6de400c3f59057a48b9",
+  "tested": "88855f35a60bd14ca1d57d62bec27c6a53794fa0",
+  "runtime": {
+    "node": "v24.21.0",
+    "database": "loopback PostgreSQL, disposable databases",
+    "npm": "11.19.0"
+  },
+  "changed": [
+    ".github/workflows/ci.yml",
+    "apps/api/src/app.ts",
+    "apps/api/src/modules/domain/plans.ts",
+    "apps/api/src/modules/domain/schedule.ts",
+    "package.json",
+    "packages/domain/package.json",
+    "packages/domain/planner/index.ts",
+    "packages/domain/planner/planner.test.mjs",
+    "packages/domain/tsconfig.json",
+    "tests/planner-db/planner.test.mjs",
+    "vitest.availability-db.config.ts",
+    "vitest.classification-db.config.ts",
+    "vitest.config.ts",
+    "vitest.domain.ts",
+    "vitest.identity-db.config.ts",
+    "vitest.identity.config.ts",
+    "vitest.integration.config.ts",
+    "vitest.planner-db.config.ts",
+    "vitest.profile-db.config.ts",
+    "vitest.schedule-db.config.ts",
+    "vitest.tasks-db.config.ts"
+  ],
+  "checks": [
+    {
+      "command": "npm ci --no-fund --no-audit",
+      "log": "ci.log",
+      "exit": 0,
+      "result": "261 packages added, npm warned about the esbuild install script"
+    },
+    {
+      "command": "npm run lint",
+      "log": "lint.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run typecheck",
+      "log": "typecheck.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm test",
+      "log": "test.log",
+      "exit": 0,
+      "result": "487 passed | 3 skipped (490)"
+    },
+    {
+      "command": "npm run build",
+      "log": "build.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:planner:db",
+      "log": "test-planner-db.log",
+      "exit": 0,
+      "result": "7 passed (7)"
+    },
+    {
+      "command": "npm run test:schedule:db",
+      "log": "test-schedule-db.log",
+      "exit": 0,
+      "result": "7 passed (7)"
+    },
+    {
+      "command": "npm run test:availability:db",
+      "log": "test-availability-db.log",
+      "exit": 0,
+      "result": "6 passed (6)"
+    },
+    {
+      "command": "npm run test:classification:db",
+      "log": "test-classification-db.log",
+      "exit": 0,
+      "result": "23 passed (23)"
+    },
+    {
+      "command": "npm run test:tasks:db",
+      "log": "test-tasks-db.log",
+      "exit": 0,
+      "result": "8 passed (8)"
+    },
+    {
+      "command": "npm run test:contracts:db",
+      "log": "test-contracts-db.log",
+      "exit": 0,
+      "result": "39 checks passed; scratch database removed."
+    }
+  ]
+}

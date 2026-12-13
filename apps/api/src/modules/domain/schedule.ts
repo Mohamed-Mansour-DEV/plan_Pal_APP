@@ -12,7 +12,7 @@ const conflict = (message: string) => new DomainError(409,'TIME_CONFLICT',messag
 
 // The caller holds the profile and task locks. Use PostgreSQL instants throughout,
 // including deadline comparisons and resizing, to retain microsecond precision.
-async function validatePlacement(client: Client, owner: string, taskId: string,
+export async function validatePlacement(client: Client, owner: string, taskId: string,
   start: string, end: string | null, acknowledged = false) {
   const { rows } = await client.query(`
     WITH candidate AS (
