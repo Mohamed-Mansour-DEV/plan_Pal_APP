@@ -2,7 +2,7 @@ import type { Task } from '@plan-pal/domain/planner';
 import { lockProfile, type Client } from './http.js';
 
 type Version = { id: string; version: number };
-const utc = (field: string) => `to_char(${field} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+export const utc = (field: string) => `to_char(${field} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 // Take the write lock before timezone validation. Upgrading concurrent FOR SHARE
 // locks afterwards could deadlock two requests for the same owner.
@@ -33,4 +33,3 @@ export async function lockQuadrants(client: Client, owner: string, context: stri
     ORDER BY task_id FOR UPDATE`,[owner,context]);
   return new Map(classifications.rows.map(c => [c.task_id,c.quadrant]));
 }
-

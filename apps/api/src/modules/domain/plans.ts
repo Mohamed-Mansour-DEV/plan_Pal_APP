@@ -4,14 +4,13 @@ import type { DatabaseDependency } from '../../database.js';
 import { readAvailabilitySnapshot } from './availability.js';
 import { missing, route, type Client } from './http.js';
 import { blockFields, validatePlacement } from './schedule.js';
-import { lockOpenTasks, lockQuadrants, profileForPlan } from './plan-inputs.js';
+import { lockOpenTasks, lockQuadrants, profileForPlan, utc } from './plan-inputs.js';
 import { applyPlan, type PlanApply } from './apply-plan.js';
 import { localWeekBounds } from './time.js';
 
 type Request = Options & { from?: string; to?: string };
 type Version = { id: string; version: number };
 const entity = ({ id,version }: Version) => ({ id,version });
-const utc = (field: string) => `to_char(${field} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 // Caller supplies a transaction and a DC-002 validated request.
 export async function createProposal(client: Client, owner: string, data: Request, clock = () => new Date()) {
