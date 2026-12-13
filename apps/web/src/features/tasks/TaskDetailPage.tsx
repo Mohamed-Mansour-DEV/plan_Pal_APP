@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Banner, EmptyState, LoadingRows } from '../../components/Parts';
 import { useIdentity } from '../identity/IdentityContext';
+import { sourceLabel } from '../matrix/labels';
 import { QUADRANT_LABELS, type Quadrant } from '../matrix/model';
 
 type TaskDetail = {
@@ -14,6 +15,8 @@ type TaskDetail = {
   };
   classification: {
     state: 'manual_required' | 'pending' | 'classified' | 'needs_clarification' | 'failed';
+    important_lock: boolean;
+    urgent_lock: boolean;
     quadrant: Quadrant | null;
     source: 'manual' | 'evidence_policy' | null;
     explanation: string;
@@ -53,16 +56,14 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
       <dt>Priority</dt>
       <dd>{classification.quadrant ? QUADRANT_LABELS[classification.quadrant] : 'Needs clarification'}</dd>
       <dt>Priority source</dt>
-      <dd>{classification.source === 'evidence_policy'
-        ? classification.state === 'classified' ? 'Paid contextual assignment' : classification.state === 'failed' ? 'Automated classification failed' : 'Contextual classification'
-        : classification.source === 'manual' ? 'Manual' : 'Not assigned'}</dd>
+      <dd>{sourceLabel(classification)}</dd>
       {classification.explanation && <>
         <dt>Reason</dt>
         <dd>{classification.explanation}</dd>
       </>}
       {item.due_at && <>
         <dt>Due</dt>
-        <dd><time dateTime={item.due_at}>{item.due_at}</time></dd>
+        <dd><time dateTime={item.due_at}>{new Date(item.due_at).toLocaleString()}</time></dd>
       </>}
       {item.duration_minutes !== null && <>
         <dt>Duration</dt>
