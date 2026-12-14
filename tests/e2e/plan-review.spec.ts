@@ -286,7 +286,13 @@ test('the review works from the keyboard and on a phone', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: /Proposed changes/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  if (screenshotDirectory) await page.screenshot({ path: path.join(screenshotDirectory, 'dc-019-review-390.png'), fullPage: true });
+  if (screenshotDirectory) {
+    for (const width of [768, 1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await page.screenshot({ path: path.join(screenshotDirectory, `dc-019-review-${width}.png`), fullPage: true });
+    }
+  }
   await page.getByRole('checkbox', { name: 'Include Read chapter' }).focus();
   await page.keyboard.press('Space');
   await expect(page.getByRole('checkbox', { name: 'Include Read chapter' })).not.toBeChecked();

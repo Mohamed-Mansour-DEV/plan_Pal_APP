@@ -2,6 +2,18 @@
 
 Group A implementation (Ahmet). Reviewer: Group C. Depends on DC-016 (planner API, on main), DC-017 (on main) and DC-018 (PR #22, not merged yet). This branch is stacked on `ahmet-dc-018`. Frontend only: no API, migration or contract change. Commands and the blob SHA of every changed file are in [verification.json](verification.json); raw output is in `logs/`.
 
+## Follow-up to the Group C review of DC-018 (PR #22, 14 Dec)
+
+The two blocking points raised on DC-018 apply here too, so they are closed for DC-019 as well:
+
+| Point | Answer for DC-019 |
+| --- | --- |
+| Proof on the real API and database, not only the stand-in | New `tests/e2e/plan-review-live.spec.ts` runs `/plan` against the **built API server** and **PostgreSQL** (shared `tests/e2e/live-stack.ts`, from DC-018). Generate leaves `schedule_blocks` empty; with one placement deselected, Apply saves exactly that one block (`source = auto`, unlocked) at the time the success list shows; it shows as "Automatic" on `/schedule` after a reload and the deselected task is still waiting. Then availability is changed through the API after a new plan was made: the real API refuses Apply, the page says nothing was saved, `schedule_blocks` is unchanged, and a fresh plan applies. Every plan response is checked against DC-002. Part of `npm run test:e2e`, so CI runs it. |
+| Screenshots | `screenshots/dc-019-review-390.png`, `-768.png`, `-1440.png`, `dc-019-applied-1440.png`, and one per live step (`dc-019-live-1-preview`, `-2-applied`, `-3-stale`). |
+| Evidence on Node 22 / Playwright 1.66 | Re-run on Node 24.21.0 and Playwright 1.65.0 with the repository's own scripts. |
+
+This branch also carries the DC-018 follow-up through merges of `ahmet-dc-018` (no rebase, so nothing is force-pushed).
+
 ## Behavior
 
 `/plan` (was an empty placeholder; the Schedule page's "Build schedule" already links here) is the plan review.
@@ -22,24 +34,27 @@ Group A implementation (Ahmet). Reviewer: Group C. Depends on DC-016 (planner AP
 - `apps/web/src/features/plan/` — `PlanReviewPage.tsx`, `review.ts` (pure logic), `plan.css`.
 - `apps/web/src/features/RoutePage.tsx` — `/plan` renders the review.
 - `apps/web/src/features/planner/PlannerPage.tsx` — `loadTasks` is exported and also returns each task's quadrant (for the "include Q3/Q4" fix). The planner page itself is unchanged.
-- `tests/foundation/plan-review.test.ts`, `tests/e2e/plan-review.spec.ts`.
+- `tests/foundation/plan-review.test.ts`, `tests/e2e/plan-review.spec.ts` (now also writes the 768 and 1440 px preview screenshots).
+- `tests/e2e/plan-review-live.spec.ts` — the real API and database run. Skipped locally when `DATABASE_URL` is not set; in CI a missing database fails it.
+- `docs/evidence/dc019/screenshots/` — the seven screenshots above.
 
 ## Evidence
 
 | Check | Result |
 | --- | --- |
+| Real API and database (`plan-review-live.spec.ts`) | pass. See the follow-up table above. |
+| Whole repository (Node 24.21.0) | `npm run build`, `npm run typecheck`, `npm run lint` clean; `npm test` 512 passed, 3 skipped (the live AI provider test); `npm run test:e2e` 28 passed; `test:planner:db` 7 and `test:apply:db` 21 passed. |
 | Unit tests (7 new) | pass: range bounds, reason text, add/move rows and summary, unplaced fixes without upsell, warnings, stale handling, idempotency keys. |
-| E2E, 7 new tests | pass: generate saves nothing and selected apply persists (also seen on `/schedule`); unplaced and excluded tasks stay visible and Q3 can be included; discard changes nothing; stale proposal keeps the schedule and a fresh plan applies; move preview and manual block never moved; lost answer retried without double apply; keyboard and 390 px. |
+| E2E stand-in, 7 new tests | pass: generate saves nothing and selected apply persists (also seen on `/schedule`); unplaced and excluded tasks stay visible and Q3 can be included; discard changes nothing; stale proposal keeps the schedule and a fresh plan applies; move preview and manual block never moved; lost answer retried without double apply; keyboard and 390 px. |
 | Planner | The e2e API runs the real DC-016 planner (`packages/domain/planner`) and follows `apply-plan.ts` for version, input snapshot and idempotency. Every plan request and response is checked against the DC-002 contract. |
-| DC-018 regression | The 8 planner e2e tests still pass. |
-| Mutation | Sending every placement, making a new key on each apply, and showing success before the answer each fail at least one test. Code restored afterwards. |
-| Types and lint | `tsc` clean; eslint clean on the changed files. |
+| DC-018 regression | The 9 planner stand-in tests and the DC-018 live test still pass. |
+| Mutation | Sending every placement, making a new key on each apply, and showing success before the answer each fail at least one test. Sending every placement also fails the live test (the real API saves both blocks, so "1 block was saved" never appears). Code restored afterwards. |
 
 ## Limitations
 
-- The e2e stands in for the API: the planning itself is the real DC-016 function, but saving and stale checks are an in-memory copy of `apply-plan.ts`. Not run against the real server and database.
-- Not run locally: the repo's `npm test`, `npm run build`, whole-repo lint and the PostgreSQL suites. CI runs them.
-- Screenshots are not attached (the tooling used cannot push binaries). `PLAN_SCREENSHOT_DIR=<dir>` makes the e2e write `dc-019-review-390.png` and `dc-019-applied-1440.png`.
+- The detailed cases (unplaced fixes, re-placing automatic blocks, lost answer and retry, keyboard) still use the in-memory stand-in; generate, selected apply, reload and the stale refusal also run on the real API and database.
+- The live test signs in through a local identity provider, not a real Supabase project (see `tests/e2e/live-stack.ts`).
+- The live test does not assert the exact proposed times, because they depend on the profile's planning gap (10 minutes by default); it checks that the saved block equals what the page reported.
 - `createPlan` may answer 202 with a job reference by contract. The API answers 200 today; a 202 is shown as "not ready yet, try again", without polling.
 - The range is chosen by week, not by custom dates. The planner never places a block before the current time.
 - The "include Q3/Q4" fix uses the quadrant from the task detail; if it is unknown, the reason is shown without the include button.

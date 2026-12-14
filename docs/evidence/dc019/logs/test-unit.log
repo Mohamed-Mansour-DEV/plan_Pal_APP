@@ -1,47 +1,33 @@
-$ npx vitest run tests/foundation --reporter=verbose
 
- RUN  v5.1.0 /home/claude/dc013/ws
+> plan-pal@0.0.0 pretest
+> npm run build --workspace @plan-pal/api
 
- ✓ tests/foundation/planner-time.test.ts > planner time > turns a local wall time into the UTC instant of the profile timezone 3ms
- ✓ tests/foundation/planner-time.test.ts > planner time > refuses a time that does not exist or happens twice, and malformed input 1ms
- ✓ tests/foundation/planner-time.test.ts > planner time > reads the local date and clock of an instant, across midnight 1ms
- ✓ tests/foundation/planner-time.test.ts > planner time > finds the Monday and the seven dates of a week 0ms
- ✓ tests/foundation/planner-time.test.ts > planner time > computes week bounds in the profile timezone, including a week with a clock change 1ms
- ✓ tests/foundation/planner-time.test.ts > planner time > starts a day at the first instant after a skipped midnight 1ms
- ✓ tests/foundation/planner-time.test.ts > planner time > agrees with the API week bounds for several zones and weeks 130ms
- ✓ tests/foundation/planner-time.test.ts > planner time > labels the timezone and instants for display 1ms
- ✓ tests/foundation/planner-model.test.ts > planner model > ends a block at start plus duration with millisecond precision 1ms
- ✓ tests/foundation/planner-model.test.ts > planner model > builds a slot from the form in the profile timezone 1ms
- ✓ tests/foundation/planner-model.test.ts > planner model > explains why a slot cannot be built 1ms
- ✓ tests/foundation/planner-model.test.ts > planner model > builds an availability window and rejects an empty or backwards one 1ms
- ✓ tests/foundation/planner-model.test.ts > planner model > warns only when a block ends after the deadline 0ms
- ✓ tests/foundation/planner-model.test.ts > planner model > never loses a task: every open task is scheduled or unscheduled, and every block is listed 0ms
- ✓ tests/foundation/planner-model.test.ts > planner model > puts windows and blocks on the local day they start and keeps the week in order 2ms
- ✓ tests/foundation/planner-model.test.ts > planner model > lists blocks outside the shown week 0ms
- ✓ tests/foundation/planner-model.test.ts > planner model > moves between weeks from the current local date 0ms
- ✓ tests/foundation/planner-model.test.ts > planner model > turns API failures into readable messages 0ms
- ✓ tests/foundation/plan-review.test.ts > plan review > turns the range choice into week bounds in the profile time zone, at most 14 days 4ms
- ✓ tests/foundation/plan-review.test.ts > plan review > names the quadrant in the placement reason 0ms
- ✓ tests/foundation/plan-review.test.ts > plan review > shows each change exactly: a new block or a move from the saved one 0ms
- ✓ tests/foundation/plan-review.test.ts > plan review > gives a plain fix for every unplaced reason, never an upgrade 1ms
- ✓ tests/foundation/plan-review.test.ts > plan review > replaces raw ids in warnings with task titles 0ms
- ✓ tests/foundation/plan-review.test.ts > plan review > says nothing was saved when a proposal is stale, and offers a new plan 0ms
- ✓ tests/foundation/plan-review.test.ts > plan review > recognises a proposal and makes contract-valid idempotency keys 2ms
- ✓ tests/foundation/matrix.test.ts > DC-013 matrix grouping > places each classified fixture exactly once and keeps clarification separate 2ms
- ✓ tests/foundation/matrix.test.ts > DC-013 matrix grouping > never treats an unknown priority as Q4 0ms
- ✓ tests/foundation/matrix.test.ts > DC-013 matrix grouping > filters by status, quadrant and search text 0ms
- ✓ tests/foundation/matrix.test.ts > DC-013 matrix grouping > uses text labels for every quadrant 0ms
- ✓ tests/foundation/matrix.test.ts > DC-013 undo restores the previous lock state > re-sets what the user had locked, per dimension 0ms
- ✓ tests/foundation/matrix.test.ts > DC-013 undo restores the previous lock state > returns an automatic result to automatic instead of locking it 0ms
- ✓ tests/foundation/matrix.test.ts > DC-013 undo restores the previous lock state > handles one locked and one automatic dimension 0ms
- ✓ tests/foundation/matrix.test.ts > DC-013 undo restores the previous lock state > puts an unprioritised task back to automatic, never to a guessed value 0ms
- ✓ tests/foundation/matrix.test.ts > DC-013 undo restores the previous lock state > never sends a value together with a release for the same dimension 1ms
- ✓ tests/foundation/matrix.test.ts > DC-013 undo restores the previous lock state > reads the state from a task detail 0ms
- ✓ tests/foundation/matrix-labels.test.ts > DC-013 source labels never call a user-set quadrant AI-generated > uses the paid label only when nothing is locked by the user 1ms
- ✓ tests/foundation/matrix-labels.test.ts > DC-013 source labels never call a user-set quadrant AI-generated > says "Partly set by you" when one dimension is locked 0ms
- ✓ tests/foundation/matrix-labels.test.ts > DC-013 source labels never call a user-set quadrant AI-generated > keeps manual, failed and unassigned states distinct 0ms
 
- Test Files  5 passed (5)
-      Tests  38 passed (38)
-   Start at  17:23:40
-   Duration  679ms (tests 60%, import 28%, transform 8%, worker 5%)
+> @plan-pal/api@0.0.0 prebuild
+> npm run build --workspace @plan-pal/domain
+
+
+> @plan-pal/domain@0.1.0 build
+> tsc --project tsconfig.json
+
+
+> @plan-pal/api@0.0.0 build
+> tsc --project tsconfig.json
+
+
+> plan-pal@0.0.0 test
+> vitest run
+
+
+ RUN  v5.1.0 <repo>
+
+
+ Test Files  28 passed | 1 skipped (29)
+      Tests  512 passed | 3 skipped (515)
+   Start at  02:31:58
+   Duration  11.87s (tests 59%, import 37%, transform 3%, worker 2%)
+
+     Import  92 modules were evaluated 116 times · 3.11s total, 37% of tracked time
+             ~644ms faster with isolate: false — shared modules are evaluated once per worker instead of once per file
+             learn more: https://vitest.dev/guide/improving-performance#test-isolation
+
