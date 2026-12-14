@@ -48,6 +48,7 @@
     "test:tasks:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.tasks-db.config.ts",
     "test:availability:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.availability-db.config.ts",
     "test:planner:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.planner-db.config.ts",
+    "test:apply:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.apply-db.config.ts",
     "test:schedule:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.schedule-db.config.ts",
     "test:classification:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.classification-db.config.ts"
   },
