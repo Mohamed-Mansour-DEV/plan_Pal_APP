@@ -118,17 +118,18 @@ export function PlannerPage() {
     queryFn: async () => (await request(`/api/v1/availability?${new URLSearchParams(bounds)}`) as { items: Window[] }).items });
 
   if (!session) return <EmptyState title="Sign in to plan your week" text="Your schedule is private to your account." />;
-  if (profile.isPending || tasks.isPending || schedule.isPending) return <LoadingRows />;
+  // Availability is part of the gate: without it the page would briefly say "No availability" and start forms at 09:00.
+  if (profile.isPending || tasks.isPending || schedule.isPending || availability.isPending) return <LoadingRows />;
   const failed = profile.isError || tasks.isError || schedule.isError || availability.isError;
   const refreshAll = () => Promise.all([profile.refetch(), tasks.refetch(), schedule.refetch(), availability.refetch()]);
-  if (failed || !profile.data || !tasks.data || !schedule.data) {
+  if (failed || !profile.data || !tasks.data || !schedule.data || !availability.data) {
     return <Banner kind="err" action={<button type="button" className="pp-btn" onClick={() => void refreshAll()}>Try again</button>}>We could not load your schedule. Nothing was changed.</Banner>;
   }
 
   const allTasks = tasks.data.tasks;
   const blocks = mergeBlocks(schedule.data.items, tasks.data.blocks, bounds.from, bounds.to);
   const scheduleVersion = schedule.data.schedule_version;
-  const windows = availability.data ?? [];
+  const windows = availability.data;
   const { unscheduled, scheduled } = partitionTasks(allTasks, blocks);
   const taskOf = new Map(allTasks.map((task) => [task.id, task]));
   const columns = weekColumns(dates, windows, blocks, timezone, bounds.from, bounds.to);

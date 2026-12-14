@@ -33,7 +33,7 @@ const context = { timezone: 'Europe/Istanbul' };
 const digits = (query: Record<string, string>) => Object.fromEntries(Object.entries(query).map(([k, v]) => [k, /^\d+$/.test(v) ? Number(v) : v])); // as the API route does
 
 /** An in-memory API that applies the same rules as DC-014 and DC-015, so the page is exercised end to end. */
-async function setUp(page: Page, seed: { tasks?: Task[]; windows?: Array<[number, string, string]>; blocks?: Array<[number, string, string, string]> } = {}) {
+async function setUp(page: Page, seed: { tasks?: Task[]; windows?: Array<[number, string, string]>; blocks?: Array<[number, string, string, string]>; availabilityDelayMs?: number } = {}) {
   const tasks = new Map((seed.tasks ?? []).map((t) => [t.id, t]));
   const windows = new Map<string, Window>();
   const blocks = new Map<string, Block>();
@@ -99,6 +99,7 @@ async function setUp(page: Page, seed: { tasks?: Task[]; windows?: Array<[number
     const parts = url.pathname.split('/').filter(Boolean);
     const query = digits(Object.fromEntries(url.searchParams));
     if (request.method() === 'GET') {
+      if (seed.availabilityDelayMs) await new Promise((resolve) => setTimeout(resolve, seed.availabilityDelayMs));
       if (!checkRequest('listAvailability', { query })) return invalid(route, 'listAvailability');
       const { from, to } = query as { from: string; to: string };
       return reply(route, 'listAvailability', 200, { items: [...windows.values()].filter((w) => overlap(w, from, to)).sort((a, b) => t(a.start_at) - t(b.start_at)) });
@@ -359,6 +360,22 @@ test('missing duration is a plain fix on the task, not an upsell, and other week
   await expect(page.getByRole('region', { name: /Scheduled in other weeks/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'This week' }).click();
   await expect(page.getByRole('heading', { name: 'Week of Mon 14 Dec – Sun 20 Dec' })).toBeVisible();
+  api.assertContract();
+});
+
+test('slow availability keeps the page loading instead of claiming there is none', async ({ page }) => {
+  // Remember if the empty-availability text is ever drawn, even for one frame.
+  await page.addInitScript(() => {
+    const seen = () => { if (document.body?.innerText.includes('No availability this week.')) (window as unknown as { sawEmpty: boolean }).sawEmpty = true; };
+    new MutationObserver(seen).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  const api = await setUp(page, { tasks: [task(1, 'Read chapter')], windows: [[15, '14:00', '16:00']], availabilityDelayMs: 1500 });
+  await expect(day(page, 'Tue 15 Dec')).toContainText('Available 14:00–16:00');
+  await page.getByRole('button', { name: 'Schedule Read chapter' }).click();
+  const form = page.getByRole('form', { name: 'Schedule Read chapter' });
+  await expect(form.getByLabel('Date')).toHaveValue('2026-12-15');
+  await expect(form.getByLabel('Start time')).toHaveValue('14:00');
+  expect(await page.evaluate(() => (window as unknown as { sawEmpty?: boolean }).sawEmpty ?? false)).toBe(false);
   api.assertContract();
 });
 

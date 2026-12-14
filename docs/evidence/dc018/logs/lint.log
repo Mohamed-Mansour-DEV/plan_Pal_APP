@@ -1,2 +1,4 @@
-$ npx eslint apps/web/src/features/planner apps/web/src/features/identity/session.ts apps/web/src/features/RoutePage.tsx tests/e2e/planner.spec.ts tests/foundation/planner-*.test.ts
-exit: 0
+
+> plan-pal@0.0.0 lint
+> eslint .
+
