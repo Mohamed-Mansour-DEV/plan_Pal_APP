@@ -32,7 +32,7 @@ dist/index.html                   0.40 kB │ gzip:   0.27 kB
 dist/assets/index-BAWEqPRb.css   22.02 kB │ gzip:   4.50 kB
 dist/assets/index-VHngKqeK.js   353.80 kB │ gzip: 109.10 kB
 
-[32m✓ built in 124ms[39m
+[32m✓ built in 129ms[39m
 
 > @plan-pal/contracts@0.1.0 build
 > node ../../scripts/contracts/build.mjs

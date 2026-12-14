@@ -36,6 +36,7 @@ Group A implementation (Ahmet). Reviewer: Group C. Dependencies DC-014 (availabi
 - `apps/web/src/features/identity/session.ts` — **shared file, additive change.** A failed request now throws `ApiError` (same generic `message` as before, plus `status`, `code` and the server's `detail`). Nothing that reads `error.message` changes. The planner needs the server's reason to make conflicts readable.
 - `tests/foundation/planner-time.test.ts`, `tests/foundation/planner-model.test.ts`, `tests/e2e/planner.spec.ts`.
 - `tests/e2e/planner-live.spec.ts` — the real API and database run. Skipped locally when `DATABASE_URL` is not set; in CI a missing database fails it.
+- `tests/e2e/live-stack.ts` — shared helper for live runs (also used by DC-019): local identity provider, fresh migrated database, the built API on its own free port, sign-in, and a DC-002 check of the API's responses. Each live spec has its own API and database, so specs can run in parallel.
 - `docs/evidence/dc018/screenshots/` — the six screenshots above.
 
 ## Evidence
