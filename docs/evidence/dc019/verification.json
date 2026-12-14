@@ -1,0 +1,35 @@
+{
+  "task": "SCRUM-25 / DC-019",
+  "date": "2026-12-14",
+  "branch": "ahmet-dc-019",
+  "base": "ahmet-dc-018 (PR #22, head bff6e129fbc006d888ae99193966f9a023d6c883) on main 3c2568312e6242e855b3d2602bc1e4b3aa937fd7",
+  "tested": "The base plus exactly the files below, identified by git blob SHA. Compare with the PR head.",
+  "runtime": {
+    "node": "v22.23.5 (scratch workspace; the repo requires Node 24, which CI uses)",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0",
+    "playwright": "1.66.0 (repo pins 1.65.0)",
+    "browser": "Google Chrome for Testing, Vite dev server, API stood in by an in-memory fake that runs the real packages/domain/planner (blob e876cc00561376025d91197ba9ee18a9c3eda030) and is checked against the DC-002 contract"
+  },
+  "changed": {
+    "apps/web/src/features/plan/PlanReviewPage.tsx": "faf1ce2be433a0b62ed5521699db12863b0c6dc7",
+    "apps/web/src/features/plan/review.ts": "a544481d5ee2b7b9770cac799738f329697f8eff",
+    "apps/web/src/features/plan/plan.css": "7954947ee7e285080387a6a292d9df6f28707c30",
+    "apps/web/src/features/planner/PlannerPage.tsx": "b8882dffaa9e1d5fbc91b3fa431bde82d6f0b766",
+    "apps/web/src/features/RoutePage.tsx": "ab45e8e602696d6d1741712b1127d4476adfbce9",
+    "tests/foundation/plan-review.test.ts": "d96dfff759135487007c48dd302ca111e2f12282",
+    "tests/e2e/plan-review.spec.ts": "c498baeb7e9ca417dc0baff773595f88c7d3f7bd"
+  },
+  "commands": [
+    { "command": "npx tsc -p tsconfig.json", "log": "logs/typecheck.log", "exit": 0, "result": "clean" },
+    { "command": "npx eslint (changed source and test files, repo eslint.config.mjs)", "log": "logs/lint.log", "exit": 0, "result": "clean" },
+    { "command": "npx vitest run tests/foundation --reporter=verbose", "log": "logs/test-unit.log", "exit": 0, "result": "38 passed (38): 7 plan review, 18 planner, 13 Matrix" },
+    { "command": "npx playwright test tests/e2e/plan-review.spec.ts tests/e2e/planner.spec.ts", "log": "logs/test-e2e.log", "exit": 0, "result": "15 passed (15): 7 plan review, 8 planner" }
+  ],
+  "mutations": [
+    { "change": "apply sends every placement instead of the selected ones", "failed": "e2e: generate changes nothing...; keyboard and phone" },
+    { "change": "a new idempotency key on every apply", "failed": "e2e: a lost answer is retried safely" },
+    { "change": "success shown before the API answers", "failed": "e2e: stale proposal; lost answer" }
+  ],
+  "notRunLocally": ["npm test (whole repository)", "npm run build", "whole-repository lint", "PostgreSQL suites (test:*:db)"]
+}

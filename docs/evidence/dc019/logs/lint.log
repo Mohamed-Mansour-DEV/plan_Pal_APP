@@ -1,0 +1,2 @@
+$ npx eslint apps/web/src/features/plan apps/web/src/features/planner/PlannerPage.tsx apps/web/src/features/RoutePage.tsx tests/e2e/plan-review.spec.ts tests/foundation/plan-review.test.ts
+exit: 0

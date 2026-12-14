@@ -1,0 +1,21 @@
+$ npx playwright test tests/e2e/plan-review.spec.ts tests/e2e/planner.spec.ts
+
+Running 15 tests using 1 worker
+
+  ✓   1 [chromium] › tests/e2e/plan-review.spec.ts:167:1 › generate changes nothing; the selected changes are applied and the success shows what was saved (1.8s)
+  ✓   2 [chromium] › tests/e2e/plan-review.spec.ts:197:1 › unplaced tasks stay visible with a plain fix, and an excluded quadrant can be included (1.4s)
+  ✓   3 [chromium] › tests/e2e/plan-review.spec.ts:218:1 › discarding a preview changes nothing (1.4s)
+  ✓   4 [chromium] › tests/e2e/plan-review.spec.ts:231:1 › a stale proposal keeps the existing schedule and offers a fresh plan (1.4s)
+  ✓   5 [chromium] › tests/e2e/plan-review.spec.ts:250:1 › re-placing an automatic block shows the exact move, and a manual block is never moved (1.4s)
+  ✓   6 [chromium] › tests/e2e/plan-review.spec.ts:266:1 › a lost answer is retried safely: the plan is not applied twice (1.4s)
+  ✓   7 [chromium] › tests/e2e/plan-review.spec.ts:280:1 › the review works from the keyboard and on a phone (1.3s)
+  ✓   8 [chromium] › tests/e2e/planner.spec.ts:182:1 › plan a week: add availability, schedule, move and unschedule, and it survives a reload (11.3s)
+  ✓   9 [chromium] › tests/e2e/planner.spec.ts:231:1 › everything works from the keyboard, without dragging (1.9s)
+  ✓  10 [chromium] › tests/e2e/planner.spec.ts:264:1 › a rejected conflict is readable and changes nothing (1.8s)
+  ✓  11 [chromium] › tests/e2e/planner.spec.ts:290:1 › availability that still holds a block cannot be removed, and the reason is shown (1.8s)
+  ✓  12 [chromium] › tests/e2e/planner.spec.ts:311:1 › a block after the deadline needs an explicit acknowledgment (1.6s)
+  ✓  13 [chromium] › tests/e2e/planner.spec.ts:329:1 › a change made elsewhere refreshes the planner instead of overwriting it (1.5s)
+  ✓  14 [chromium] › tests/e2e/planner.spec.ts:344:1 › missing duration is a plain fix on the task, not an upsell, and other weeks stay visible (1.4s)
+  ✓  15 [chromium] › tests/e2e/planner.spec.ts:365:1 › the agenda stays usable at mobile, tablet and desktop widths (1.8s)
+
+  15 passed (34.2s)
