@@ -1,0 +1,14 @@
+$ npx playwright test tests/e2e/planner.spec.ts
+
+Running 8 tests using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/planner.spec.ts:182:1 › plan a week: add availability, schedule, move, unschedule, reload persists (11.4s)
+  ✓  2 [chromium] › tests/e2e/planner.spec.ts:231:1 › everything works from the keyboard, without dragging (1.8s)
+  ✓  3 [chromium] › tests/e2e/planner.spec.ts:264:1 › a rejected conflict is readable and changes nothing (1.6s)
+  ✓  4 [chromium] › tests/e2e/planner.spec.ts:290:1 › availability that still holds a block cannot be removed, and the reason is shown (1.6s)
+  ✓  5 [chromium] › tests/e2e/planner.spec.ts:311:1 › a block after the deadline needs an explicit acknowledgment (1.4s)
+  ✓  6 [chromium] › tests/e2e/planner.spec.ts:329:1 › a change made elsewhere refreshes the planner instead of overwriting it (1.4s)
+  ✓  7 [chromium] › tests/e2e/planner.spec.ts:344:1 › missing duration is a plain fix on the task, not an upsell, and other weeks stay visible (1.5s)
+  ✓  8 [chromium] › tests/e2e/planner.spec.ts:365:1 › the agenda stays usable at mobile, tablet and desktop widths (1.6s)
+
+  8 passed (8)

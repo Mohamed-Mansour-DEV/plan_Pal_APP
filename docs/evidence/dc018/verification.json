@@ -1,0 +1,57 @@
+{
+  "task": "SCRUM-24 / DC-018",
+  "date": "2026-12-14",
+  "branch": "ahmet-dc-018",
+  "base": "3c2568312e6242e855b3d2602bc1e4b3aa937fd7",
+  "tested": "The base plus exactly the files below, identified by git blob SHA (a commit SHA cannot name the tree that was tested before it is pushed). Compare with the PR head.",
+  "runtime": {
+    "node": "v22.23.5 (scratch workspace; the repo requires Node 24, which CI uses)",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0",
+    "playwright": "1.66.0 (repo pins 1.65.0)",
+    "browser": "Google Chrome for Testing 153.0.8010.12, Vite dev server, API stood in by an in-memory fake that is checked against the DC-002 contract"
+  },
+  "changed": {
+    "apps/web/src/features/identity/session.ts": "e884f56a71a966bf5bf975bf2e1379e9fca91eef",
+    "apps/web/src/features/RoutePage.tsx": "ca9559263cd5b8c636c55dfefd1c031064d94cad",
+    "apps/web/src/features/planner/PlannerPage.tsx": "32cc3af16829c7fa0c26faff21683878556ed04c",
+    "apps/web/src/features/planner/model.ts": "8b15f536fdb19fc7560d3ca242f24fde1f8debde",
+    "apps/web/src/features/planner/time.ts": "179e98a114652ef119853057cd72f5c9a39c2cdd",
+    "apps/web/src/features/planner/planner.css": "579453a591343e07a71ce1fb91cfc802a74a586a",
+    "tests/foundation/planner-time.test.ts": "deb36b55b5560d00bd9dfd6231189c9fd9bc2337",
+    "tests/foundation/planner-model.test.ts": "4c6ea1fe3d9133299fe0bb04d3b8fd496856d0a8",
+    "tests/e2e/planner.spec.ts": "cc4b2e32677f9d497fdc708c7db40a0bbd5cb204"
+  },
+  "commands": [
+    {
+      "command": "npx tsc -p tsconfig.json (web tree, e2e spec, foundation tests)",
+      "log": "logs/typecheck.log",
+      "exit": 0,
+      "result": "clean"
+    },
+    {
+      "command": "npx eslint (changed source and test files, repo eslint.config.mjs)",
+      "log": "logs/lint.log",
+      "exit": 0,
+      "result": "clean"
+    },
+    {
+      "command": "npx vitest run tests/foundation --reporter=verbose",
+      "log": "logs/test-unit.log",
+      "exit": 0,
+      "result": "31 passed (31): 18 planner tests and 13 existing Matrix tests"
+    },
+    {
+      "command": "npx playwright test tests/e2e/planner.spec.ts",
+      "log": "logs/test-e2e.log",
+      "exit": 0,
+      "result": "8 passed (8)"
+    }
+  ],
+  "mutations": [
+    { "change": "mergeBlocks drops blocks that are in other weeks", "failed": "e2e: missing duration is a plain fix on the task, not an upsell, and other weeks stay visible" },
+    { "change": "create block sends expected_schedule_version 0", "failed": "e2e: plan a week" },
+    { "change": "weekBounds returns 8 days", "failed": "unit: week bounds, and agreement with the API's localWeekBounds" }
+  ],
+  "notRunLocally": ["npm test (whole repository)", "npm run build", "whole-repository lint", "PostgreSQL suites (test:*:db)"]
+}
