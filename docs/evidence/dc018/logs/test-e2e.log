@@ -11,4 +11,4 @@ Running 8 tests using 1 worker
   ✓  7 [chromium] › tests/e2e/planner.spec.ts:344:1 › missing duration is a plain fix on the task, not an upsell, and other weeks stay visible (1.5s)
   ✓  8 [chromium] › tests/e2e/planner.spec.ts:365:1 › the agenda stays usable at mobile, tablet and desktop widths (1.6s)
 
-  8 passed (8.0s)
+  8 passed (23.1s)
