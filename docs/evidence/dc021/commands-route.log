@@ -1,0 +1,25 @@
+﻿# DC-021 evidence: DC-021 route, adapter, config
+# command:   npx vitest run tests/foundation/commands-route.test.ts --reporter=verbose
+# started:   2026-12-15T20:09:26Z
+# exit code: 0
+
+
+ RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
+
+ ✓ tests/foundation/commands-route.test.ts > POST /api/v1/commands/interpret: checks before any data or provider access > requires sign-in (401) 53ms
+ ✓ tests/foundation/commands-route.test.ts > POST /api/v1/commands/interpret: checks before any data or provider access > is off by default (503), touching nothing 11ms
+ ✓ tests/foundation/commands-route.test.ts > POST /api/v1/commands/interpret: checks before any data or provider access > Free gets 429 QUOTA_EXHAUSTED before the database or provider 5ms
+ ✓ tests/foundation/commands-route.test.ts > POST /api/v1/commands/interpret: checks before any data or provider access > validates the body against CommandInterpret (422) 10ms
+ ✓ tests/foundation/commands-route.test.ts > POST /api/v1/commands/interpret: checks before any data or provider access > rejects ownership fields in the body like every route (DC-003) 5ms
+ ✓ tests/foundation/commands-route.test.ts > OpenAI interpreter adapter (no network) > sends a strict JSON schema, store:false, and no tools 1ms
+ ✓ tests/foundation/commands-route.test.ts > OpenAI interpreter adapter (no network) > maps output, refusal, incomplete, timeout and errors 24ms
+ ✓ tests/foundation/commands-route.test.ts > commands configuration > is off unless COMMANDS_ENABLED=true 0ms
+ ✓ tests/foundation/commands-route.test.ts > commands configuration > fails startup naming fields only, never values 1ms
+ ✓ tests/foundation/commands-route.test.ts > commands configuration > reads a complete configuration 1ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  23:09:27
+   Duration  762ms (import 67%, tests 18%, transform 15%, worker 1%)
+
+

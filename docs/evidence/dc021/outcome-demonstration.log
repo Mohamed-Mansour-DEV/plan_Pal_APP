@@ -1,0 +1,76 @@
+﻿# DC-021 evidence: Outcome demonstration
+# command:   node --import tsx docs/evidence/dc021/outcome-demo.ts
+# started:   2026-12-15T20:09:28Z
+# exit code: 0
+
+Reference: Wed 16 Dec, 13:00 Europe/Istanbul. Every line is a DRAFT; nothing is changed until DC-022 confirms it.
+
+OK   "Add "Prepare slides" for 90 minutes, due Friday, note: for the Monday review"
+      -> create_task: create "Prepare slides", 90 min, due Fri 18 Dec, 23:59
+OK   "Rename call dentist to Call the dentist and make it due tomorrow at 5pm"
+      -> edit_task: edit "Call dentist": title="Call the dentist", due_at=Thu 17 Dec, 17:00
+OK   "Mark write report as done"
+      -> complete_task: complete "Write report"
+OK   "Reopen pay rent"
+      -> reopen_task: reopen "Pay rent"
+OK   "Schedule write report tomorrow at 09:00"
+      -> schedule: schedule "Write report" Thu 17 Dec, 09:00 to Thu 17 Dec, 10:00
+OK   "Move read chapter 4 to Friday 2pm"
+      -> reschedule: move "Read chapter 4" to Fri 18 Dec, 14:00 to Fri 18 Dec, 14:30
+OK   "Take read chapter 4 off my calendar"
+      -> unschedule: unschedule "Read chapter 4"
+OK   "Plan my week"
+      -> generate_plan: propose a plan Mon 14 Dec, 00:00 to Mon 21 Dec, 00:00 (nothing applied)
+OK   "Plan next week and include quick tasks"
+      -> generate_plan: propose a plan Mon 21 Dec, 00:00 to Mon 28 Dec, 00:00 (nothing applied)
+OK   "Complete team meeting notes"
+      -> complete_task: (nothing to confirm yet)
+      ?  You have 2 tasks called "Team meeting notes". Which one do you mean? Choices: "Team meeting notes" (05), "Team meeting notes" (06).
+OK   "Schedule gym tomorrow at 5"
+      -> schedule: (nothing to confirm yet)
+      ?  Did you mean 05:00 or 17:00?
+OK   "Schedule gym tomorrow"
+      -> schedule: (nothing to confirm yet)
+      ?  At what time?
+OK   "Complete task 99999999-9999-4999-8999-999999999999"
+      -> complete_task: (nothing to confirm yet)
+      ?  Which task do you mean?
+OK   "Complete task 30000000-0000-4000-8000-000000000007"
+      -> complete_task: complete "Gym"
+OK   "Delete write report"
+      -> no intent: (nothing to confirm yet)
+      ?  Deleting isn't available by command, to avoid removing the wrong task. Open the task to delete it. I can add, edit, complete or reopen a task, schedule, move or unschedule it, or plan your week.
+OK   "What is the weather?"
+      -> no intent: (nothing to confirm yet)
+      ?  I couldn't tell what to do. I can add, edit, complete or reopen a task, schedule, move or unschedule it, or plan your week.
+OK   "Complete buy flowers"
+      -> complete_task: (nothing to confirm yet)
+      ?  I couldn't find a task matching "buy flowers". Which task do you mean?
+OK   "Complete pay rent"
+      -> complete_task: (nothing to confirm yet)
+      ?  "Pay rent" is already completed.
+OK   "Add a task"
+      -> create_task: (nothing to confirm yet)
+      ?  What should the new task be called?
+OK   "Schedule team meeting notes tomorrow 10:00"
+      -> schedule: (nothing to confirm yet)
+      ?  You have 2 tasks called "Team meeting notes". Which one do you mean? Choices: "Team meeting notes" (05), "Team meeting notes" (06).
+OK   "Schedule clean desk tomorrow at 10:00"
+      -> schedule: (nothing to confirm yet)
+      ?  "Clean desk" has no duration yet. Set how long it takes on the task first, then schedule it.
+OK   "Schedule gym today at 08:00"
+      -> schedule: (nothing to confirm yet)
+      ?  That time has already passed. Choose a later time.
+OK   "Schedule write report on Saturday at 10:00"
+      -> schedule: schedule "Write report" Sat 19 Dec, 10:00 to Sat 19 Dec, 11:00
+      ?  This ends after the deadline of "Write report". Confirm only if that is what you want.
+OK   "Schedule read chapter 4 tomorrow at 16:00"
+      -> reschedule: move "Read chapter 4" to Thu 17 Dec, 16:00 to Thu 17 Dec, 16:30
+OK   "Edit gym"
+      -> edit_task: (nothing to confirm yet)
+      ?  What should change on "Gym": the title, notes, duration or deadline?
+OK   "Done with the report"
+      -> complete_task: complete "Write report"
+
+26 sentences, 0 mismatches. OUTCOME: PASS
+

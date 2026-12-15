@@ -1,0 +1,83 @@
+﻿# DC-021 evidence: Full unit test suite
+# command:   npm test
+# started:   2026-12-15T20:09:05Z
+# exit code: 0
+
+
+> plan-pal@0.0.0 pretest
+> npm run build --workspace @plan-pal/api
+
+
+> @plan-pal/api@0.0.0 prebuild
+> npm run build --workspace @plan-pal/domain
+
+
+> @plan-pal/domain@0.1.0 build
+> tsc --project tsconfig.json
+
+
+> @plan-pal/api@0.0.0 build
+> tsc --project tsconfig.json
+
+
+> plan-pal@0.0.0 test
+> vitest run
+
+
+ RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
+
+ ✓ tests/integration/classification/policy-service.test.ts (29 tests) 64ms
+ ✓ tests/domain/classification/policy-rules.test.ts (113 tests) 54ms
+ ✓ tests/foundation/transcription.test.ts (22 tests) 307ms
+ ✓ tests/integration/classification/acceptance.test.ts (40 tests) 54ms
+ ✓ tests/integration/classification/re-review-findings.test.ts (34 tests) 49ms
+ ✓ tests/integration/classification/consequence-timing.test.ts (23 tests) 43ms
+ ✓ tests/integration/classification/review-findings.test.ts (19 tests) 38ms
+ ✓ tests/integration/classification/follow-up-findings.test.ts (25 tests) 43ms
+ ✓ tests/integration/classification/contract.test.ts (10 tests) 40ms
+ ✓ tests/domain/classification/lifecycle-rules.test.ts (25 tests) 27ms
+ ✓ tests/domain/classification/invariants.test.ts (11 tests) 4768ms
+   ✓ Section 4 invariants hold for 3000 generated inputs (11)
+     ✓ quadrant is set exactly when both dimensions are known, and matches 4.5 545ms
+     ✓ Q4 only with an explicit 'not important' AND an explicit 'not urgent' basis (never from missing input) 466ms
+     ✓ every unresolved dimension asks at least one targeted question 519ms
+     ✓ a user lock with a value always wins 462ms
+     ✓ an open timing question never coexists with a decided urgency, unless the user locked urgency 500ms
+     ✓ a verified consequence within 48h is never ignored: urgency is never false unless locked 487ms
+     ✓ a consequence with unknown timing never makes the task 'not urgent', unless locked 484ms
+     ✓ never invents a deadline 527ms
+     ✓ DC-002 bounds hold: explanation, unique reason codes, unique evidence refs 575ms
+ ✓ tests/foundation/command-resolve.test.ts (38 tests) 64ms
+ ✓ tests/foundation/planner-model.test.ts (10 tests) 11ms
+ ✓ tests/foundation/commands-route.test.ts (10 tests) 120ms
+ ✓ tests/foundation/voice-audio.test.ts (12 tests) 31ms
+ ✓ packages/domain/planner/planner.test.mjs (7 tests) 20ms
+ ✓ tests/integration/classification/provider-and-schema.test.ts (15 tests) 34ms
+ ✓ tests/domain/classification/reference-examples.test.ts (6 tests) 22ms
+ ✓ tests/foundation/matrix.test.ts (10 tests) 6ms
+ ✓ tests/foundation/plan-review.test.ts (7 tests) 10ms
+ ✓ tests/foundation/web-shell.test.ts (12 tests) 7ms
+ ✓ tests/foundation/planner-time.test.ts (8 tests) 161ms
+ ✓ tests/integration/classification/lock-order.test.ts (2 tests) 8ms
+ ✓ tests/integration/classification/durations-and-contract-inputs.test.ts (23 tests) 22ms
+ ✓ tests/integration/classification/dates.test.ts (42 tests) 30ms
+ ✓ tests/foundation/startup.test.ts (2 tests) 1122ms
+   ✓ starts the built API and serves liveness while an unavailable database keeps readiness false 638ms
+   ✓ the built process fails on missing environment configuration without printing secrets 483ms
+ ✓ tests/domain/time.test.ts (10 tests) 26ms
+ ✓ tests/domain/classification/capacity.test.ts (6 tests) 4ms
+ ✓ tests/foundation/api.test.ts (5 tests) 97ms
+ ✓ tests/foundation/database-safety.test.ts (4 tests) 212ms
+ ✓ tests/foundation/config.test.ts (11 tests) 9ms
+ ↓ tests/evaluation/classification/live.test.ts (3 tests | 3 skipped)
+ ✓ tests/foundation/matrix-labels.test.ts (3 tests) 3ms
+
+ Test Files  32 passed | 1 skipped (33)
+      Tests  594 passed | 3 skipped (597)
+   Start at  23:09:09
+   Duration  15.85s (tests 63%, import 28%, transform 7%, worker 1%)
+
+    Isolate  33 workers spawned · ~113ms startup each (spawn + environment, per file)
+             at least ~3.63s faster with isolate: false — reuses workers across files instead of one per file
+
+

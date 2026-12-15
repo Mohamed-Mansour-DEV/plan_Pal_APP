@@ -1,0 +1,6 @@
+﻿# DC-021 evidence: Contracts and migrations unchanged
+# command:   git diff --exit-code origin/main -- packages/contracts db/migrations
+# started:   2026-12-15T20:09:28Z
+# exit code: 0
+
+
