@@ -1,0 +1,28 @@
+.planner-page { max-width: 1120px; }
+.planner-zone, .planner-hint, .planner-empty, .planner-window { color: var(--pp-text-secondary); margin: 0; }
+.planner-hint { font-size: 12px; }
+.planner-week-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pp-space-3); margin-bottom: var(--pp-space-3); }
+.planner-week-head h2, .planner-availability h2, .sh-card h2 { margin: 0; }
+.sh-card h2 span { color: var(--pp-text-secondary); font-weight: 400; }
+.planner-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pp-space-2); }
+.planner-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--pp-space-3); padding: var(--pp-space-1) 0; border-top: 1px solid var(--pp-divider); }
+.planner-list li:first-child { border-top: 0; }
+.planner-form { display: grid; gap: var(--pp-space-3); min-width: 0; }
+.planner-window-form { grid-template-columns: repeat(3, minmax(120px, 180px)) auto; align-items: end; }
+.planner-days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--pp-space-2); }
+.planner-day { min-width: 0; display: grid; gap: var(--pp-space-2); align-content: start; padding: var(--pp-space-2); border: 1px solid var(--pp-divider); border-radius: var(--pp-radius-surface); background: var(--pp-surface); }
+.planner-day h3 { margin: 0; font-size: 14px; }
+.planner-today { color: var(--pp-primary); font-weight: 600; }
+.planner-block, .planner-task { display: grid; gap: var(--pp-space-2); min-width: 0; padding: var(--pp-space-2); border: 1px solid var(--pp-control-border); border-radius: var(--pp-radius-surface); background: var(--pp-surface); }
+.planner-task { border-color: var(--pp-divider); }
+.planner-block-head { display: grid; gap: 2px; min-width: 0; }
+.planner-block-title { font-weight: 600; overflow-wrap: anywhere; }
+.planner-block-time { color: var(--pp-text-secondary); font-size: 12px; }
+.planner-tags { display: flex; flex-wrap: wrap; gap: var(--pp-space-1); }
+.planner-late-tag { border-left-color: var(--pp-danger); }
+.planner-late { display: flex; align-items: flex-start; gap: var(--pp-space-2); }
+@media (max-width: 1000px) {
+  .planner-days { grid-template-columns: 1fr; }
+  .planner-window-form { grid-template-columns: 1fr; }
+  .planner-list li { align-items: flex-start; flex-direction: column; }
+}
