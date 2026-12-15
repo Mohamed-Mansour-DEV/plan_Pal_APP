@@ -1,16 +1,16 @@
 /**
  * DC-020 voice capture: record up to 30 seconds, send it once for
- * transcription, then edit the text and add it as a task.
+ * transcription, then edit the text. This page stops at the editable
+ * transcript: acting on it (interpret -> preview -> confirm, Section 6) is the
+ * command panel's job (DC-021/DC-022/DC-023), so nothing here creates a task.
  * Audio stays in memory on this page only; nothing is stored or logged.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import { Banner, EmptyState, LoadingRows } from '../../components/Parts';
 import { useShell } from '../../shell/ShellContext';
 import { useIdentity } from '../identity/IdentityContext';
-import { ApiError } from '../identity/session';
-import { CAPTURE_MESSAGES, formatSeconds, MAX_SECONDS, taskFromTranscript, type CaptureProblem } from './audio';
+import { CAPTURE_MESSAGES, formatSeconds, MAX_SECONDS, type CaptureProblem } from './audio';
 import { checkAvailability, transcribe, uploadFailure, type Availability, type UploadFailure } from './api';
 import { browserCaptureProblem, CaptureCancelled, CaptureError, VoiceRecorder } from './recorder';
 import './voice.css';
@@ -46,13 +46,11 @@ export function VoicePage() {
 function VoiceCapture() {
   const { account } = useIdentity();
   const { openAddTask, notify } = useShell();
-  const cache = useQueryClient();
   const [availability, setAvailability] = useState<Availability | 'checking'>('checking');
   const [step, setStep] = useState<Step>({ kind: 'idle' });
   const [elapsed, setElapsed] = useState(0);
   const [text, setText] = useState('');
   const [limitReached, setLimitReached] = useState(false);
-  const [saving, setSaving] = useState(false);
   const recording = useRef<Blob | null>(null); // kept in memory only, for one retry after a failure
   const upload = useRef(0); // ignore late answers after cancel / unmount
   const recorder = useRef<VoiceRecorder | null>(null);
@@ -150,19 +148,16 @@ function VoiceCapture() {
   const retry = () => { if (recording.current) void send(recording.current); };
   const discard = () => { recording.current = null; setStep({ kind: 'idle' }); };
 
-  const addTask = async () => {
-    const task = taskFromTranscript(text);
-    if (!task) return;
-    setSaving(true);
+  const transcript = useRef<HTMLTextAreaElement | null>(null);
+  const copy = async () => {
     try {
-      await account.request('/api/v1/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(task) });
-      await cache.invalidateQueries();
-      notify('Task added.');
-      setText('');
-      setStep({ kind: 'idle' });
-    } catch (error) {
-      notify(error instanceof ApiError && error.detail ? error.detail : 'The task could not be added. Your text is still here.', 'error');
-    } finally { setSaving(false); }
+      await navigator.clipboard.writeText(text);
+      notify('Text copied.');
+    } catch {
+      // No clipboard access (older browser or blocked): select the text so the person can copy it.
+      transcript.current?.select();
+      notify('Press Ctrl+C (or Copy) to copy the selected text.');
+    }
   };
 
   const typing = <button type="button" className="pp-btn" onClick={openAddTask}>Add task by typing</button>;
@@ -244,10 +239,12 @@ function VoiceCapture() {
         {step.kind === 'text' && (
           <div className="vc-result">
             <label className="pp-label" htmlFor="vc-text">Transcript (you can edit it)</label>
-            <textarea id="vc-text" className="pp-input vc-text" value={text} maxLength={2000} rows={4} onChange={(event) => setText(event.target.value)} />
+            <textarea ref={transcript} id="vc-text" className="pp-input vc-text" value={text} maxLength={2000} rows={4} onChange={(event) => setText(event.target.value)} />
             {text.trim() === '' && <p className="vc-hint">No words were recognised. Record again or type the task.</p>}
+            <p className="vc-hint" data-testid="voice-next-step">Nothing has been saved. Turning speech into an action, with a preview you confirm, comes with the command panel. For now, copy the text, or add a task by typing.</p>
             <div className="sh-actions">
-              <button type="button" className="pp-btn pp-btn--primary" disabled={saving || !taskFromTranscript(text)} onClick={() => void addTask()}>Add as task</button>
+              <button type="button" className="pp-btn pp-btn--primary" disabled={text.trim() === ''} onClick={() => void copy()}>Copy text</button>
+              {typing}
               <button type="button" className="pp-btn" onClick={() => { setText(''); setStep({ kind: 'idle' }); }}>Record again</button>
             </div>
           </div>
