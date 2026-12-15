@@ -4,6 +4,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { createApp } from '../../apps/api/src/app.ts';
 import { PostgresDatabase } from '../../apps/api/src/database.ts';
+import { confirmCommand } from '../../apps/api/src/modules/commands/apply.ts';
 import { insertDraft } from '../../apps/api/src/modules/commands/store.ts';
 let a,b;
 const sessionId = randomUUID();
@@ -148,7 +149,9 @@ it('07 edits via task rules and rolls back stale task confirmation',async () => 
   const t = await task(null);
   const stale = await draft('complete_task',target(t));
   const d = await draft('edit_task',{...target(t),changes:{notes:'Edited'}});
-  await edit(d,{edited_payload:{...target(t),changes:{status:'completed'}}},422);
+  for (const changes of [{status:'completed'},{goal_id:null},{list_id:t.list_id},{consequence:'Late fee'}]) {
+    await edit(d,{edited_payload:{...target(t),changes}},422);
+  }
   expect((await confirm(d)).value).toMatchObject({notes:'Edited',version:2});
   const before = await snapshot();
   await confirm(stale,409);
@@ -233,4 +236,40 @@ it('15 rolls back execution when recording the result fails',async () => {
     await sql('ALTER TABLE execution_records DROP CONSTRAINT reject_test_key');
   }
   expect((await confirm(d,200,'fail-record')).kind).toBe('task');
+});
+
+it('16 serializes confirmation and editing of the same revision',async () => {
+  const d = await draft();
+  const [confirmed,edited] = await Promise.all([
+    send(a,'POST',path(d)+'/confirm',{expected_version:d.version,idempotency_key:d.id}),
+    send(a,'PATCH',path(d),{expected_version:d.version,edited_payload:{title:'Changed'}}),
+  ]);
+  const [tasks,classifications,drafts,records] = await snapshot();
+  if (confirmed.statusCode === 200) {
+    expect(edited.statusCode).toBe(404);
+    const result = confirmed.json();
+    expect(tasks).toMatchObject([{id:result.value.id,title:'Review'}]);
+    expect(classifications).toMatchObject([{task_id:result.value.id,state:'manual_required'}]);
+    expect(records).toMatchObject([{idempotency_key:d.id,result}]);
+    expect(drafts).toEqual([]);
+  } else {
+    expect(edited.statusCode).toBe(200);
+    expect(confirmed.statusCode).toBe(409);
+    expect(confirmed.json().error.code).toBe('VERSION_CONFLICT');
+    expect(drafts).toMatchObject([{id:d.id,version:'2',payload:{title:'Changed'}}]);
+    expect([tasks,classifications,records]).toEqual([[],[],[]]);
+  }
+});
+
+it('17 rejects a foreign draft inside the confirmation transaction without HTTP identity checks',async () => {
+  await request(b,'GET','/me',200);
+  const d = await draft();
+  const before = await snapshot();
+  await expect(db.transaction(client => confirmCommand(client,b,d.id,{
+    expected_version:d.version,idempotency_key:d.id,
+  }))).rejects.toMatchObject({status:404,code:'NOT_FOUND'});
+  expect(await snapshot()).toEqual(before);
+  for (const table of ['tasks','classifications','execution_records']) {
+    expect((await sql('SELECT 1 FROM '+table+' WHERE owner_id=$1',[b])).rows).toEqual([]);
+  }
 });

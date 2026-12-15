@@ -114,9 +114,12 @@ async function execute(client: Client, owner: string, draft: StoredDraft, timezo
   }
 }
 
-async function confirm(client: Client, owner: string, id: string, data: Confirm) {
+export async function confirmCommand(client: Client, owner: string, id: string, data: Confirm) {
   const profile = await profileForPlan(client,owner);
   // A draft revision is immutable. Replay must work even after consuming it.
+  // Replay must work before lookup, even after the draft has been deleted.
+  // Every update to command_drafts must bump version so (id, version) identifies
+  // one immutable action payload, including the selected task.
   const hash = createHash('sha256').update(JSON.stringify(['confirmCommand',id.toLowerCase(),data.expected_version])).digest('hex');
   const prior = (await client.query(
     'SELECT payload_hash,result FROM execution_records WHERE owner_id=$1 AND idempotency_key=$2',
@@ -137,5 +140,5 @@ export function registerCommandExecution(app: FastifyInstance, db: DatabaseDepen
   route(app,db,'PATCH','/commands/:id','patchCommand',200,(client,owner,req) =>
     edit(client,owner,(req.params as { id:string }).id,req.body as Edit));
   route(app,db,'POST','/commands/:id/confirm','confirmCommand',200,(client,owner,req) =>
-    confirm(client,owner,(req.params as { id:string }).id,req.body as Confirm));
+    confirmCommand(client,owner,(req.params as { id:string }).id,req.body as Confirm));
 }
