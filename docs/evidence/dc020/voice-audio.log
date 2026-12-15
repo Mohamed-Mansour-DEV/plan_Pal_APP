@@ -1,0 +1,27 @@
+﻿# DC-020 evidence: DC-020 audio + key/log guards
+# command:   npx vitest run tests/foundation/voice-audio.test.ts --reporter=verbose
+# started:   2026-12-15T15:22:24Z
+# exit code: 0
+
+
+ RUN  v5.1.0 C:/Users/HUAWEI/plan_Pal_APP
+
+ ✓ tests/foundation/voice-audio.test.ts > WAV encoding in the browser matches what the server accepts > encodes 16-bit mono 16 kHz PCM with an exact header 3ms
+ ✓ tests/foundation/voice-audio.test.ts > WAV encoding in the browser matches what the server accepts > clamps and scales samples to 16-bit 0ms
+ ✓ tests/foundation/voice-audio.test.ts > WAV encoding in the browser matches what the server accepts > a full 30-second recording passes the server check; one sample more does not 12ms
+ ✓ tests/foundation/voice-audio.test.ts > downsampling and joining > converts 48 kHz and 44.1 kHz input to 16 kHz with the right length 5ms
+ ✓ tests/foundation/voice-audio.test.ts > downsampling and joining > averages each window (keeps a steady level, removes alternating noise) 0ms
+ ✓ tests/foundation/voice-audio.test.ts > downsampling and joining > never keeps more than the 30-second cap 0ms
+ ✓ tests/foundation/voice-audio.test.ts > capture problems are explicit > maps browser errors 0ms
+ ✓ tests/foundation/voice-audio.test.ts > capture problems are explicit > checks the browser before asking for the microphone 0ms
+ ✓ tests/foundation/voice-audio.test.ts > transcript to task > uses short text as the title and keeps long text in notes 0ms
+ ✓ tests/foundation/voice-audio.test.ts > transcript to task > formats the timer 0ms
+ ✓ tests/foundation/voice-audio.test.ts > security guards > the provider key, model settings and provider host never appear in frontend code 7ms
+ ✓ tests/foundation/voice-audio.test.ts > security guards > the voice path neither logs nor stores audio 2ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  18:22:24
+   Duration  169ms (tests 58%, import 20%, transform 15%, worker 6%)
+
+
