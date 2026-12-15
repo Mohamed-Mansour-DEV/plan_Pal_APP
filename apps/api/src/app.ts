@@ -6,12 +6,13 @@ import { registerProfiles } from './modules/domain/profiles.js';
 import { registerClassificationLifecycle } from './modules/domain/classification-lifecycle.js';
 import { DomainError, invalid } from './modules/domain/http.js';
 import { registerTranscription, type TranscriptionOptions } from './modules/transcription/route.js';
+import { registerCommands, type CommandOptions } from './modules/commands/route.js';
 import Fastify from 'fastify';
 import { registerIdentity } from './modules/identity/boundary.js';
 import type { IdentityVerifier } from './modules/identity/auth.js';
 import { type DatabaseDependency, unavailableDatabase } from './database.js';
 
-export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions } = {}) {
+export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions } = {}) {
   const database = dependencies.database ?? unavailableDatabase;
   const app = Fastify({ logger: false });
   registerIdentity(app, dependencies.identity, dependencies.allowedOrigins ?? [], database);
@@ -22,6 +23,7 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
   registerTasks(app, database);
   registerClassificationLifecycle(app, database);
   registerTranscription(app, dependencies.transcription);
+  registerCommands(app, database, dependencies.commands);
   app.addHook('onClose', async () => database.close());
   app.setNotFoundHandler(async (request, reply) => reply.code(404).send({
     error: { code: 'NOT_FOUND', message: 'Resource not found.', requestId: request.id },
