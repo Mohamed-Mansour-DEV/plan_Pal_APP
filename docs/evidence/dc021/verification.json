@@ -1,24 +1,26 @@
 ﻿{
     "ticket":  "DC-021",
     "title":  "Typed and spoken intent drafts",
-    "generated_at":  "2026-12-15T20:09:28Z",
+    "generated_at":  "2026-12-15T21:57:11Z",
     "branch":  "feature/dc-021-command-drafts",
-    "commit":  "92df9f82fe113da8d498aadd57dde558a123660c",
+    "commit":  "38c4db265344dd56e40b24cc57ddb83296010644",
     "dc021_code_uncommitted":  false,
     "node":  "v24.21.0",
     "npm":  "11.19.0",
     "os":  "Microsoft Windows NT 10.0.26300.0",
     "openai_key_used":  false,
-    "prompt_version":  "dc021-intent-1",
+    "prompt_version":  "dc021-intent-2",
+    "mutation_check":  "PASS",
+    "mutation_summary":  "15 planted, 15 caught, 0 missed or not applied. Files restored: yes.",
     "postgresql_suite":  "CI (npm run test:integration)",
     "results":  {
-                    "fixture_tests_passed":  38,
+                    "fixture_tests_passed":  51,
                     "fixture_tests_failed":  0,
-                    "route_tests_passed":  10,
+                    "route_tests_passed":  16,
                     "route_tests_failed":  0,
                     "db_tests_passed":  0,
                     "db_tests_failed":  0,
-                    "full_suite_passed":  594,
+                    "full_suite_passed":  621,
                     "full_suite_failed":  0
                 },
     "checks":  [
@@ -77,6 +79,13 @@
                        "exit_code":  0,
                        "status":  "PASS",
                        "log":  "docs/evidence/dc021/outcome-demonstration.log"
+                   },
+                   {
+                       "name":  "Mutation check (planted bugs must fail the tests)",
+                       "command":  "node docs/evidence/dc021/mutation-check.mjs",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc021/mutation-check.log"
                    },
                    {
                        "name":  "Contracts and migrations unchanged",
