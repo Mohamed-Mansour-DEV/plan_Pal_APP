@@ -1,0 +1,17 @@
+$ npm run test:tasks:db
+
+> plan-pal@0.0.0 test:tasks:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.tasks-db.config.ts
+
+.env not found. Continuing without it.
+
+ RUN  v5.1.0 <repo>
+
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  02:35:24
+   Duration  12.02s (tests 94%, import 3%, transform 2%)
+
+
+Exit code: 0
