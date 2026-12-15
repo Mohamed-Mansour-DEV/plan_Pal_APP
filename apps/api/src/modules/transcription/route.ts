@@ -1,0 +1,85 @@
+/**
+ * DC-020: POST /api/v1/transcriptions (DC-002 operation `transcribe`).
+ *
+ * Order of checks, so that nothing is sent to the provider unless every rule passes:
+ *   1. identity (DC-003 onRequest hook, before the body is read)
+ *   2. the feature is enabled on this server           -> else 503 PROVIDER_UNAVAILABLE
+ *   3. the owner is funded for transcription           -> else 429 QUOTA_EXHAUSTED (Free has no AI/voice, Section 21)
+ *   4. one recording, a valid 16 kHz mono PCM WAV, <= 30 s  -> else 422 VALIDATION_ERROR
+ *   5. one transcription in flight per owner           -> else 429 RATE_LIMITED
+ *   6. provider call, 20 s timeout, no retries         -> failure 503 PROVIDER_UNAVAILABLE
+ * The text is returned once and never stored. The request buffer is overwritten afterwards.
+ * Nothing about the request is logged (the API runs with logging off).
+ */
+import type { FastifyInstance } from 'fastify';
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import formats from 'ajv-formats';
+// @ts-expect-error DC-002 publishes its validator as an untyped ES module.
+import { createValidator } from '@plan-pal/contracts/validation';
+import { DomainError } from '../domain/http.js';
+import { requireIdentity } from '../identity/boundary.js';
+import { AudioForm, parseAudioForm } from './multipart.js';
+import type { TranscriptionProvider } from './provider.js';
+import { checkWav, MAX_UPLOAD_BYTES, WAV_MESSAGES } from './wav.js';
+
+export const PROVIDER_TIMEOUT_MS = 20_000; // Section 12: 20-second server timeout
+const MAX_TEXT = 2000; // DC-002 Transcription.text
+
+export interface TranscriptionOptions {
+  provider: TranscriptionProvider;
+  model: string;
+  allowedOwners: ReadonlySet<string>;
+  timeoutMs?: number;
+}
+
+const validator = createValidator(Ajv2020, formats) as { response(operation: string, status: number, output: unknown): { valid: boolean } };
+const unavailable = (message: string) => new DomainError(503, 'PROVIDER_UNAVAILABLE', message);
+
+export function registerTranscription(app: FastifyInstance, options: TranscriptionOptions | undefined) {
+  const inFlight = new Set<string>();
+  void app.register(async (scope) => {
+    // Multipart is accepted on this route only. The limit is checked while the body streams in.
+    scope.addContentTypeParser('multipart/form-data', { parseAs: 'buffer', bodyLimit: MAX_UPLOAD_BYTES + 16_384 }, (request, body, done) => {
+      try { done(null, parseAudioForm(body as Buffer, request.headers['content-type'])); }
+      catch (error) { (body as Buffer).fill(0); done(error as Error, undefined); }
+    });
+
+    const eligibleOwner = (ownerId: string) => {
+      const owner = ownerId.toLowerCase();
+      if (!options) throw unavailable('Voice transcription is not available right now. You can add tasks by typing.');
+      if (!options.allowedOwners.has(owner)) throw new DomainError(429, 'QUOTA_EXHAUSTED', 'Voice capture is part of paid plans. You can add tasks by typing for free.');
+      return owner;
+    };
+
+    scope.post('/api/v1/transcriptions', {
+      // Runs after the DC-003 identity check and BEFORE the body is read: when voice is off
+      // or the owner is not funded, the upload is refused without buffering any audio.
+      preParsing: async (request) => { eligibleOwner(requireIdentity(request).ownerId); },
+    }, async (request, reply) => {
+      const form = request.body instanceof AudioForm ? request.body : null;
+      try {
+        const owner = eligibleOwner(requireIdentity(request).ownerId);
+        if (!options) throw unavailable('Voice transcription is not available right now.');
+        if (!form?.audio) throw new DomainError(422, 'VALIDATION_ERROR', 'Attach one recording in the "audio" field.');
+        const check = checkWav(form.audio.bytes());
+        if (!check.ok) throw new DomainError(422, 'VALIDATION_ERROR', WAV_MESSAGES[check.reason]);
+        if (inFlight.has(owner)) throw new DomainError(429, 'RATE_LIMITED', 'A recording is already being transcribed. Wait for it to finish.');
+        inFlight.add(owner);
+        try {
+          const outcome = await options.provider.transcribe({ audio: form.audio.bytes(), model: options.model, timeoutMs: options.timeoutMs ?? PROVIDER_TIMEOUT_MS });
+          if (outcome.kind === 'timeout') throw unavailable('Transcription took too long. Nothing was saved. Try again or type the task.');
+          if (outcome.kind === 'error') throw unavailable('Transcription is unavailable right now. Nothing was saved. Try again or type the task.');
+          const text = outcome.text.trim();
+          if (text.length > MAX_TEXT) throw unavailable('The transcription could not be used. Try a shorter recording.');
+          const payload = { text };
+          if (!validator.response('transcribe', 200, payload).valid) throw new Error('Invalid transcription response.');
+          return reply.code(200).send(payload);
+        } finally {
+          inFlight.delete(owner);
+        }
+      } finally {
+        form?.wipe();
+      }
+    });
+  });
+}
