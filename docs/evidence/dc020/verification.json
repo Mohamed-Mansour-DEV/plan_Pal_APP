@@ -1,0 +1,98 @@
+﻿{
+    "ticket":  "DC-020",
+    "title":  "Voice capture and transcription",
+    "generated_at":  "2026-12-15T20:57:47Z",
+    "branch":  "feature/dc-020-voice-capture",
+    "commit":  "28183dc071414a581a49b132f199e0453dc84f6f",
+    "dc020_code_uncommitted":  false,
+    "node":  "v24.21.0",
+    "npm":  "11.19.0",
+    "os":  "Microsoft Windows NT 10.0.26300.0",
+    "openai_key_used":  false,
+    "live_device_results":  "see docs/evidence/dc020/live-device-checklist.md",
+    "voice_live_spec":  "SKIPPED here (no DATABASE_URL): not verified on this machine; runs in the CI e2e step with PostgreSQL",
+    "results":  {
+                    "server_tests_passed":  23,
+                    "server_tests_failed":  0,
+                    "audio_tests_passed":  12,
+                    "audio_tests_failed":  0,
+                    "full_suite_passed":  554,
+                    "full_suite_failed":  0,
+                    "e2e_passed":  41,
+                    "e2e_failed":  0,
+                    "e2e_skipped":  3
+                },
+    "checks":  [
+                   {
+                       "name":  "Clean install",
+                       "command":  "npm ci --no-fund",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc020/install.log"
+                   },
+                   {
+                       "name":  "Build (all workspaces, incl. web)",
+                       "command":  "npm run build",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc020/build.log"
+                   },
+                   {
+                       "name":  "Typecheck",
+                       "command":  "npm run typecheck",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc020/typecheck.log"
+                   },
+                   {
+                       "name":  "Lint",
+                       "command":  "npm run lint",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc020/lint.log"
+                   },
+                   {
+                       "name":  "Full unit test suite",
+                       "command":  "npm test",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc020/tests.log"
+                   },
+                   {
+                       "name":  "DC-020 server tests (verbose)",
+                       "command":  "npx vitest run tests/foundation/transcription.test.ts --reporter=verbose",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc020/transcription-server.log"
+                   },
+                   {
+                       "name":  "DC-020 audio + key/log guards",
+                       "command":  "npx vitest run tests/foundation/voice-audio.test.ts --reporter=verbose",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc020/voice-audio.log"
+                   },
+                   {
+                       "name":  "Outcome demonstration",
+                       "command":  "node --import tsx docs/evidence/dc020/outcome-demo.ts",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc020/outcome-demonstration.log"
+                   },
+                   {
+                       "name":  "End-to-end (Playwright, incl. voice)",
+                       "command":  "npm run test:e2e",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc020/e2e.log"
+                   },
+                   {
+                       "name":  "Contracts and migrations unchanged",
+                       "command":  "git diff --exit-code origin/main -- packages/contracts db/migrations",
+                       "exit_code":  0,
+                       "status":  "PASS",
+                       "log":  "docs/evidence/dc020/contracts-unchanged.log"
+                   }
+               ],
+    "overall":  "PASS"
+}

@@ -1,0 +1,15 @@
+﻿# DC-020 evidence: Outcome demonstration
+# command:   node --import tsx docs/evidence/dc020/outcome-demo.ts
+# started:   2026-12-15T20:56:59Z
+# exit code: 0
+
+Not signed in, 2 s recording                     -> 401 UNAUTHENTICATED: Sign in to continue.
+Voice switched off (default), paid account       -> 503 PROVIDER_UNAVAILABLE: Voice transcription is not available right now. You can add tasks by typing.
+Free account, 2 s recording                      -> 429 QUOTA_EXHAUSTED: Voice capture is part of paid plans. You can add tasks by typing for free.
+Paid account, readiness check (no recording)     -> 422 VALIDATION_ERROR: Attach one recording in the "audio" field.
+Paid account, 31 s recording                     -> 422 VALIDATION_ERROR: The recording is longer than 30 seconds.
+Paid account, 2 s recording                      -> 200 text="Call the dentist on Friday"
+Paid account, exactly 30 s recording             -> 200 text="Call the dentist on Friday"
+Provider calls: 2 (only the two valid paid recordings reached the provider)
+OUTCOME: PASS
+

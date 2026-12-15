@@ -52,7 +52,8 @@ const freePort = () => new Promise<number>((resolve, reject) => {
 
 export type LiveStack = Awaited<ReturnType<typeof startLiveStack>>;
 
-export async function startLiveStack(label: string) {
+/** `env` adds API settings for one spec, given the signed-in owner id (e.g. DC-020 enables voice for that owner only). */
+export async function startLiveStack(label: string, options: { env?: (owner: string) => Record<string, string> } = {}) {
   const owner = randomUUID();
   const sessionId = randomUUID();
   const identityCalls: string[] = [];
@@ -117,7 +118,8 @@ export async function startLiveStack(label: string) {
     const port = await freePort();
     api = spawn(process.execPath, [apiEntry], {
       env: { ...process.env, NODE_ENV: 'test', API_HOST: '127.0.0.1', API_PORT: String(port), DATABASE_URL: url.href,
-        SUPABASE_URL: issuer, SUPABASE_PUBLISHABLE_KEY: `${label}-live-publishable-key`, ALLOWED_ORIGINS: 'http://127.0.0.1:5173' },
+        SUPABASE_URL: issuer, SUPABASE_PUBLISHABLE_KEY: `${label}-live-publishable-key`, ALLOWED_ORIGINS: 'http://127.0.0.1:5173',
+        ...options.env?.(owner) },
       windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     });
     api.stdout?.on('data', (chunk) => { apiOutput += chunk.toString(); });
@@ -182,6 +184,8 @@ export async function startLiveStack(label: string) {
 
     return {
       call, open, query, stop, identityCalls,
+      /** Everything the API process printed (stdout and stderr), for checks on what is never logged. */
+      logs: () => apiOutput,
       /** The API really verified the signed token with the identity provider. */
       assertVerified: () => {
         expect(identityCalls).toContain('GET /auth/v1/.well-known/jwks.json');
