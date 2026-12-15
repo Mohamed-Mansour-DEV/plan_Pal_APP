@@ -6,17 +6,24 @@ import { readAllowedOrigins } from './modules/identity/origins.js';
 import OpenAI from 'openai';
 import { transcriptionConfig } from './modules/transcription/config.js';
 import { createOpenAITranscriber } from './modules/transcription/provider.js';
+import { commandsConfig } from './modules/commands/config.js';
+import { createOpenAIInterpreter } from './modules/commands/provider.js';
 
 async function main() {
   const config = readApiConfig(process.env);
   const identity = identityConfig(process.env);
   const voice = transcriptionConfig(process.env); // DC-020: undefined (off) unless TRANSCRIPTION_ENABLED=true
+  const commands = commandsConfig(process.env); // DC-021: undefined (off) unless COMMANDS_ENABLED=true
   const app = createApp({ database: new PostgresDatabase(config.databaseUrl),
     ...(identity ? { identity: new SupabaseIdentity(identity) } : {}),
     allowedOrigins: readAllowedOrigins(process.env.ALLOWED_ORIGINS),
     ...(voice ? { transcription: {
       provider: createOpenAITranscriber(new OpenAI({ apiKey: voice.apiKey, maxRetries: 0 })),
       model: voice.model, allowedOwners: voice.allowedOwners,
+    } } : {}),
+    ...(commands ? { commands: {
+      provider: createOpenAIInterpreter(new OpenAI({ apiKey: commands.apiKey, maxRetries: 0 })),
+      model: commands.model, allowedOwners: commands.allowedOwners,
     } } : {}),
   });
   const stop = () => { void app.close().catch(() => { process.exitCode = 1; }); };
