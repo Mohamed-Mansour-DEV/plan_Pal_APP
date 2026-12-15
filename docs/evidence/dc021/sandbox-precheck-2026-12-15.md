@@ -67,3 +67,13 @@ A first version of the hidden-write break (`SET version = version`) wrote identi
 
 The mutation table earlier in this note was hand-written. From this round on, the mutation evidence is `mutation-check.log`, written by `mutation-check.mjs` on the team's machine. Anyone can re-run it.
 
+## Re-review (B at `6f3cf27`), same sandbox
+
+| Check | Result |
+|---|---|
+| `command-resolve.test.ts` (46 fixtures; "5:30", "12:30", "tomorrow 5", "around 5", "17:30", numbers inside titles; the `unclearTime` table) | 63 passed |
+| `commands-route.test.ts` | 16 passed |
+| `tests/integration/commands` on PostgreSQL | 54 passed |
+| `mutation-check.mjs --with-database` | 20 planted, 20 caught, files restored (`mutation-check-with-database-sandbox.log`) |
+| Outcome demo | 46 sentences, 0 mismatches, PASS |
+

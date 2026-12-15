@@ -39,7 +39,7 @@
 | The model returns a task id | Used only if it is one of the owner's tasks. Any other id is **discarded and never copied** into the draft. |
 | Date and time words | Resolved by the server with **DC-010's `resolveDatePhrase`** (`classification/dates.ts`), in the **profile** time zone at the server's clock (`timezone_hint` never overrides it). Same rules as classification: "next Friday", "03/04", "end of week" and similar are asked, never guessed. |
 | Date words that are not in the user's text (the model changed or added something, e.g. turned "next Monday" into a date, or added "pm") | `payload: null` and a question. The model's version is never used. |
-| An hour without am/pm ("at 5", "by 6") **anywhere in the user's text**, for create, edit, schedule or reschedule | `payload: null` and a "morning or evening?" question. Detected in the text by the server, not taken from the model. This is conservative: a title such as "Call mom at 5" also gets the question. |
+| A clock time that could be morning or evening: an hour 1–12 written without a leading zero and with no am/pm, with or without minutes ("at 5", "5:30", "5.30", "12:30", "tomorrow 5", "around 5"), in the date words or **anywhere in the user's text outside the task's title, notes and target words**, for create, edit, schedule or reschedule | `payload: null` and a "morning or evening?" question ("afternoon or just after midnight?" for 12). Detected by the server, not taken from the model. 24-hour times ("05:30", "09:00", "17:30") and times with am/pm are clear. Numbers inside a task name ("buy apples at 2 shops", "review by 5 people") are not read as times. |
 | The model reports something as unclear (`ambiguities`) | Its notes become questions (`ambiguity_1`…, max 3, cleaned) **and `payload: null`**, even if everything else resolved. Candidates are kept. |
 | A day without a time, for a deadline | End of that local day, 23:59:59 (team rule from DC-009/DC-011) |
 | A missing time for a start, a skipped or repeated local time (clock change), an invalid date, or a time in the past | `payload: null` and a question. Never a guess. |
@@ -79,7 +79,7 @@
 4. **A late block keeps its draft** with a `late` question, and `late_acknowledged` stays unset until the user agrees (DC-022/DC-023).
 5. **A day-only deadline means 23:59:59 local**, the same as the manual form.
 6. **Rate limits are per API instance, in memory:** one in flight and 10 a minute per owner. A shared limit belongs with the rate-limit and quota work.
-7. **Dates are DC-010's:** the model copies words, `resolveDatePhrase` decides. An hour without am/pm anywhere in the text is always asked.
+7. **Dates are DC-010's:** the model copies words, `resolveDatePhrase` decides. A clock time 1–12 without am/pm or a leading zero ("5", "5:30", "12:30"), in the date words or in the text outside task names, is always asked.
 
 ## Limitations
 

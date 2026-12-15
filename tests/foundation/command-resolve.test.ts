@@ -8,7 +8,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import formats from 'ajv-formats';
 // @ts-expect-error DC-002 publishes its validator as an untyped ES module.
 import { createValidator } from '@plan-pal/contracts/validation';
-import { resolveDraft, type ResolveContext } from '../../apps/api/src/modules/commands/resolve.js';
+import { resolveDraft, unclearTime, type ResolveContext } from '../../apps/api/src/modules/commands/resolve.js';
 import { INTENTS, parseInterpretation, PROMPT_VERSION } from '../../apps/api/src/modules/commands/intent-schema.js';
 import { buildInstructions } from '../../apps/api/src/modules/commands/prompt.js';
 import { FIXTURES, FOREIGN_TASK_ID, interpretation, NOW, SCHEDULE_VERSION, TASKS, TIMEZONE } from '../fixtures/commands/intent-fixtures.js';
@@ -68,6 +68,31 @@ describe('safety rules', () => {
     const core = resolveDraft(interpretation({ intent: 'complete_task', target: { title_phrase: 'same' } }), { ...context, tasks: many });
     expect(core.candidates).toHaveLength(10);
     expect(core.clarification_questions[0]!.question).toContain('14 tasks');
+  });
+});
+
+describe('clock times without am/pm (re-review)', () => {
+  it('asks for an hour 1-12 with or without minutes, after a day word or a preposition', () => {
+    const unclear: Array<[string, string]> = [
+      ['tomorrow at 5:30', '5:30'], ['Friday at 5:30', '5:30'], ['at 12:30', '12:30'], ['at 5.30', '5:30'],
+      ['tomorrow 5', '5'], ['around 5', '5'], ['at 5', '5'], ['by 6', '6'], ['@7', '7'], ['friday 9', '9'], ['tomorrow at 10:00', '10:00'],
+    ];
+    for (const [text, time] of unclear) expect(unclearTime(text), text).toBe(time);
+  });
+  it('leaves clear times and non-times alone', () => {
+    for (const text of ['at 5pm', 'at 5 pm', 'at 5:30pm', 'by 5p.m.', 'at 3 am', 'at 17:30', 'at 09:00', 'at 05:30', 'tomorrow at 16:00',
+      '2026-03-08 at 02:30', 'in 3 days', 'the 15th', 'friday 13th', '03/04', 'dec 5', 'for 45 minutes', 'at 1 hour', 'Read chapter 4', 'Friday 2pm']) {
+      expect(unclearTime(text), text).toBeNull();
+    }
+  });
+  it('12:30 is asked as afternoon or just after midnight', () => {
+    const core = resolveDraft(interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: 'tomorrow at 12:30' }), { ...context, text: 'Schedule gym tomorrow at 12:30' });
+    expect(core.clarification_questions[0]!.question).toBe('Did you mean 12:30 in the afternoon or just after midnight?');
+  });
+  it('a clock time in the user\'s text outside the task name is still asked, even if the model drops it', () => {
+    const core = resolveDraft(interpretation({ intent: 'create_task', changes: { title: 'Call mom', deadline: 'tomorrow' } }), { ...context, text: 'Add call mom, due tomorrow at 5:30' });
+    expect(core.payload).toBeNull();
+    expect(core.clarification_questions.map((q) => q.id)).toEqual(['time']);
   });
 });
 

@@ -98,8 +98,36 @@ function resolveTarget(interpretation: Interpretation, tasks: readonly OwnedTask
 
 type Instant = { ok: true; value: string } | { ok: false; question: Question };
 
-/** "at 5", "@ 7": an hour with no am/pm and no minutes, which could be morning or evening. */
-const BARE_HOUR = /(?:^|\s)(?:at|@|by|before)\s*(\d{1,2})(?![\d:.]|\s*(?:am|pm|a\.m\.|p\.m\.))(?=\s|$|[,.;!?])/i;
+/*
+ * Clock times that could be morning or evening: an hour 1-12 (written without a leading zero) with no
+ * am/pm after it. Three shapes, in the user's own words:
+ *   CLOCK   "5:30", "12:30", "5.30" anywhere ("05:30" and "17:30" are 24-hour, so not ambiguous)
+ *   AFTER   "at 5", "by 6", "around 5", "@ 7" (not "at 2 shops"? -> see unclearTimeInText, which drops titles)
+ *   DAYHOUR "tomorrow 5", "friday 6" (a bare number right after a day word)
+ */
+const NOT_MERIDIEM = String.raw`(?!\s*(?:am|pm|a\.m\.|p\.m\.)(?![a-z]))`;
+const CLOCK = new RegExp(String.raw`(?<![\d:./-])([1-9]|1[0-2])[:.]([0-5]\d)(?![\d:./])` + NOT_MERIDIEM, 'gi');
+const AFTER = new RegExp(String.raw`(?:\b(?:at|by|before|around|about|after|until|till|from)|@)\s*([1-9]|1[0-2])(?![\d:./])` + NOT_MERIDIEM
+  + String.raw`(?!\s*(?:st|nd|rd|th|min|mins|minutes?|hours?|hrs?|days?|weeks?|months?|years?)\b)`, 'gi');
+const DAYHOUR = new RegExp(String.raw`\b(?:today|tonight|tomorrow|tmrw|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\s+([1-9]|1[0-2])(?![\d:./])`
+  + NOT_MERIDIEM + String.raw`(?!\s*(?:st|nd|rd|th)\b)`, 'gi');
+
+/** The first clock time in `text` that could be am or pm, as written ("5:30", "5"), or null. */
+export function unclearTime(text: string): string | null {
+  let first: { at: number; time: string } | null = null;
+  for (const pattern of [CLOCK, AFTER, DAYHOUR]) {
+    pattern.lastIndex = 0;
+    for (const match of text.matchAll(pattern)) {
+      const time = pattern === CLOCK ? `${match[1]}:${match[2]}` : match[1]!;
+      if (!first || match.index! < first.at) first = { at: match.index!, time };
+    }
+  }
+  return first?.time ?? null;
+}
+
+const meridiemQuestion = (time: string) => time.startsWith('12')
+  ? `Did you mean ${time} in the afternoon or just after midnight?`
+  : `Did you mean ${time} in the morning or ${time} in the evening?`;
 
 type Phrase = { ok: true; date: string; time: string | null } | { ok: false; question: Question };
 
@@ -112,9 +140,9 @@ function resolvePhrase(phrase: string, context: ResolveContext, id: string): Phr
   if (!squash(context.text).includes(squash(phrase))) {
     return { ok: false, question: ask(id, id === 'deadline' ? 'When is the deadline? Give the day (and time, if any).' : 'When should it happen? Give a day and a time.') };
   }
-  const bare = BARE_HOUR.exec(phrase);
-  const hour = bare ? Number(bare[1]) : NaN;
-  if (hour >= 1 && hour <= 12) return { ok: false, question: ask(id === 'when' ? 'time' : id, `Did you mean ${hour} in the morning or ${hour} in the evening?`) };
+  // The time is the unclear part ("tomorrow at 5:30", "tomorrow 5", "around 5"): ask about the time.
+  const unclear = unclearTime(phrase);
+  if (unclear) return { ok: false, question: ask(id === 'when' ? 'time' : id, meridiemQuestion(unclear)) };
   const result = resolveDatePhrase(phrase, new Date(context.now), context.timezone);
   if (result.kind === 'question') return { ok: false, question: ask(id, result.question) };
   return { ok: true, date: result.date, time: result.time };
@@ -210,19 +238,34 @@ function ambiguityQuestions(interpretation: Interpretation): Question[] {
  * Resolve, then honour the model's own doubts: if it reported anything as unclear, those become
  * questions and NO action is drafted (the user answers first). Candidates are kept for selection.
  */
-/** Intents where a time matters; for these, an hour without am/pm anywhere in the user's text is asked about. */
+/** Intents where a time matters; for these, a clock time without am/pm in the user's text is asked about. */
 const TIMED: ReadonlySet<Intent> = new Set(['create_task', 'edit_task', 'schedule', 'reschedule']);
+
+/**
+ * The user's text without the parts the model says are names or notes (task title, notes, the words for
+ * the target task), so "Add buy apples at 2 shops" or "review by 5 people" are not read as clock times.
+ * Only exact (case-insensitive) copies can be removed; anything else stays and may cause a question.
+ */
+function textOutsideNames(interpretation: Interpretation, text: string): string {
+  let rest = text;
+  for (const name of [interpretation.changes.title, interpretation.changes.notes, interpretation.target.title_phrase]) {
+    const value = name?.trim();
+    if (!value) continue;
+    const at = rest.toLowerCase().indexOf(value.toLowerCase());
+    if (at >= 0) rest = `${rest.slice(0, at)} ${rest.slice(at + value.length)}`;
+  }
+  return rest;
+}
 
 export function resolveDraft(interpretation: Interpretation, context: ResolveContext): DraftCore {
   let core = resolveCore(interpretation, context);
-  // Detected in the user's own text, not trusted from the model: "due tomorrow at 5" must never become
-  // an end-of-day deadline or a 05:00 start just because the model left the hour out of its phrase.
-  const bare = BARE_HOUR.exec(context.text);
-  const hour = bare ? Number(bare[1]) : NaN;
-  if (core.intent && TIMED.has(core.intent) && hour >= 1 && hour <= 12
+  // Detected in the user's own text (outside task names), not trusted from the model: "due tomorrow at 5"
+  // must never become an end-of-day deadline or a 05:00 start because the model left the time out of its phrase.
+  const unclear = unclearTime(textOutsideNames(interpretation, context.text));
+  if (core.intent && TIMED.has(core.intent) && unclear
     && !core.clarification_questions.some((q) => q.id === 'time' || q.id === 'deadline' || q.id === 'when')) {
     core = { ...core, payload: null, clarification_questions: [...core.clarification_questions.filter((q) => q.id !== 'late'),
-      ask('time', `Did you mean ${hour} in the morning or ${hour} in the evening?`)] };
+      ask('time', meridiemQuestion(unclear))] };
   }
   const doubts = ambiguityQuestions(interpretation);
   if (doubts.length === 0) return core;

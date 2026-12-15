@@ -9,7 +9,7 @@
 | Branch / PR | `feature/dc-021-command-drafts`, PR #25, stacked on `feature/dc-020-voice-capture` (both edit the same lines of `app.ts` and `server.ts`); rebased onto DC-020's review fixes |
 | Verified commit | see `verification.json` → `commit` |
 | Prompt version | **`dc021-intent-2`** (`apps/api/src/modules/commands/intent-schema.ts`) |
-| Status | Review round 1 (B, PR #25 at `730984e`): every point addressed, see **Review fixes**. The live model has not been run (no funded key); live accuracy is DC-025. |
+| Status | Review round 1 (B at `730984e`) and re-review (B at `6f3cf27`): every point addressed, see **Review fixes** and **Re-review fixes**. The live model has not been run (no funded key); live accuracy is DC-025. |
 
 ## Outcome
 
@@ -41,6 +41,18 @@ No task, block, plan or classification is ever written. The only rows written ar
 | 13 | Evidence script header copied from DC-020 | Rewritten for DC-021 | `collect-evidence.ps1` |
 | 14 | Stacking on DC-020 | DC-020 fixes applied and DC-021 rebased. DC-020's "Add as task" no longer writes a task directly (DC-020 follow-up: the transcript stays editable for DC-023's interpret → preview → confirm). | DC-020 PR |
 
+## Re-review fixes (B at `6f3cf27`)
+
+| Point | Fix | Proof |
+|---|---|---|
+| "at 5:30" was drafted as 05:30 (minutes skipped the check) | One detector, `unclearTime`, for an hour 1–12 without am/pm or a leading zero, in three shapes: `H:MM`/`H.MM` anywhere, after at/by/before/around/about/after/until/till/from/@, and after a day word ("tomorrow 5"). Used on the date words and on the text outside task names. | Fixtures ""at 5:30"…", "a deadline "Friday at 5:30"…", ""12:30" asks afternoon or just after midnight", "a 24-hour time ("17:30") is clear and drafted"; `command-resolve.test.ts` › "clock times without am/pm" (11 unclear and 19 clear cases); mutations "5:30 / 12:30 not treated as unclear" and ""tomorrow 5" not treated as unclear" are caught |
+| Title false positives ("at 2 shops", "by 5 people") | The text is scanned **without** the task title, notes and target words | Fixtures "a number in the task title is not a time…" (2); mutation "task titles are scanned" is caught |
+| "tomorrow 5", "around 5" asked about the date | Now asked about the time | Fixtures ""tomorrow 5" asks about the time…", ""around 5"…" |
+| `timezone_hint` mutation cited but only the 15 unit mutations were in the log | `mutation-check.log` (team machine) has the **18 unit mutations**. The **2 PostgreSQL mutations** were run in the assistant sandbox: `mutation-check-with-database-sandbox.log` (20 of 20 caught), labelled as such. They were not run on the team machine (no local PostgreSQL). | both logs |
+| Stack: DC-020 branch behind | `feature/dc-020-voice-capture` fast-forwarded to `0287bf0`, so PR #26 has round 2 and this PR shows only DC-021 commits | PR #26 / #25 commit lists |
+
+Incidental-time fixtures that used "10:00" now use 24-hour times ("15:00", "16:00"), because "10:00" without am/pm is asked under the rule above.
+
 ## Deliverables
 
 | Deliverable | Location |
@@ -49,9 +61,9 @@ No task, block, plan or classification is ever written. The only rows written ar
 | Constrained interpreter adapter | `provider.ts`: Responses API, strict JSON schema (`PROVIDER_SCHEMA`), `store:false`, no tools, 20 s, no retries |
 | Output schema and **prompt version** | `intent-schema.ts` (`PROMPT_VERSION = 'dc021-intent-2'`), `prompt.ts` |
 | Deterministic resolution: owned candidates, ambiguity questions, exact local dates | `resolve.ts` (pure) with DC-010's `resolveDatePhrase`, `local-time.ts` |
-| **Intent fixtures** | `tests/fixtures/commands/intent-fixtures.ts`: 38 sentences, with the model output and the expected draft for each |
-| Tests | `tests/foundation/command-resolve.test.ts` (51), `tests/foundation/commands-route.test.ts` (16), `tests/integration/commands/interpret.test.ts` (46, PostgreSQL) |
-| Mutation check | `docs/evidence/dc021/mutation-check.mjs` |
+| **Intent fixtures** | `tests/fixtures/commands/intent-fixtures.ts`: 46 sentences, with the model output and the expected draft for each |
+| Tests | `tests/foundation/command-resolve.test.ts` (63), `tests/foundation/commands-route.test.ts` (16), `tests/integration/commands/interpret.test.ts` (54, PostgreSQL) |
+| Mutation check | `docs/evidence/dc021/mutation-check.mjs` (18 unit + 2 PostgreSQL planted bugs) |
 | Wiring | `app.ts` (`commands` option, route), `server.ts` (config, off by default), `.env.example` |
 | Design and shared decisions | `docs/architecture/command-interpretation.md` |
 | Evidence | `docs/evidence/dc021/` |
@@ -60,13 +72,13 @@ No task, block, plan or classification is ever written. The only rows written ar
 
 | Acceptance criterion | Verified by |
 |---|---|
-| Every supported intent fixture produces the correct draft | `command-resolve.test.ts` › "intent fixtures": 38 fixtures, all 8 intents with a payload, each also valid against the DC-002 `CommandDraft` schema. `interpret.test.ts` runs every fixture through the real endpoint and PostgreSQL. Outcome demo: 38/38. |
+| Every supported intent fixture produces the correct draft | `command-resolve.test.ts` › "intent fixtures": 46 fixtures, all 8 intents with a payload, each also valid against the DC-002 `CommandDraft` schema. `interpret.test.ts` runs every fixture through the real endpoint and PostgreSQL. Outcome demo: 46/46. |
 | Duplicate title asks for a selection | Fixtures "duplicate title asks the user to choose" and "duplicate titles are resolved before anything else is decided": both candidates and a `task` question; candidates capped at 10 |
-| Ambiguous time asks a question | Bare hour in the user's text; unresolvable date words (`resolveDatePhrase`); model-reported ambiguities; missing time; time in the past; clock-change tests (skipped and repeated local time in America/New_York); invalid date |
+| Ambiguous time asks a question | A clock time 1–12 without am/pm ("5", "5:30", "12:30", "tomorrow 5", "around 5") in the date words or in the text outside task names; unresolvable date words (`resolveDatePhrase`); model-reported ambiguities; missing time; time in the past; clock-change tests (skipped and repeated local time in America/New_York); invalid date |
 | Model-supplied foreign ID rejected | Fixture "model-supplied foreign id is rejected"; for every intent, the foreign id never appears in the draft; on PostgreSQL, **another owner's real task id** is rejected and never stored, and matching only sees the owner's tasks |
-| Interpretation writes no tasks or blocks | `interpret.test.ts` › "interpretation wrote nothing but drafts": tasks, blocks, profiles (including `schedule_version`), plan proposals, execution records and classifications are identical after every fixture; one `command_drafts` row per call. `mutation-check.log` › "hidden task write during interpretation (PostgreSQL)": caught (when run with `-WithDatabase` or in the sandbox log). |
+| Interpretation writes no tasks or blocks | `interpret.test.ts` › "interpretation wrote nothing but drafts": tasks, blocks, profiles (including `schedule_version`), plan proposals, execution records and classifications are identical after every fixture; one `command_drafts` row per call. `mutation-check-with-database-sandbox.log` › "hidden task write during interpretation (PostgreSQL)": caught (assistant sandbox; not run on the team machine, which has no PostgreSQL). |
 | Strict payload schema and expiry | Every draft is validated against `interpretCommand` before it is returned; the stored TTL is exactly 600 s (DC-002 default); model output that isn't exactly the strict schema becomes a question, never a partial action |
-| Exact local dates | Dates resolved by the server only (DC-010 rules) in the **profile** time zone; `timezone_hint` is ignored (the PostgreSQL fixtures send `America/New_York` and still get Istanbul instants; mutation "use timezone_hint" is caught); a day-only deadline is 23:59:59 local |
+| Exact local dates | Dates resolved by the server only (DC-010 rules) in the **profile** time zone; `timezone_hint` is ignored (the PostgreSQL fixtures send `America/New_York` and still get Istanbul instants; mutation "use timezone_hint" is caught in `mutation-check-with-database-sandbox.log`, assistant sandbox only); a day-only deadline is 23:59:59 local |
 | Paid only | Off by default (503); Free gets 429 `QUOTA_EXHAUSTED` before any database read or provider call |
 
 ## Test commands
@@ -96,7 +108,7 @@ The actual results are in the `*.log` files and `verification.json` (written by 
 4. A late block keeps its draft with a `late` question; `late_acknowledged` stays unset until the user agrees (DC-022/DC-023).
 5. A day-only deadline means 23:59:59 local.
 6. Rate limits are per instance, in memory: one in flight and 10 a minute per owner.
-7. Dates follow DC-010: the model copies words, `resolveDatePhrase` decides, and an hour without am/pm anywhere in the text is always asked (also inside a title such as "Call mom at 5").
+7. Dates follow DC-010: the model copies words, `resolveDatePhrase` decides. A clock time 1–12 without am/pm or a leading zero ("5", "5:30", "12:30", "tomorrow 5", "around 5"), in the date words or in the text outside task names, is always asked; 24-hour times ("09:00", "17:30") are clear.
 
 Full text: `docs/architecture/command-interpretation.md`.
 
