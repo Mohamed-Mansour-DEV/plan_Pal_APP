@@ -1,6 +1,6 @@
 # DC-022 — Confirmed command execution
 
-Plan Pal Complete Product Delivery Specification v1.0, Sections 3–8. Group B implements and Group A reviews. Review is pending. The goal is one committed domain result per confirmed draft, including during simultaneous retries.
+Plan Pal Complete Product Delivery Specification v1.0, Sections 3–8. Group B implements and Group A reviews. The initial review approved the change with four P3 findings. The goal is one committed domain result per confirmed draft, including during simultaneous retries.
 
 The repository is plan_Pal_APP on `arda-dc-022`, based on `c9fe06cce91a75c3ce7471486b7e78ec2529a077`. [Verification](verification.json) lists the tested commit, changed code paths, commands, logs and results. The implementation uses the DC-002 schema and migrations, DC-003 identity, DC-008 tasks, DC-011 classification lifecycle, DC-015 schedule rules, DC-016 proposals, DC-017 replay pattern and DC-021 drafts. No migration or contract change was needed.
 
@@ -23,7 +23,7 @@ The [verbose suite](logs/test-commands-db.log) uses the DC-021 draft store, auth
 | 04 | Expired, stale and foreign requests leave all sampled owner tables unchanged for both endpoints. |
 | 05 | Invalid fields and mismatched actions fail. Editing preserves expiry, advances version, invalidates the old revision and stops after consumption. |
 | 06 | Unresolved completion fails. Foreign or conflicting selections fail. Only the chosen duplicate completes, then reopens. |
-| 07 | Editing notes advances the task version. A stale completion rolls back. |
+| 07 | Section 6 rejects status, goal_id, list_id and consequence with 422. Editing notes advances the task version. A stale completion rolls back. |
 | 08 | An incomplete range fails. A plan with a placement replays with one proposal and zero blocks. |
 | 09 | Schedule, move and remove preserve the task and advance the schedule version on each write. |
 | 10 | Overlap returns the same code and message as manual scheduling without a write. |
@@ -32,8 +32,16 @@ The [verbose suite](logs/test-commands-db.log) uses the DC-021 draft store, auth
 | 13 | A foreign task embedded in a stored action cannot be completed. |
 | 14 | Different concurrent keys produce one success and one missing draft. |
 | 15 | A temporary database constraint rejects the record insert. All changes roll back and the same key succeeds after removing the constraint. |
+| 16 | Concurrent confirmation and edit can only return 200/404 or 409 VERSION_CONFLICT/200, respectively. The database contains either one task with its classification and execution record, or just the revised draft. |
+| 17 | Direct confirmation in a transaction with a different owner returns 404 NOT_FOUND before any write. The call bypasses HTTP identity checks. |
+
+### Regression checks
+
+With the implementation restored to edd81b4, tests 07 and 16 passed. Test 17 failed because the service was private. Exposing it showed the existing owner check already worked. Temporary changes that allowed goal edits, left a confirmed draft in place or removed the draft owner predicate caused 07, 16 and 17 respectively to fail. All temporary changes were reversed before verification.
 
 ## Shared decisions for review
+
+- Keep the operation, draft ID and expected version as the confirmation hash input. Every update to command_drafts must increment version, including changes to the action payload or selected task. The revision therefore identifies the semantic payload. Hashing the stored action directly would require loading a draft that success deletes. DC-002 requires replay before draft lookup, expiry and version checks. Future writers must preserve this invariant.
 
 - DC-002 has no consumed flag. Success removes the draft, so a fresh key or edit gets 404. Only the registered confirmation route defers the identity hook's path lookup to its transaction. Authentication and body reference checks remain active. This lets the owner replay a consumed draft.
 - Expiry uses 409 VERSION_CONFLICT because DC-002 has no draft expiry code. Missing and inaccessible IDs yield 404. A null action or unresolved non-deadline question yields 422. A late placement goes through manual deadline validation. An explicit edited payload can carry `late_acknowledged`.
@@ -41,6 +49,6 @@ The [verbose suite](logs/test-commands-db.log) uses the DC-021 draft store, auth
 
 ## Limitations and next action
 
-The baseline manual POST /tasks inserts a classification with default state `manual_required`. It has no funded automatic classifier dispatch. Test 01 proves initialization and parity only. Automatic paid classification remains an upstream dependency. The shared capture path needs eligibility, consent and quota checks plus dispatch before a funded classification run can be verified for both entry points. No provider was called or entitlement assumed.
+Plan Pal Execution Blueprint, DC-008 "Persistent task lifecycle" (Plan-Pal-Execution-Blueprint.md, line 494), requires `manual_required` without a provider job unless the paid operation is entitled and funded. The baseline manual POST /tasks inserts a classification with default state `manual_required`. It has no funded automatic classifier dispatch. Test 01 proves initialization and parity only. Automatic paid classification remains an upstream dependency. The shared capture path needs eligibility, consent and quota checks plus dispatch before a funded classification run can be verified for both entry points. No provider was called or entitlement assumed.
 
 Tests use simulated identities and draft fixtures. Live interpretation, UI and device testing are outside this API change. Group A should review the confirmation ownership boundary, consumed-draft semantics and classification dependency.

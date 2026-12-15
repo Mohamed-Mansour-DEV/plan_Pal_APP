@@ -3,7 +3,7 @@
   "date": "2026-12-16",
   "branch": "arda-dc-022",
   "base": "c9fe06cce91a75c3ce7471486b7e78ec2529a077",
-  "tested": "0750d5b710594d3d40e2001c20c88bd07fde1db4",
+  "tested": "b190b49f94ad9ffab9fe20a2ff46a71b2155f9cb",
   "runtime": {
     "node": "v24.21.0",
     "npm": "11.19.0",
@@ -49,7 +49,7 @@
       "command": "npm run test:commands:db -- --reporter=verbose",
       "log": "logs/test-commands-db.log",
       "exit": 0,
-      "result": "15 passed (15)"
+      "result": "17 passed (17)"
     },
     {
       "command": "npm run test:integration",
