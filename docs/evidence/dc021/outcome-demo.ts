@@ -29,12 +29,12 @@ function describe(intent: string | null, payload: Record<string, unknown> | null
 console.log(`Reference: ${local(new Date(NOW).toISOString())} ${TIMEZONE}. Every line is a DRAFT; nothing is changed until DC-022 confirms it.\n`);
 let failures = 0;
 for (const fixture of FIXTURES) {
-  const core = resolveDraft(fixture.model, { now: NOW, timezone: TIMEZONE, scheduleVersion: SCHEDULE_VERSION, tasks: TASKS });
+  const core = resolveDraft(fixture.model, { now: NOW, timezone: TIMEZONE, scheduleVersion: SCHEDULE_VERSION, tasks: TASKS, text: fixture.text });
   const ok = core.intent === fixture.expect.intent && JSON.stringify(core.payload) === JSON.stringify(fixture.expect.payload) && !JSON.stringify(core).includes(FOREIGN_TASK_ID);
   if (!ok) failures++;
   const asks = core.clarification_questions.map((q) => q.question).join(' ');
   const choose = core.candidates.length ? ` Choices: ${core.candidates.map((c) => `"${c.title}" (${c.task_id.slice(-2)})`).join(', ')}.` : '';
-  console.log(`${ok ? 'OK  ' : 'FAIL'} "${fixture.text}"\n      -> ${core.intent ?? 'no intent'}: ${describe(core.intent, core.payload)}${asks ? `\n      ?  ${asks}` : ''}${choose}`);
+  console.log(`${ok ? "OK  " : "FAIL"} "${fixture.text}"${fixture.model.when || fixture.model.changes.deadline ? `\n      model copied: ${JSON.stringify(fixture.model.when ?? fixture.model.changes.deadline)}` : ""}\n      -> ${core.intent ?? 'no intent'}: ${describe(core.intent, core.payload)}${asks ? `\n      ?  ${asks}` : ''}${choose}`);
 }
 console.log(`\n${FIXTURES.length} sentences, ${failures} mismatches. ${failures === 0 ? 'OUTCOME: PASS' : 'OUTCOME: FAIL'}`);
 process.exitCode = failures === 0 ? 0 : 1;

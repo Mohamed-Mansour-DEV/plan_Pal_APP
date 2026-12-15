@@ -12,7 +12,7 @@
    | Commands enabled | 503 |
    | Owner funded | 429 `QUOTA_EXHAUSTED`; Free gets this before any read or provider call |
    | `CommandInterpret` body (1–2000 characters) | 422 |
-   | One interpretation in flight per owner | 429 `RATE_LIMITED` |
+   | One interpretation in flight per owner, and at most `COMMANDS_PER_MINUTE` (10) per owner per rolling minute | 429 `RATE_LIMITED` (invalid or refused requests don't count) |
 
 2. **Snapshot.** A read-only, repeatable-read transaction loads:
    - the profile time zone and `schedule_version`;
@@ -21,12 +21,13 @@
    That's all the command may refer to.
 3. **Interpreter.** This uses the OpenAI Responses API with a **strict JSON schema** (`intent-schema.ts`):
    - `store: false`, **no tools**, a 20 s timeout and no retries.
-   - The instructions (`prompt.ts`, version **`dc021-intent-1`**) give the server's reference time in the profile time zone.
+   - The instructions (`prompt.ts`, version **`dc021-intent-2`**) contain only the rules. **No date, time or time zone is given to the model**, so it has nothing to count from.
    - The user's text is passed separately, as data.
-   - The model returns only: an intent, the user's words for the target task, field values, local dates and times (with an "AM/PM unclear" flag), plan options, and ambiguities. **It is never given task ids.**
-4. **Strict check.** Output that isn't exactly the schema (an extra field, an unknown intent, a malformed time, a refusal) becomes a draft with one question. It is never partially used. A timeout or provider error is a 503 and stores nothing.
+   - The model returns only: an intent, the user's words for the target task, field values, **the user's date and time words copied as said** ("tomorrow at 5pm", "by Friday"), plan options, and anything it finds unclear (`ambiguities`). **It never computes a date and is never given task ids.**
+   - **Provider schema:** OpenAI's strict mode accepts only part of JSON Schema, so the schema sent to it (`PROVIDER_SCHEMA`) keeps the structure (types, enums, every property required, no extra properties) but drops length, size and range keywords such as `maxLength`. Those limits are all still enforced by the server's own strict check (step 4).
+4. **Strict check** (`INTERPRETATION_SCHEMA`, with every limit). Output that isn't exactly the schema (an extra field, an unknown intent, an over-long value, a refusal) becomes a draft with one question. It is never partially used. A timeout or provider error is a 503 and stores nothing.
 5. **Deterministic resolution** (`resolve.ts`, pure). See the rules below.
-6. **One `command_drafts` row** is inserted (10-minute TTL from the DC-002 column default) and returned, validated against the contract. Nothing else is written.
+6. **One `command_drafts` row** is inserted (10-minute TTL from the DC-002 column default) and returned, validated against the contract. No task, block, plan, classification or execution row is written. The one other possible write: for an account that has never used the app, its **empty profile row** is created first (exactly what every DC-007/DC-008 route does on first use), because `command_drafts` references it. Creating that profile also creates its Inbox list, by the existing DC-002 trigger.
 
 ## Resolution rules
 
@@ -36,9 +37,13 @@
 | Two or more tasks match (for example a duplicate title) | `payload: null`, `candidates` (max 10) and a "which one?" question |
 | No task matches, or only a task in the wrong state (completing a completed task) | `payload: null`, with a question that says why |
 | The model returns a task id | Used only if it is one of the owner's tasks. Any other id is **discarded and never copied** into the draft. |
+| Date and time words | Resolved by the server with **DC-010's `resolveDatePhrase`** (`classification/dates.ts`), in the **profile** time zone at the server's clock (`timezone_hint` never overrides it). Same rules as classification: "next Friday", "03/04", "end of week" and similar are asked, never guessed. |
+| Date words that are not in the user's text (the model changed or added something, e.g. turned "next Monday" into a date, or added "pm") | `payload: null` and a question. The model's version is never used. |
+| An hour without am/pm ("at 5", "by 6") **anywhere in the user's text**, for create, edit, schedule or reschedule | `payload: null` and a "morning or evening?" question. Detected in the text by the server, not taken from the model. This is conservative: a title such as "Call mom at 5" also gets the question. |
+| The model reports something as unclear (`ambiguities`) | Its notes become questions (`ambiguity_1`…, max 3, cleaned) **and `payload: null`**, even if everything else resolved. Candidates are kept. |
 | A day without a time, for a deadline | End of that local day, 23:59:59 (team rule from DC-009/DC-011) |
-| A start time for schedule or reschedule | Computed in the **profile** time zone (`timezone_hint` never overrides it) |
-| A missing time, unclear AM/PM, a skipped or repeated local time (clock change), an invalid date, or a time in the past | `payload: null` and a question. Never a guess. |
+| A missing time for a start, a skipped or repeated local time (clock change), an invalid date, or a time in the past | `payload: null` and a question. Never a guess. |
+| A duration outside 15–480 minutes, or a deadline that can't be resolved | `payload: null` and a question (both handled the same way) |
 | Scheduling a task with no duration | Question: set the duration first. The block length always equals the task duration (DC-015 rule). |
 | The block would end after the deadline | Draft kept, `late_acknowledged` **not** set, plus a `late` question. The user must acknowledge it in DC-022/DC-023. |
 | "Schedule" a task that already has a block | Becomes `reschedule` (and vice versa), visible in the draft's intent |
@@ -53,6 +58,19 @@
 | `COMMANDS_ALLOWED_OWNERS` | Comma-separated account UUIDs. Must not be empty when on. |
 | `OPENAI_API_KEY`, `OPENAI_MODEL_ID` | Required when on. `OPENAI_MODEL_ID` is the DC-010 interpretation model (NOT LIVE VERIFIED). |
 
+## Provider processing (spec section 6: disclose and document)
+
+| What | Setting |
+|---|---|
+| Provider and endpoint | OpenAI Responses API (`OPENAI_MODEL_ID`), called from the API server only with the server-side key |
+| What is sent | The command text the person typed or spoke, the prompt version's instructions, the profile time zone and the reference date and time. **No** task ids, task titles, notes, account id or email. |
+| Output | Strict JSON schema only; no tools; no retries; 20 s timeout |
+| Plan Pal storage | The resulting **draft** (`command_drafts`, 10-minute expiry, owner-scoped). The command text itself is not stored or logged. |
+| Provider storage setting | `store: false`, so no Responses application state is kept |
+| OpenAI retention (published) | OpenAI's "Your data" page (developers.openai.com/api/docs/guides/your-data, read 2026-12-15): API data is not used for training; `/v1/responses` keeps abuse-monitoring logs for up to 30 days by default (none with Zero Data Retention or Modified Abuse Monitoring, which need OpenAI's approval). Re-check before release. |
+
+**Disclosure in the product** comes with the command panel (DC-023) and the AI-sharing consent step (DC-041). DC-021 has no screen of its own; the endpoint is off by default and allowlisted until then. The voice page (DC-020) already names OpenAI for audio.
+
 ## Shared decisions (to confirm with reviewer B)
 
 1. **Paid gating:** off by default plus an owner allowlist, the same as DC-020, until DC-041 and DC-056/058 exist.
@@ -60,7 +78,8 @@
 3. **Converting schedule ↔ reschedule** when the task's block state says otherwise. It's shown in the draft's intent, so the user sees what will happen.
 4. **A late block keeps its draft** with a `late` question, and `late_acknowledged` stays unset until the user agrees (DC-022/DC-023).
 5. **A day-only deadline means 23:59:59 local**, the same as the manual form.
-6. **The in-flight limit is per API instance, in memory.**
+6. **Rate limits are per API instance, in memory:** one in flight and 10 a minute per owner. A shared limit belongs with the rate-limit and quota work.
+7. **Dates are DC-010's:** the model copies words, `resolveDatePhrase` decides. An hour without am/pm anywhere in the text is always asked.
 
 ## Limitations
 
@@ -68,3 +87,7 @@
 - **Title matching is lexical**: exact title, then all words, then substring. Synonyms ("the paper" for "Write report") produce a question rather than a guess.
 - **Commands are English only** (Section 3 baseline).
 - **Draft editing and confirmation are DC-022; the command panel is DC-023.**
+- **No in-product disclosure yet** for typed commands: it belongs to the DC-023 panel and the DC-041 consent step (see Provider processing).
+- **No AI-consent check yet.** DC-002 says a request without consent gets 422; the consent records arrive with DC-041. Until then the endpoint is off by default and allowlisted. When DC-041 lands, its check goes right after the allowlist check.
+- **The provider schema has not been tried against the live API** (no funded key). It uses only the keywords DC-010's live schema also relies on (types, enums, required, `additionalProperties: false`), plus descriptions.
+- **Time helpers:** `commands/local-time.ts` is another copy of the local-time helpers. It behaves the same as the planner's; merging them into one shared module is a follow-up (debt, not a behaviour difference).

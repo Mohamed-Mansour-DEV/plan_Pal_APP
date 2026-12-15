@@ -6,12 +6,16 @@
  *  - targets come only from the owner's tasks; a model-supplied id that is not
  *    one of them is discarded (never copied into the draft);
  *  - two or more equally good matches -> candidates + a selection question;
- *  - every instant is computed here from a local date/time in the profile
- *    time zone; unclear AM/PM, a skipped or repeated local time, a missing time
- *    or a time in the past -> a question, never a guess;
+ *  - the model only copies the user's date words; every date is resolved here
+ *    by DC-010's resolveDatePhrase in the profile time zone, and every instant
+ *    is computed here; unclear AM/PM, an unclear date, a skipped or repeated
+ *    local time, a missing time or a time in the past -> a question, never a guess;
+ *  - anything the model itself reports as unclear (ambiguities) becomes a
+ *    question, and then no action is drafted;
  *  - nothing here writes anything.
  */
-import type { Intent, Interpretation, LocalMoment } from './intent-schema.js';
+import { resolveDatePhrase } from '../classification/dates.js';
+import type { Intent, Interpretation } from './intent-schema.js';
 import { addDays, localDate, localToUtc, mondayOf, weekBounds } from './local-time.js';
 
 export interface OwnedTask {
@@ -19,7 +23,11 @@ export interface OwnedTask {
   duration_minutes: number | null; due_at: string | null;
   block: { id: string; version: number; start_at: string; end_at: string } | null;
 }
-export interface ResolveContext { now: number; timezone: string; scheduleVersion: number; tasks: readonly OwnedTask[] }
+export interface ResolveContext {
+  now: number; timezone: string; scheduleVersion: number; tasks: readonly OwnedTask[];
+  /** The user's own command text: date words from the model must appear in it, and a bare hour in it is always asked about. */
+  text: string;
+}
 export interface Candidate { task_id: string; title: string; version: number }
 export interface Question { id: string; question: string }
 export interface DraftCore {
@@ -28,7 +36,7 @@ export interface DraftCore {
   candidates: Candidate[];
   clarification_questions: Question[];
   /** For logs/tests only, never returned to the client. */
-  diagnostics: { rejected_model_task_id: boolean; converted_from?: Intent };
+  diagnostics: { rejected_model_task_id: boolean; converted_from?: Intent; model_ambiguities?: number };
 }
 
 const MAX_CANDIDATES = 10;
@@ -90,25 +98,47 @@ function resolveTarget(interpretation: Interpretation, tasks: readonly OwnedTask
 
 type Instant = { ok: true; value: string } | { ok: false; question: Question };
 
-/** A start time: needs a time; a missing date means today. */
-function startInstant(moment: LocalMoment | null, context: ResolveContext): Instant {
-  if (!moment || (moment.date === null && moment.time === null)) return { ok: false, question: ask('when', 'When should it happen? Give a day and a time.') };
-  if (moment.time === null) return { ok: false, question: ask('time', 'At what time?') };
-  if (moment.time_is_ambiguous) return { ok: false, question: ask('time', `Did you mean ${moment.time} or ${flip(moment.time)}?`) };
-  const date = moment.date ?? localDate(context.now, context.timezone);
-  return toInstant(date, moment.time, context, 'time');
+/** "at 5", "@ 7": an hour with no am/pm and no minutes, which could be morning or evening. */
+const BARE_HOUR = /(?:^|\s)(?:at|@|by|before)\s*(\d{1,2})(?![\d:.]|\s*(?:am|pm|a\.m\.|p\.m\.))(?=\s|$|[,.;!?])/i;
+
+type Phrase = { ok: true; date: string; time: string | null } | { ok: false; question: Question };
+
+/** The user's date words -> a local date (and time, if given), by DC-010's rules. Never a guess. */
+const squash = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim();
+
+function resolvePhrase(phrase: string, context: ResolveContext, id: string): Phrase {
+  // The model must COPY the user's words. A phrase that is not in the text (e.g. it added "pm" or turned
+  // "next Monday" into a date) is never trusted: ask instead.
+  if (!squash(context.text).includes(squash(phrase))) {
+    return { ok: false, question: ask(id, id === 'deadline' ? 'When is the deadline? Give the day (and time, if any).' : 'When should it happen? Give a day and a time.') };
+  }
+  const bare = BARE_HOUR.exec(phrase);
+  const hour = bare ? Number(bare[1]) : NaN;
+  if (hour >= 1 && hour <= 12) return { ok: false, question: ask(id === 'when' ? 'time' : id, `Did you mean ${hour} in the morning or ${hour} in the evening?`) };
+  const result = resolveDatePhrase(phrase, new Date(context.now), context.timezone);
+  if (result.kind === 'question') return { ok: false, question: ask(id, result.question) };
+  return { ok: true, date: result.date, time: result.time };
+}
+
+/** A start time: needs a day (or today, from a time alone) and a time. */
+function startInstant(phrase: string | null, context: ResolveContext): Instant {
+  if (!phrase?.trim()) return { ok: false, question: ask('when', 'When should it happen? Give a day and a time.') };
+  const resolved = resolvePhrase(phrase.trim(), context, 'when');
+  if (!resolved.ok) return resolved;
+  if (resolved.time === null) return { ok: false, question: ask('time', `At what time on ${resolved.date}?`) };
+  return toInstant(resolved.date, resolved.time, context, 'time');
 }
 
 /** A deadline: a day alone means the end of that local day (team rule DC-009/DC-011). */
-function deadlineInstant(moment: LocalMoment, context: ResolveContext): Instant {
-  if (moment.date === null) return { ok: false, question: ask('deadline', 'Which day is the deadline?') };
-  if (moment.time === null) {
-    const end = localToUtc(`${moment.date}T23:59`, context.timezone);
+function deadlineInstant(phrase: string, context: ResolveContext): Instant {
+  const resolved = resolvePhrase(phrase.trim(), context, 'deadline');
+  if (!resolved.ok) return resolved;
+  if (resolved.time === null) {
+    const end = localToUtc(`${resolved.date}T23:59`, context.timezone);
     if (end.ok) return { ok: true, value: new Date(Date.parse(end.value) + 59_000).toISOString() };
     return { ok: false, question: ask('deadline', 'That deadline day could not be read. Which day do you mean?') };
   }
-  if (moment.time_is_ambiguous) return { ok: false, question: ask('deadline', `Is the deadline at ${moment.time} or ${flip(moment.time)}?`) };
-  return toInstant(moment.date, moment.time, context, 'deadline');
+  return toInstant(resolved.date, resolved.time, context, 'deadline');
 }
 
 function toInstant(date: string, time: string, context: ResolveContext, id: string): Instant {
@@ -121,7 +151,6 @@ function toInstant(date: string, time: string, context: ResolveContext, id: stri
 }
 
 const isRealDate = (date: string) => { const t = Date.parse(`${date}T00:00:00Z`); return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === date; };
-const flip = (time: string) => { const [h, m] = time.split(':').map(Number) as [number, number]; return `${String((h + 12) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`; };
 const addMinutes = (instant: string, minutes: number) => new Date(Date.parse(instant) + minutes * MINUTE).toISOString();
 
 function draft(intent: Intent | null, payload: Record<string, unknown> | null, questions: Question[], candidates: Candidate[], diagnostics: DraftCore['diagnostics']): DraftCore {
@@ -154,14 +183,55 @@ function fieldChanges(interpretation: Interpretation, context: ResolveContext, q
     if (duration_minutes >= 15 && duration_minutes <= 480) changes.duration_minutes = duration_minutes;
     else questions.push(ask('duration', 'A task can last from 15 minutes to 8 hours. How long should it take?'));
   }
-  if (deadline !== null) {
+  if (deadline !== null && deadline.trim() !== '') {
     const due = deadlineInstant(deadline, context);
     if (due.ok) changes.due_at = due.value; else questions.push(due.question);
   }
   return changes;
 }
 
+const AMBIGUITY_MAX = 300;
+/** The model's own "this is unclear" notes, as plain questions (no control characters, bounded, no duplicates). */
+function ambiguityQuestions(interpretation: Interpretation): Question[] {
+  const seen = new Set<string>();
+  const out: Question[] = [];
+  for (const raw of interpretation.ambiguities) {
+    // eslint-disable-next-line no-control-regex
+    const text = raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, AMBIGUITY_MAX);
+    if (!text || seen.has(text.toLowerCase())) continue;
+    seen.add(text.toLowerCase());
+    out.push(ask(`ambiguity_${out.length + 1}`, /[?]$/.test(text) ? text : `Please clarify: ${text}`));
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
+/**
+ * Resolve, then honour the model's own doubts: if it reported anything as unclear, those become
+ * questions and NO action is drafted (the user answers first). Candidates are kept for selection.
+ */
+/** Intents where a time matters; for these, an hour without am/pm anywhere in the user's text is asked about. */
+const TIMED: ReadonlySet<Intent> = new Set(['create_task', 'edit_task', 'schedule', 'reschedule']);
+
 export function resolveDraft(interpretation: Interpretation, context: ResolveContext): DraftCore {
+  let core = resolveCore(interpretation, context);
+  // Detected in the user's own text, not trusted from the model: "due tomorrow at 5" must never become
+  // an end-of-day deadline or a 05:00 start just because the model left the hour out of its phrase.
+  const bare = BARE_HOUR.exec(context.text);
+  const hour = bare ? Number(bare[1]) : NaN;
+  if (core.intent && TIMED.has(core.intent) && hour >= 1 && hour <= 12
+    && !core.clarification_questions.some((q) => q.id === 'time' || q.id === 'deadline' || q.id === 'when')) {
+    core = { ...core, payload: null, clarification_questions: [...core.clarification_questions.filter((q) => q.id !== 'late'),
+      ask('time', `Did you mean ${hour} in the morning or ${hour} in the evening?`)] };
+  }
+  const doubts = ambiguityQuestions(interpretation);
+  if (doubts.length === 0) return core;
+  const own = core.clarification_questions.filter((q) => q.id !== 'late');
+  const base = core.payload === null ? own : own.filter((q) => q.id !== 'intent');
+  return { ...core, payload: null, clarification_questions: [...base, ...doubts], diagnostics: { ...core.diagnostics, model_ambiguities: doubts.length } };
+}
+
+function resolveCore(interpretation: Interpretation, context: ResolveContext): DraftCore {
   const diagnostics: DraftCore['diagnostics'] = { rejected_model_task_id: false };
   const tasks = context.tasks;
   let intent = interpretation.intent;
@@ -176,8 +246,8 @@ export function resolveDraft(interpretation: Interpretation, context: ResolveCon
     const questions: Question[] = [];
     const changes = fieldChanges(interpretation, context, questions);
     if (typeof changes.title !== 'string') return draft(intent, null, [ask('title', 'What should the new task be called?'), ...questions], [], diagnostics);
-    // A deadline that could not be resolved must not be dropped silently.
-    if (questions.some((q) => q.id === 'deadline')) return draft(intent, null, questions, [], diagnostics);
+    // A deadline or duration that could not be used must not be dropped silently: ask, and draft nothing yet.
+    if (questions.some((q) => q.id === 'deadline' || q.id === 'duration')) return draft(intent, null, questions, [], diagnostics);
     return draft(intent, changes, questions, [], diagnostics);
   }
 
@@ -213,7 +283,7 @@ export function resolveDraft(interpretation: Interpretation, context: ResolveCon
     const questions: Question[] = [];
     const changes = fieldChanges(interpretation, context, questions);
     if (Object.keys(changes).length === 0) return draft(intent, null, questions.length ? questions : [ask('changes', `What should change on ${quote(task.title)}: the title, notes, duration or deadline?`)], [], diagnostics);
-    if (questions.some((q) => q.id === 'deadline')) return draft(intent, null, questions, [], diagnostics);
+    if (questions.some((q) => q.id === 'deadline' || q.id === 'duration')) return draft(intent, null, questions, [], diagnostics);
     return draft(intent, { task_id: task.id, expected_task_version: task.version, changes }, questions, [], diagnostics);
   }
 

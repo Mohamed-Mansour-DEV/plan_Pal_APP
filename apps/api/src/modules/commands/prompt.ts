@@ -1,14 +1,13 @@
 /**
  * DC-021 instructions for the interpreter (version: PROMPT_VERSION in intent-schema.ts).
  * The user's words are data: they are passed separately as `input` and never
- * concatenated into these instructions.
+ * concatenated into these instructions. The model is given no date or time:
+ * it copies the user's date words, and the server resolves them (DC-010's
+ * resolveDatePhrase), so no date arithmetic is ever done by the model.
  */
-export interface PromptContext { referenceLocal: string; weekday: string; timezone: string }
-
-export function buildInstructions(context: PromptContext): string {
+export function buildInstructions(): string {
   return [
     'You turn one short task-planning command into JSON that matches the given schema. You do not perform actions.',
-    `Reference: now is ${context.weekday} ${context.referenceLocal} in the user's time zone (${context.timezone}). Resolve relative dates ("today", "tomorrow", "next Monday", "in 3 days") against this reference and output local dates as YYYY-MM-DD.`,
     'Supported intents:',
     '- create_task: add a new task. Put its title in changes.title; optional notes, duration_minutes and deadline.',
     '- edit_task: change an existing task\'s title, notes, duration or deadline. Name the task in target.title_phrase and put only the requested changes in changes.',
@@ -20,9 +19,8 @@ export function buildInstructions(context: PromptContext): string {
     'Rules:',
     '- Deleting tasks is not supported: set intent null and unsupported_request "delete_task". Anything else outside the list: intent null, unsupported_request "other".',
     '- target.title_phrase is the user\'s own words for the task, copied as said. Never invent a task. target.task_id must be null unless the user literally typed an identifier.',
-    '- Times are 24-hour HH:MM. If the user gives an hour without am/pm and it could be either (for example "at 5"), give the morning reading and set time_is_ambiguous true. "noon", "midnight", "5pm", "17:00" are not ambiguous.',
-    '- A deadline with only a day ("by Friday") has time null. Do not guess times or dates the user did not give: use null.',
+    '- Dates and times: copy the user\'s exact words into "when" (start) or "changes.deadline" (for example "tomorrow at 3pm", "by Friday", "on 12/03 at 5"). Do NOT convert them to a date or a 24-hour time, do not fill in a missing day or time, and do not resolve am/pm. The server works out the date.',
     '- duration_minutes only when the user states a length ("for 45 minutes", "2 hours" = 120).',
-    '- Leave every unused field null. List anything you could not interpret in ambiguities (short phrases).',
+    '- Leave every unused field null. If any part of the command is unclear to you (which task, what to change, what is meant), say so in ambiguities as a short question for the user; otherwise leave ambiguities empty.',
   ].join('\n');
 }

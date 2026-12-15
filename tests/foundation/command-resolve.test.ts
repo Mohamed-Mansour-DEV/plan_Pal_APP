@@ -14,7 +14,7 @@ import { buildInstructions } from '../../apps/api/src/modules/commands/prompt.js
 import { FIXTURES, FOREIGN_TASK_ID, interpretation, NOW, SCHEDULE_VERSION, TASKS, TIMEZONE } from '../fixtures/commands/intent-fixtures.js';
 
 const validator = createValidator(Ajv2020, formats) as { response(op: string, status: number, body: unknown, context?: unknown): { valid: boolean; errors?: unknown } };
-const context: ResolveContext = { now: NOW, timezone: TIMEZONE, scheduleVersion: SCHEDULE_VERSION, tasks: TASKS };
+const context: ResolveContext = { now: NOW, timezone: TIMEZONE, scheduleVersion: SCHEDULE_VERSION, tasks: TASKS, text: '' };
 const asDraft = (core: ReturnType<typeof resolveDraft>) => ({
   id: '40000000-0000-4000-8000-000000000001', owner_id: '40000000-0000-4000-8000-000000000002', version: 1,
   intent: core.intent, payload: core.payload, candidates: core.candidates, clarification_questions: core.clarification_questions,
@@ -27,9 +27,13 @@ describe('intent fixtures', () => {
     expect([...covered].sort()).toEqual([...INTENTS].sort());
   });
 
+  it('every fixture sentence is unique (the fake interpreter answers by sentence)', () => {
+    expect(new Set(FIXTURES.map((f) => f.text)).size).toBe(FIXTURES.length);
+  });
+
   for (const fixture of FIXTURES) {
     it(fixture.name, () => {
-      const core = resolveDraft(fixture.model, context);
+      const core = resolveDraft(fixture.model, { ...context, text: fixture.text });
       expect(core.intent).toBe(fixture.expect.intent);
       expect(core.payload).toEqual(fixture.expect.payload);
       expect(core.candidates.map((c) => c.task_id)).toEqual(fixture.expect.candidateIds ?? []);
@@ -43,7 +47,7 @@ describe('intent fixtures', () => {
 describe('safety rules', () => {
   it('never copies a model-supplied foreign id anywhere into the draft', () => {
     for (const intent of INTENTS) {
-      const core = resolveDraft(interpretation({ intent, target: { task_id: FOREIGN_TASK_ID, title_phrase: null }, when: { date: '2026-12-17', time: '10:00', time_is_ambiguous: false } }), context);
+      const core = resolveDraft(interpretation({ intent, target: { task_id: FOREIGN_TASK_ID, title_phrase: null }, when: 'tomorrow at 10:00' }), { ...context, text: `Do ${FOREIGN_TASK_ID} tomorrow at 10:00` });
       expect(JSON.stringify(asDraft(core))).not.toContain(FOREIGN_TASK_ID);
       if (intent !== 'create_task' && intent !== 'generate_plan') expect(core.diagnostics.rejected_model_task_id).toBe(true);
     }
@@ -55,7 +59,7 @@ describe('safety rules', () => {
   });
   it('every draft without a payload asks at least one question (DC-002)', () => {
     for (const fixture of FIXTURES) {
-      const core = resolveDraft(fixture.model, context);
+      const core = resolveDraft(fixture.model, { ...context, text: fixture.text });
       if (core.payload === null) expect(core.clarification_questions.length).toBeGreaterThan(0);
     }
   });
@@ -69,14 +73,17 @@ describe('safety rules', () => {
 
 describe('exact local times across clock changes (America/New_York)', () => {
   const ny = { ...context, timezone: 'America/New_York', now: Date.parse('2026-03-01T12:00:00Z') };
-  const schedule = (date: string, time: string) => resolveDraft(interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: { date, time, time_is_ambiguous: false } }), ny);
+  const schedule = (date: string, time: string) => {
+    const when = `${date} at ${time}`;
+    return resolveDraft(interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when }), { ...ny, text: `Schedule gym ${when}` });
+  };
   it('a skipped local time (spring forward) asks for another time', () => {
     const core = schedule('2026-03-08', '02:30');
     expect(core.payload).toBeNull();
     expect(core.clarification_questions[0]!.question).toMatch(/does not exist/);
   });
   it('a repeated local time (fall back) asks for another time', () => {
-    const core = resolveDraft(interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: { date: '2026-11-01', time: '01:30', time_is_ambiguous: false } }), { ...ny, now: Date.parse('2026-10-20T12:00:00Z') });
+    const core = resolveDraft(interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: '2026-11-01 at 01:30' }), { ...ny, now: Date.parse('2026-10-20T12:00:00Z'), text: 'Schedule gym 2026-11-01 at 01:30' });
     expect(core.payload).toBeNull();
     expect(core.clarification_questions[0]!.question).toMatch(/happens twice/);
   });
@@ -96,15 +103,17 @@ describe('interpreter output schema', () => {
   it('rejects extra fields, wrong types, bad times and non-JSON', () => {
     expect(parseInterpretation(JSON.stringify({ ...FIXTURES[0]!.model, tools: ['delete'] }))).toBeNull();
     expect(parseInterpretation(JSON.stringify({ ...FIXTURES[0]!.model, intent: 'delete_task' }))).toBeNull();
-    expect(parseInterpretation(JSON.stringify({ ...FIXTURES[0]!.model, when: { date: '2026-12-17', time: '5pm', time_is_ambiguous: false } }))).toBeNull();
+    expect(parseInterpretation(JSON.stringify({ ...FIXTURES[0]!.model, when: { date: '2026-12-17', time: '17:00' } }))).toBeNull(); // computed dates are not accepted at all
     expect(parseInterpretation('{"intent": "create_task"')).toBeNull();
     expect(parseInterpretation('null')).toBeNull();
   });
-  it('the prompt carries the reference time and rules, never task ids', () => {
-    const text = buildInstructions({ referenceLocal: '2026-12-16 13:00', weekday: 'Wednesday', timezone: TIMEZONE });
-    expect(text).toContain('Wednesday 2026-12-16 13:00');
-    expect(text).toContain('Deleting tasks is not supported');
+  it('the prompt gives the model no date to compute from, and never task ids (review: no model date arithmetic)', () => {
+    const text = buildInstructions();
+    expect(text).not.toMatch(/\b20\d\d\b/); // no year, so no reference date
+    expect(text).not.toMatch(/now is|today is|reference|time zone/i); // no 'current date' for the model to count from
     expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
-    expect(PROMPT_VERSION).toBe('dc021-intent-1');
+    expect(text).toContain('copy the user\'s exact words');
+    expect(text).toContain('Deleting tasks is not supported');
+    expect(PROMPT_VERSION).toBe('dc021-intent-2');
   });
 });

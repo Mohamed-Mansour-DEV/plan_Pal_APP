@@ -47,7 +47,7 @@ const provider = new FakeInterpreter();
 const app = createApp({
   database,
   identity: { async verify(token) { const ownerId = tokens[token]; if (!ownerId) throw new Error('bad token'); return { ownerId, sessionId: `${token}-session` }; } },
-  commands: { provider, model: 'test-model', allowedOwners: new Set([OWNER, OTHER, NEWCOMER]), now: () => NOW },
+  commands: { provider, model: 'test-model', allowedOwners: new Set([OWNER, OTHER, NEWCOMER]), now: () => NOW, perMinute: 10_000 }, // many fixtures from one owner at a frozen clock; the limit itself is tested in commands-route.test.ts
 });
 const interpret = (token: string, body: unknown) => app.inject({ method: 'POST', url: '/api/v1/commands/interpret', headers: { authorization: `Bearer ${token}` }, payload: body as object });
 
@@ -124,14 +124,16 @@ describe('POST /api/v1/commands/interpret on PostgreSQL', () => {
     expect(theirs.json().owner_id).toBe(OTHER);
   });
 
-  it('the interpreter receives the server reference time in the profile time zone, and no task ids', async () => {
-    const call = provider.calls.at(-1)!;
-    expect(call.instructions).toContain('Wednesday 2026-12-16 13:00');
-    expect(call.instructions).toContain('Europe/Istanbul');
-    expect(call.instructions + call.input).not.toContain(TASKS[0]!.id);
+  it('the interpreter receives only the user\'s words and the rules: no date to count from, no time zone, no task ids or titles', async () => {
+    for (const call of provider.calls) {
+      expect(call.instructions).not.toMatch(/2026|Istanbul|now is/);
+      expect(call.instructions + call.input).not.toContain(TASKS[0]!.id);
+      expect(call.instructions).not.toContain('Write report');
+    }
+    expect(provider.calls.map((call) => call.input)).toContain(FIXTURES[0]!.text);
   });
 
-  it('a new account without a profile still gets a draft (profile created, UTC)', async () => {
+  it('a new account without a profile still gets a draft: its empty profile is created on first use (as every DC-007/008 route does), UTC', async () => {
     const response = await interpret('newcomer', { text: 'Plan my week' });
     expect(response.statusCode).toBe(200);
     expect(response.json().payload).toEqual({ from: '2026-12-14T00:00:00.000Z', to: '2026-12-21T00:00:00.000Z' });

@@ -1,9 +1,11 @@
 /**
  * DC-021 intent fixtures: what a user says, what the interpreter is expected to
- * return (prompt dc021-intent-1), and the exact draft the server must build.
+ * return (prompt dc021-intent-2), and the exact draft the server must build.
  *
- * Reference: Wednesday 16 December 2026, 13:00 in Europe/Istanbul (UTC+03:00),
- * so "tomorrow 09:00" is 2026-12-17T06:00:00.000Z. The same sentences are the
+ * The interpreter copies the user's date words ("tomorrow at 09:00"); the SERVER
+ * resolves them with DC-010's resolveDatePhrase. Reference: Wednesday 16 December
+ * 2026, 13:00 in Europe/Istanbul (UTC+03:00), so "tomorrow at 09:00" is
+ * 2026-12-17T06:00:00.000Z. The same sentences are the
  * starting corpus for the live evaluation (DC-025).
  */
 import type { Interpretation } from '../../../apps/api/src/modules/commands/intent-schema.js';
@@ -41,7 +43,6 @@ export const interpretation = (patch: InterpretationPatch): Interpretation => ({
   target: { ...empty.target, ...patch.target }, changes: { ...empty.changes, ...patch.changes },
   plan: { ...empty.plan, ...patch.plan },
 });
-const at = (date: string | null, time: string | null, time_is_ambiguous = false) => ({ date, time, time_is_ambiguous });
 
 export interface IntentFixture {
   name: string;
@@ -54,11 +55,11 @@ export const FIXTURES: IntentFixture[] = [
   // ---- the eight supported intents ----------------------------------------------------------
   { name: 'create a task with notes, duration and a day-only deadline',
     text: 'Add "Prepare slides" for 90 minutes, due Friday, note: for the Monday review',
-    model: interpretation({ intent: 'create_task', changes: { title: 'Prepare slides', notes: 'for the Monday review', duration_minutes: 90, deadline: at('2026-12-18', null) } }),
+    model: interpretation({ intent: 'create_task', changes: { title: 'Prepare slides', notes: 'for the Monday review', duration_minutes: 90, deadline: 'due Friday' } }),
     expect: { intent: 'create_task', payload: { title: 'Prepare slides', notes: 'for the Monday review', duration_minutes: 90, due_at: '2026-12-18T20:59:59.000Z' }, questionIds: [] } },
   { name: 'edit a task title and deadline time',
     text: 'Rename call dentist to Call the dentist and make it due tomorrow at 5pm',
-    model: interpretation({ intent: 'edit_task', target: { title_phrase: 'call dentist' }, changes: { title: 'Call the dentist', deadline: at('2026-12-17', '17:00') } }),
+    model: interpretation({ intent: 'edit_task', target: { title_phrase: 'call dentist' }, changes: { title: 'Call the dentist', deadline: 'tomorrow at 5pm' } }),
     expect: { intent: 'edit_task', payload: { task_id: id(2), expected_task_version: 1, changes: { title: 'Call the dentist', due_at: '2026-12-17T14:00:00.000Z' } }, questionIds: [] } },
   { name: 'complete an open task',
     text: 'Mark write report as done',
@@ -70,11 +71,11 @@ export const FIXTURES: IntentFixture[] = [
     expect: { intent: 'reopen_task', payload: { task_id: id(4), expected_task_version: 5 }, questionIds: [] } },
   { name: 'schedule a task tomorrow morning (end = start + task duration)',
     text: 'Schedule write report tomorrow at 09:00',
-    model: interpretation({ intent: 'schedule', target: { title_phrase: 'write report' }, when: at('2026-12-17', '09:00') }),
+    model: interpretation({ intent: 'schedule', target: { title_phrase: 'write report' }, when: 'tomorrow at 09:00' }),
     expect: { intent: 'schedule', payload: { task_id: id(1), start_at: '2026-12-17T06:00:00.000Z', end_at: '2026-12-17T07:00:00.000Z', expected_task_version: 3, expected_schedule_version: 7 }, questionIds: [] } },
   { name: 'reschedule a scheduled task (keeps the block length)',
     text: 'Move read chapter 4 to Friday 2pm',
-    model: interpretation({ intent: 'reschedule', target: { title_phrase: 'read chapter 4' }, when: at('2026-12-18', '14:00') }),
+    model: interpretation({ intent: 'reschedule', target: { title_phrase: 'read chapter 4' }, when: 'Friday 2pm' }),
     expect: { intent: 'reschedule', payload: { block_id: id(103), start_at: '2026-12-18T11:00:00.000Z', end_at: '2026-12-18T11:30:00.000Z', expected_block_version: 4, expected_task_version: 2, expected_schedule_version: 7 }, questionIds: [] } },
   { name: 'unschedule a scheduled task',
     text: 'Take read chapter 4 off my calendar',
@@ -96,11 +97,11 @@ export const FIXTURES: IntentFixture[] = [
     expect: { intent: 'complete_task', payload: null, candidateIds: [id(5), id(6)], questionIds: ['task'] } },
   { name: 'ambiguous time (no am/pm) asks a question',
     text: 'Schedule gym tomorrow at 5',
-    model: interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: at('2026-12-17', '05:00', true) }),
+    model: interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: 'tomorrow at 5' }),
     expect: { intent: 'schedule', payload: null, questionIds: ['time'] } },
   { name: 'missing time asks a question',
     text: 'Schedule gym tomorrow',
-    model: interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: at('2026-12-17', null) }),
+    model: interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: 'tomorrow' }),
     expect: { intent: 'schedule', payload: null, questionIds: ['time'] } },
   { name: 'model-supplied foreign id is rejected and never used',
     text: `Complete task ${FOREIGN_TASK_ID}`,
@@ -132,28 +133,81 @@ export const FIXTURES: IntentFixture[] = [
     expect: { intent: 'create_task', payload: null, questionIds: ['title'] } },
   { name: 'duplicate titles are resolved before anything else is decided',
     text: 'Schedule team meeting notes tomorrow 10:00',
-    model: interpretation({ intent: 'schedule', target: { title_phrase: 'team meeting notes' }, when: at('2026-12-17', '10:00') }),
+    model: interpretation({ intent: 'schedule', target: { title_phrase: 'team meeting notes' }, when: 'tomorrow 10:00' }),
     expect: { intent: 'schedule', payload: null, candidateIds: [id(5), id(6)], questionIds: ['task'] } },
   { name: 'scheduling a task without a duration asks for one first',
     text: 'Schedule clean desk tomorrow at 10:00',
-    model: interpretation({ intent: 'schedule', target: { title_phrase: 'clean desk' }, when: at('2026-12-17', '10:00') }),
+    model: interpretation({ intent: 'schedule', target: { title_phrase: 'clean desk' }, when: 'tomorrow at 10:00' }),
     expect: { intent: 'schedule', payload: null, questionIds: ['duration'] } },
   { name: 'a time in the past asks for a later one',
     text: 'Schedule gym today at 08:00',
-    model: interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: at('2026-12-16', '08:00') }),
+    model: interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: 'today at 08:00' }),
     expect: { intent: 'schedule', payload: null, questionIds: ['when'] } },
   { name: 'scheduling past the deadline keeps the draft but asks to confirm',
     text: 'Schedule write report on Saturday at 10:00',
-    model: interpretation({ intent: 'schedule', target: { title_phrase: 'write report' }, when: at('2026-12-19', '10:00') }),
+    model: interpretation({ intent: 'schedule', target: { title_phrase: 'write report' }, when: 'on Saturday at 10:00' }),
     expect: { intent: 'schedule', payload: { task_id: id(1), start_at: '2026-12-19T07:00:00.000Z', end_at: '2026-12-19T08:00:00.000Z', expected_task_version: 3, expected_schedule_version: 7 }, questionIds: ['late'] } },
   { name: 'scheduling an already scheduled task becomes a move',
     text: 'Schedule read chapter 4 tomorrow at 16:00',
-    model: interpretation({ intent: 'schedule', target: { title_phrase: 'read chapter 4' }, when: at('2026-12-17', '16:00') }),
+    model: interpretation({ intent: 'schedule', target: { title_phrase: 'read chapter 4' }, when: 'tomorrow at 16:00' }),
     expect: { intent: 'reschedule', payload: { block_id: id(103), start_at: '2026-12-17T13:00:00.000Z', end_at: '2026-12-17T13:30:00.000Z', expected_block_version: 4, expected_task_version: 2, expected_schedule_version: 7 }, questionIds: [] } },
   { name: 'edit without any change asks what to change',
     text: 'Edit gym',
     model: interpretation({ intent: 'edit_task', target: { title_phrase: 'gym' } }),
     expect: { intent: 'edit_task', payload: null, questionIds: ['changes'] } },
+  // ---- dates are resolved by the server (DC-010 resolveDatePhrase), never by the model ----------
+  { name: '"next Friday" could mean two dates, so it is asked, not guessed',
+    text: 'Schedule gym next Friday at 3pm',
+    model: interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: 'next Friday at 3pm' }),
+    expect: { intent: 'schedule', payload: null, questionIds: ['when'] } },
+  { name: 'a numeric date with unknown day/month order is asked',
+    text: 'Make write report due 03/04',
+    model: interpretation({ intent: 'edit_task', target: { title_phrase: 'write report' }, changes: { deadline: '03/04' } }),
+    expect: { intent: 'edit_task', payload: null, questionIds: ['deadline'] } },
+  { name: 'a time alone means today when it is still ahead',
+    text: 'Add buy milk, due by 5pm',
+    model: interpretation({ intent: 'create_task', changes: { title: 'Buy milk', deadline: 'by 5pm' } }),
+    expect: { intent: 'create_task', payload: { title: 'Buy milk', due_at: '2026-12-16T14:00:00.000Z' }, questionIds: [] } },
+  { name: 'an ambiguous deadline hour asks am or pm',
+    text: 'Write report is due tomorrow at 5',
+    model: interpretation({ intent: 'edit_task', target: { title_phrase: 'write report' }, changes: { deadline: 'tomorrow at 5' } }),
+    expect: { intent: 'edit_task', payload: null, questionIds: ['deadline'] } },
+
+  { name: 'a model that changes the user\'s date words is not trusted (a week-wrong "next Monday")',
+    text: 'Schedule gym next Monday at 9am',
+    model: interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: '2026-12-28 at 09:00' }),
+    expect: { intent: 'schedule', payload: null, questionIds: ['when'] } },
+  { name: 'a model that adds "pm" the user never said is not trusted',
+    text: 'Put gym in my calendar tomorrow at 5',
+    model: interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: 'tomorrow at 5pm' }),
+    expect: { intent: 'schedule', payload: null, questionIds: ['when'] } },
+  { name: 'a bare hour in the user\'s text is asked even if the model leaves it out of the phrase',
+    text: 'Make write report due tomorrow at 5',
+    model: interpretation({ intent: 'edit_task', target: { title_phrase: 'write report' }, changes: { deadline: 'tomorrow' } }),
+    expect: { intent: 'edit_task', payload: null, questionIds: ['time'] } },
+
+  // ---- the model's own doubts become questions, and nothing is drafted ------------------------
+  { name: 'reviewer example: "gym tomorrow at 5pm or 6pm" with the model picking one is asked',
+    text: 'Schedule gym tomorrow at 5pm or 6pm',
+    model: interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: 'tomorrow at 5pm', ambiguities: ['5pm or 6pm?'] }),
+    expect: { intent: 'schedule', payload: null, questionIds: ['ambiguity_1'] } },
+  { name: 'reviewer example: "gym tomorrow at 5 or 6" asks am/pm and which time',
+    text: 'Schedule gym tomorrow at 5 or 6',
+    model: interpretation({ intent: 'schedule', target: { title_phrase: 'gym' }, when: 'tomorrow at 5', ambiguities: ['5 or 6?'] }),
+    expect: { intent: 'schedule', payload: null, questionIds: ['time', 'ambiguity_1'] } },
+  { name: 'a duration out of range asks and drafts nothing (same as a bad deadline)',
+    text: 'Add stretch for 5 minutes',
+    model: interpretation({ intent: 'create_task', changes: { title: 'Stretch', duration_minutes: 5 } }),
+    expect: { intent: 'create_task', payload: null, questionIds: ['duration'] } },
+  { name: 'a model-reported ambiguity blocks an otherwise complete action',
+    text: 'Complete the report, or maybe the slides',
+    model: interpretation({ intent: 'complete_task', target: { title_phrase: 'report' }, ambiguities: ['Did you mean the report or the slides?'] }),
+    expect: { intent: 'complete_task', payload: null, questionIds: ['ambiguity_1'] } },
+  { name: 'model ambiguities are added to the server\'s own questions',
+    text: 'Move the report somewhere later',
+    model: interpretation({ intent: 'reschedule', target: { title_phrase: 'report' }, ambiguities: ['When should it move to?', 'when should it move to?'] }),
+    expect: { intent: 'schedule', payload: null, questionIds: ['when', 'ambiguity_1'] } },
+
   { name: 'partial title words find the one matching task',
     text: 'Done with the report',
     model: interpretation({ intent: 'complete_task', target: { title_phrase: 'report' } }),

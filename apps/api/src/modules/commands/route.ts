@@ -5,11 +5,14 @@
  *   2. commands enabled on this server                -> else 503 PROVIDER_UNAVAILABLE
  *   3. owner funded for AI commands (Free has none)   -> else 429 QUOTA_EXHAUSTED, before anything is read
  *   4. body matches CommandInterpret                  -> else 422 VALIDATION_ERROR
- *   5. one interpretation in flight per owner         -> else 429 RATE_LIMITED
+ *   5. one interpretation in flight, and at most COMMANDS_PER_MINUTE a minute, per owner -> else 429 RATE_LIMITED
  *   6. read-only snapshot: profile time zone, schedule version, own tasks and blocks
  *   7. interpreter call (20 s, no retries, no tools)  -> timeout/failure 503
  *   8. strict output check, deterministic resolution (resolve.ts), insert ONE draft row
- * The server's profile time zone and clock decide every instant; timezone_hint is only a hint.
+ * The server's profile time zone and clock decide every instant (the model only copies date words);
+ * timezone_hint is only a hint. The only rows written: one command_drafts row, and the owner's empty
+ * user_profiles row if it does not exist yet (the same lazy creation every DC-007/DC-008 route does;
+ * command_drafts references it).
  * Nothing here creates, edits, completes, schedules or plans anything (DC-022 confirms drafts).
  */
 import type { FastifyInstance } from 'fastify';
@@ -25,9 +28,10 @@ import { buildInstructions } from './prompt.js';
 import type { InterpreterProvider } from './provider.js';
 import { resolveDraft, type DraftCore } from './resolve.js';
 import { insertDraft, loadCommandContext } from './store.js';
-import { localClock, localDate } from './local-time.js';
 
 export const INTERPRET_TIMEOUT_MS = 20_000;
+/** At most this many interpretations per owner per rolling minute (per API instance, in memory). */
+export const COMMANDS_PER_MINUTE = 10;
 const MAX_OUTPUT_TOKENS = 800;
 
 export interface CommandOptions {
@@ -36,6 +40,8 @@ export interface CommandOptions {
   allowedOwners: ReadonlySet<string>;
   timeoutMs?: number;
   now?: () => number;
+  /** Override for tests; defaults to COMMANDS_PER_MINUTE. */
+  perMinute?: number;
 }
 
 const validator = createValidator(Ajv2020, formats) as {
@@ -50,6 +56,15 @@ const NOT_UNDERSTOOD: DraftCore = {
 
 export function registerCommands(app: FastifyInstance, database: DatabaseDependency, options: CommandOptions | undefined) {
   const inFlight = new Set<string>();
+  const recent = new Map<string, number[]>(); // owner -> start times of the last minute's interpretations
+  /** Rolling one-minute window per owner. Only requests that reach the provider step are counted. */
+  const withinMinuteLimit = (owner: string, at: number, limit: number) => {
+    const kept = (recent.get(owner) ?? []).filter((t) => at - t < 60_000);
+    if (kept.length >= limit) { recent.set(owner, kept); return false; }
+    kept.push(at);
+    recent.set(owner, kept);
+    return true;
+  };
   app.post('/api/v1/commands/interpret', async (request, reply) => {
     const owner = requireIdentity(request).ownerId.toLowerCase();
     if (!options) throw unavailable('Commands are not available right now. You can still add and plan tasks yourself.');
@@ -59,14 +74,16 @@ export function registerCommands(app: FastifyInstance, database: DatabaseDepende
     if (!text) throw new DomainError(422, 'VALIDATION_ERROR', 'Send the command as text of 1 to 2000 characters.');
     if (!database.transaction) throw unavailable('Data service is unavailable.');
     if (inFlight.has(owner)) throw new DomainError(429, 'RATE_LIMITED', 'A command is already being interpreted. Wait for it to finish.');
+    if (!withinMinuteLimit(owner, options.now?.() ?? Date.now(), options.perMinute ?? COMMANDS_PER_MINUTE)) {
+      throw new DomainError(429, 'RATE_LIMITED', 'Too many commands in the last minute. Wait a moment and try again.');
+    }
     inFlight.add(owner);
     try {
       const context = await database.transaction((client) => loadCommandContext(client, owner));
       const now = options.now?.() ?? Date.now();
-      const weekday = new Intl.DateTimeFormat('en-GB', { timeZone: context.timezone, weekday: 'long' }).format(now);
       const outcome = await options.provider.interpret({
         model: options.model,
-        instructions: buildInstructions({ referenceLocal: `${localDate(now, context.timezone)} ${localClock(now, context.timezone)}`, weekday, timezone: context.timezone }),
+        instructions: buildInstructions(), // no date or time: the model copies date words, the server resolves them
         input: text,
         maxOutputTokens: MAX_OUTPUT_TOKENS,
         timeoutMs: options.timeoutMs ?? INTERPRET_TIMEOUT_MS,
@@ -74,7 +91,7 @@ export function registerCommands(app: FastifyInstance, database: DatabaseDepende
       if (outcome.kind === 'timeout') throw unavailable('Interpreting the command took too long. Nothing was changed. Try again.');
       if (outcome.kind === 'error') throw unavailable('Commands are unavailable right now. Nothing was changed. Try again.');
       const interpretation = outcome.kind === 'output' ? parseInterpretation(outcome.text) : null;
-      const core = interpretation ? resolveDraft(interpretation, { now, timezone: context.timezone, scheduleVersion: context.scheduleVersion, tasks: context.tasks }) : NOT_UNDERSTOOD;
+      const core = interpretation ? resolveDraft(interpretation, { now, timezone: context.timezone, scheduleVersion: context.scheduleVersion, tasks: context.tasks, text }) : NOT_UNDERSTOOD;
       const draft = await database.transaction((client) => insertDraft(client, owner, core));
       if (!validator.response('interpretCommand', 200, draft).valid) throw new Error('Invalid command draft.');
       return reply.code(200).send(draft);
