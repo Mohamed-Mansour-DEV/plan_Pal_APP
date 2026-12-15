@@ -71,6 +71,24 @@
 
 If voice is on and a value is missing or invalid, startup fails and names the variables only, never their values.
 
+## Provider processing (spec section 6: disclose and document)
+
+**Disclosure in the product.** Before anything is recorded, the voice page says that the recording is sent once to **OpenAI**, the speech-to-text provider, only to turn it into text, that Plan Pal does not save the audio, and what OpenAI's published API policy says about it (see below). The e2e test checks this text is on the page.
+
+**Configured handling.**
+
+| What | Setting |
+|---|---|
+| Provider and endpoint | OpenAI API, `POST /v1/audio/transcriptions` (`OPENAI_TRANSCRIPTION_MODEL_ID`), called from the API server only with the server-side key |
+| What is sent | One 16 kHz mono WAV (≤ 30 s), the model id and nothing else: no account id, email, task data or file name other than `speech.wav` |
+| Retries | None (`maxRetries: 0`): each recording reaches the provider at most once |
+| Timeout | 20 s; on timeout or failure nothing is kept and the person can retry or type |
+| Plan Pal storage | None: no database row, file, cache or log holds the audio or the transcript |
+| OpenAI retention (published) | OpenAI's "Your data" page (developers.openai.com/api/docs/guides/your-data, read 2026-12-15) lists `/v1/audio/transcriptions` as: not used for training, abuse-monitoring retention **None**, application-state retention **None**, eligible for Zero Data Retention. Re-check this page before release, because provider terms can change. |
+| Organisation controls | The OpenAI project used in production should be the team's own project; Zero Data Retention can be requested for it, but it is not required for this endpoint by the published table. |
+
+If the provider or its terms change, update the page text (`VoicePage.tsx`, `data-testid="voice-disclosure"`) and this table together. DC-041 adds the explicit consent step before the first transfer.
+
 ## Shared decisions (to confirm with reviewer B)
 
 1. **Gating before DC-056/058 and DC-041 exist:** off by default plus an owner allowlist. A non-allowed owner gets `429 QUOTA_EXHAUSTED`, meaning zero funded voice quota, which is how Free is described in Section 21. When entitlements land, the allowlist check is replaced by the entitlement check at the same point.
@@ -80,11 +98,13 @@ If voice is on and a value is missing or invalid, startup fails and names the va
 5. **The in-flight limit is per API instance, in memory.** A shared limit belongs with the rate-limit and quota work.
 6. **The entry point to `/voice`** (a sidebar link or a microphone button in Add task) is left to the shell owner, so DC-020 doesn't change `AppShell.tsx` or `routes.ts`.
 7. **`live-stack.ts` gets an optional `env` option and a `logs()` reader** (additive; existing specs are unchanged). The live voice spec uses them to switch voice on for the test owner only, and to point the real adapter at a local stand-in with `OPENAI_BASE_URL`, a standard OpenAI SDK setting. Production never sets it.
+8. **"Add as task" and DC-021 commands.** The voice page's **Add as task** saves the person's own edited text as a new task title, through the normal `POST /api/v1/tasks`. That is manual entry (the person reads and confirms the exact text), not an AI interpretation, so it doesn't go through DC-021 drafts. Spoken *commands* ("complete X", "move Y to Friday") go through DC-021's interpret endpoint, which only creates drafts. Whether the voice page also offers "Send as command" (handing the transcript to the DC-023 command panel) is DC-023's decision.
 
 ## Limitations
 
 - **Live transcription with the real provider has not been run**, because there is no funded key yet. The automated tests use a fake provider, or the real adapter talking to a local stand-in over HTTP (unit tests, the outcome demo, and `voice-live.spec.ts` on the built server with PostgreSQL). See `docs/evidence/dc020/live-device-checklist.md`.
 - **`OPENAI_BASE_URL`** (read by the OpenAI SDK) redirects provider calls. Only the live e2e test sets it, and deployments must not.
 - **Phones need a secure origin (https)** for the microphone. `localhost` counts as secure on the desktop. A phone needs USB port forwarding (Android) or an https tunnel (iPhone), and the tunnel origin must be added to `ALLOWED_ORIGINS`.
+- **Cancel during an upload** aborts the browser request at once, and the page ignores any late answer. If the request already reached the API, the server still finishes that one provider call (it can't be recalled); the text is discarded and nothing is stored.
 - **A future Content-Security-Policy** must allow `blob:` for `script-src` or `worker-src`, because the AudioWorklet module is loaded from a blob URL. There is no CSP today.
 - **Consent and entitlements are not built.** No AI-consent prompt exists yet (DC-041), and no plan or quota accounting exists yet (DC-056/058).

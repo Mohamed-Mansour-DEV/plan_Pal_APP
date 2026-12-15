@@ -8,6 +8,11 @@ export class CaptureError extends Error {
   constructor(readonly problem: CaptureProblem) { super(problem); }
 }
 
+/** start() was abandoned by cancel() (Cancel, leaving or hiding the page). Not an error to show. */
+export class CaptureCancelled extends Error {
+  constructor() { super('cancelled'); }
+}
+
 /** Collect raw input frames on the audio thread and post copies to the page. */
 const WORKLET = `class PlanPalCapture extends AudioWorkletProcessor {
   process(inputs) { const channel = inputs[0] && inputs[0][0]; if (channel && channel.length) this.port.postMessage(channel.slice(0)); return true; }
@@ -45,60 +50,101 @@ export class VoiceRecorder {
   #timer: ReturnType<typeof setTimeout> | null = null;
   #moduleUrl: string | null = null;
   #active = false;
+  #starting = false;
+  #attempt = 0;
 
   constructor(private readonly events: RecorderEvents) {}
   get active() { return this.#active; }
+  /** Waiting for the microphone (permission prompt) or recording. */
+  get busy() { return this.#active || this.#starting; }
 
+  /**
+   * Ask for the microphone and start capturing. Every await is followed by a check: if cancel() ran
+   * meanwhile (Cancel, leaving or hiding the page), whatever was opened is closed again and start()
+   * rejects with CaptureCancelled, so capture can never begin in the background.
+   */
   async start(): Promise<void> {
-    if (this.#active) return;
+    if (this.#active || this.#starting) return;
     const problem = browserCaptureProblem();
     if (problem) throw new CaptureError(problem);
+    const attempt = ++this.#attempt;
+    this.#starting = true;
+    let stream: MediaStream | null = null;
+    let context: AudioContext | null = null;
+    let moduleUrl: string | null = null;
+    const abandoned = () => attempt !== this.#attempt;
     try {
-      this.#stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      if (abandoned()) throw new CaptureCancelled();
       const Context = audioContextClass()!;
-      this.#context = new Context();
-      if (this.#context.state === 'suspended') await this.#context.resume();
-      this.#rate = this.#context.sampleRate;
-      const source = this.#context.createMediaStreamSource(this.#stream);
-      const sink = this.#context.createGain();
+      context = new Context();
+      if (context.state === 'suspended') await context.resume();
+      if (abandoned()) throw new CaptureCancelled();
+      const source = context.createMediaStreamSource(stream);
+      const sink = context.createGain();
       sink.gain.value = 0; // keep the graph running without playing the microphone back
       let capture: AudioNode;
-      if (this.#context.audioWorklet) {
-        this.#moduleUrl = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
-        await this.#context.audioWorklet.addModule(this.#moduleUrl);
-        const node = new AudioWorkletNode(this.#context, 'plan-pal-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
+      if (context.audioWorklet) {
+        moduleUrl = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+        await context.audioWorklet.addModule(moduleUrl);
+        if (abandoned()) throw new CaptureCancelled();
+        const node = new AudioWorkletNode(context, 'plan-pal-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
         node.port.onmessage = (event: MessageEvent<Float32Array>) => this.#add(event.data);
         capture = node;
       } else {
         // Older Safari: no AudioWorklet. The deprecated processor still delivers the same samples.
-        const node = this.#context.createScriptProcessor(4096, 1, 1);
+        const node = context.createScriptProcessor(4096, 1, 1);
         node.onaudioprocess = (event) => this.#add(event.inputBuffer.getChannelData(0).slice(0));
         capture = node;
       }
       source.connect(capture);
       capture.connect(sink);
-      sink.connect(this.#context.destination);
+      sink.connect(context.destination);
+      // Nothing is awaited from here on, so a cancel cannot slip in before the recorder owns everything.
+      this.#stream = stream;
+      this.#context = context;
+      this.#moduleUrl = moduleUrl;
       this.#nodes = [source, capture, sink];
-      for (const track of this.#stream.getAudioTracks()) track.addEventListener('ended', this.#lost);
+      this.#rate = context.sampleRate;
+      for (const track of stream.getAudioTracks()) track.addEventListener('ended', this.#lost);
       this.#chunks = [];
       this.#samples = 0;
       this.#active = true;
       this.#timer = setTimeout(() => this.#limit(), MAX_SECONDS * 1000);
     } catch (error) {
-      await this.#release();
+      // Close only what this attempt opened and never handed over (a newer start may own the recorder now).
+      if (!(this.#active && this.#stream === stream)) {
+        for (const track of stream?.getTracks() ?? []) track.stop();
+        if (context && context.state !== 'closed') { try { await context.close(); } catch { /* already closed */ } }
+        if (moduleUrl) URL.revokeObjectURL(moduleUrl);
+      }
+      if (error instanceof CaptureCancelled || abandoned()) throw new CaptureCancelled();
       throw error instanceof CaptureError ? error : new CaptureError(captureProblem(error));
+    } finally {
+      if (!abandoned()) this.#starting = false;
     }
   }
 
-  /** Stop and return the recording as a WAV blob. Raw samples are dropped. */
-  async stop(): Promise<Blob> {
-    const recording = this.#encode();
-    await this.#release();
-    return recording;
+  /**
+   * Stop and return the recording as a WAV blob, or null when nothing is recording (already stopped
+   * by the 30-second limit, cancelled or lost), so Stop and the limit can never upload twice.
+   * The microphone is released even if encoding fails. Raw samples are dropped.
+   */
+  async stop(): Promise<Blob | null> {
+    if (!this.#active) return null;
+    try {
+      return this.#encode();
+    } finally {
+      await this.#release();
+    }
   }
 
-  /** Stop every track and drop the audio. */
-  async cancel(): Promise<void> { await this.#release(); }
+  /** Stop every track and drop the audio. Also abandons a start() that is still waiting. */
+  async cancel(): Promise<void> {
+    this.#attempt++;
+    this.#starting = false;
+    await this.#release();
+  }
 
   #add(chunk: Float32Array) {
     if (!this.#active) return;
@@ -117,8 +163,10 @@ export class VoiceRecorder {
 
   #limit = () => {
     if (!this.#active) return;
-    const recording = this.#encode();
-    void this.#release().then(() => this.events.onLimit(recording));
+    let recording: Blob | null = null;
+    try { recording = this.#encode(); } catch { recording = null; }
+    // Released whatever happened; a failed encoding is reported like a lost microphone.
+    void this.#release().then(() => (recording ? this.events.onLimit(recording) : this.events.onLost('failed')));
   };
 
   #lost = () => {

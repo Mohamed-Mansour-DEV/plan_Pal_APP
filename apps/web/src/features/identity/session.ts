@@ -43,6 +43,10 @@ export class AccountSession {
     if (!path.startsWith('/api/v1/') || path.includes('..')) throw new Error('Invalid API path.');
     const epoch = this.#epoch;
     const controller = new AbortController();
+    // A caller's own signal (e.g. Cancel during a voice upload) also aborts the request.
+    const external = init.signal;
+    const forward = () => controller.abort();
+    if (external?.aborted) controller.abort(); else external?.addEventListener('abort', forward, { once: true });
     this.#requests.add(controller);
     try {
       const headers = new Headers(init.headers);
@@ -57,6 +61,6 @@ export class AccountSession {
       const data: unknown = response.status === 204 ? null : await response.json();
       if (epoch !== this.#epoch) throw new Error('Account changed.');
       return data;
-    } finally { this.#requests.delete(controller); }
+    } finally { external?.removeEventListener('abort', forward); this.#requests.delete(controller); }
   }
 }

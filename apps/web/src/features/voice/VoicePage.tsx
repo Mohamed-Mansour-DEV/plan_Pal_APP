@@ -12,7 +12,7 @@ import { useIdentity } from '../identity/IdentityContext';
 import { ApiError } from '../identity/session';
 import { CAPTURE_MESSAGES, formatSeconds, MAX_SECONDS, taskFromTranscript, type CaptureProblem } from './audio';
 import { checkAvailability, transcribe, uploadFailure, type Availability, type UploadFailure } from './api';
-import { browserCaptureProblem, CaptureError, VoiceRecorder } from './recorder';
+import { browserCaptureProblem, CaptureCancelled, CaptureError, VoiceRecorder } from './recorder';
 import './voice.css';
 
 type Step =
@@ -56,6 +56,7 @@ function VoiceCapture() {
   const recording = useRef<Blob | null>(null); // kept in memory only, for one retry after a failure
   const upload = useRef(0); // ignore late answers after cancel / unmount
   const recorder = useRef<VoiceRecorder | null>(null);
+  const inFlight = useRef<AbortController | null>(null); // the upload in progress, so Cancel can abort it
 
   const probe = useCallback(() => {
     setAvailability('checking');
@@ -63,12 +64,17 @@ function VoiceCapture() {
   }, [account]);
   useEffect(() => { probe(); }, [probe]);
 
+  const abortUpload = () => { inFlight.current?.abort(); inFlight.current = null; };
+
   const send = useCallback(async (blob: Blob) => {
     recording.current = blob;
     const id = ++upload.current;
+    inFlight.current?.abort();
+    const controller = new AbortController();
+    inFlight.current = controller;
     setStep({ kind: 'uploading' });
     try {
-      const result = await transcribe(account, blob);
+      const result = await transcribe(account, blob, controller.signal);
       if (id !== upload.current) return;
       recording.current = null; // the audio is no longer needed
       setText(result);
@@ -79,6 +85,8 @@ function VoiceCapture() {
       if (!failure.retry) recording.current = null;
       if (failure.kind === 'paid') setAvailability('paid');
       setStep({ kind: 'failed', failure });
+    } finally {
+      if (inFlight.current === controller) inFlight.current = null;
     }
   }, [account]);
 
@@ -91,7 +99,7 @@ function VoiceCapture() {
     const leave = () => { void current.cancel(); };
     // Switching apps, locking the phone or hiding the tab ends the recording; nothing is sent.
     const hidden = () => {
-      if (document.visibilityState !== 'hidden' || !current.active) return;
+      if (document.visibilityState !== 'hidden' || !current.busy) return;
       void current.cancel().then(() => setStep({ kind: 'capture_problem', problem: 'interrupted' }));
     };
     window.addEventListener('pagehide', leave);
@@ -101,7 +109,8 @@ function VoiceCapture() {
       document.removeEventListener('visibilitychange', hidden);
       upload.current++;
       recording.current = null;
-      void current.cancel(); // leaving the page always releases the microphone
+      inFlight.current?.abort(); // leaving the page also abandons an upload in progress
+      void current.cancel(); // leaving the page always releases the microphone, even mid-permission-prompt
     };
   }, [send]);
 
@@ -122,13 +131,19 @@ function VoiceCapture() {
       await recorder.current!.start();
       setStep({ kind: 'recording', startedAt: Date.now() });
     } catch (error) {
+      if (error instanceof CaptureCancelled) return; // Cancel or leaving the page already set the state
       setStep({ kind: 'capture_problem', problem: error instanceof CaptureError ? error.problem : 'failed' });
     }
   };
-  const stop = async () => { const blob = await recorder.current!.stop(); await send(blob); };
+  const stop = async () => {
+    let blob: Blob | null;
+    try { blob = await recorder.current!.stop(); } catch { setStep({ kind: 'capture_problem', problem: 'failed' }); return; }
+    if (blob) await send(blob); // null: the 30-second limit already stopped and sent it
+  };
   const cancel = async () => {
     upload.current++;
     recording.current = null;
+    abortUpload();
     await recorder.current!.cancel();
     setStep({ kind: 'idle' });
   };
@@ -180,7 +195,11 @@ function VoiceCapture() {
   return (
     <Page>
       <section className="vc" aria-label="Recorder">
-        <p className="vc-hint">Speak one task, up to {MAX_SECONDS} seconds. The recording is sent once to be turned into text and is not saved.</p>
+        <p className="vc-hint">Speak one task, up to {MAX_SECONDS} seconds.</p>
+        <p className="vc-hint" data-testid="voice-disclosure">
+          Your recording is sent once to OpenAI, our speech-to-text provider, only to turn it into text.
+          Plan Pal does not save the audio. OpenAI's published API data policy says audio sent for transcription is not used for training and is not kept.
+        </p>
 
         {browserProblem && <Banner kind="warn" action={typing}>{CAPTURE_MESSAGES[browserProblem]}</Banner>}
         {step.kind === 'capture_problem' && <Banner kind="err" action={typing}>{CAPTURE_MESSAGES[step.problem]}</Banner>}
@@ -213,7 +232,10 @@ function VoiceCapture() {
               <button type="button" className="pp-btn" onClick={() => void cancel()}>Cancel</button>
             </>
           ) : step.kind === 'starting' ? (
-            <span role="status">Waiting for the microphone… Allow access if your browser asks.</span>
+            <>
+              <span role="status">Waiting for the microphone… Allow access if your browser asks.</span>
+              <button type="button" className="pp-btn" onClick={() => void cancel()}>Cancel</button>
+            </>
           ) : step.kind !== 'text' && !(step.kind === 'failed' && step.failure.retry && recording.current) ? (
             <button type="button" className="pp-btn pp-btn--primary" disabled={!!browserProblem} onClick={() => void start()}>Start recording</button>
           ) : null}

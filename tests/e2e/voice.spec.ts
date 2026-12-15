@@ -16,7 +16,7 @@ test.use({
 });
 
 type Upload = { seconds: number; bytes: number; peak: number; part: string };
-type Mode = 'paid' | 'free' | 'off' | 'provider-down';
+type Mode = 'paid' | 'free' | 'off' | 'provider-down' | 'slow';
 
 /** Count every microphone stream and AudioContext the page creates, so "stopped" can be checked. */
 function spyOnAudio() {
@@ -88,6 +88,10 @@ async function setUp(page: Page, mode: Mode = 'paid', options: { clock?: boolean
     uploads.push({ seconds: check.ok ? check.seconds : -1, bytes: wav.length, peak, part: headers });
     if (!check.ok) return route.fulfill(error(422, 'VALIDATION_ERROR', 'The recording could not be used.'));
     if (mode === 'provider-down') return route.fulfill(error(503, 'PROVIDER_UNAVAILABLE', 'Transcription is unavailable right now. Nothing was saved. Try again or type the task.'));
+    if (mode === 'slow') { // a long provider call, so Cancel can be pressed during the upload
+      await new Promise((resolve) => setTimeout(resolve, 5_000));
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Too late' }) }).catch(() => undefined);
+    }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Buy milk tomorrow' }) });
   });
   await page.route('**/api/v1/tasks', async (route) => {
@@ -119,10 +123,14 @@ test('records the microphone, uploads one 16 kHz WAV and turns the editable text
   const api = await setUp(page);
   const before = await storage(page);
   expect((await audioState(page)).micRequests).toBe(0); // nothing is asked until the person starts
+  // Spec section 6: the provider is named before anything is recorded.
+  await expect(page.getByTestId('voice-disclosure')).toContainText('OpenAI');
+  await expect(page.getByTestId('voice-disclosure')).toContainText('not used for training');
 
   await start(page);
   await expect(page.getByTestId('voice-timer')).toContainText('/ 0:30');
-  await page.waitForTimeout(2200);
+  // Wait on the page's own timer, not a fixed sleep: with 8 workers the audio thread can lag.
+  await expect(page.getByTestId('voice-timer')).toHaveText(/^0:0[2-9] \/ 0:30$/, { timeout: 10_000 });
   await page.getByRole('button', { name: 'Stop and transcribe' }).click();
   const box = page.getByLabel('Transcript (you can edit it)');
   await expect(box).toHaveValue('Buy milk tomorrow');
@@ -131,8 +139,10 @@ test('records the microphone, uploads one 16 kHz WAV and turns the editable text
   const [sent] = api.uploads;
   expect(sent!.part).toContain('name="audio"; filename="speech.wav"');
   expect(sent!.part).toContain('Content-Type: audio/wav');
-  expect(sent!.seconds).toBeGreaterThan(1.8);
-  expect(sent!.seconds).toBeLessThan(4);
+  // Loose on purpose (review: failed under load). Real captured audio, well above the 0.25 s minimum,
+  // and nowhere near the limit; the exact length depends on how busy the machine is.
+  expect(sent!.seconds).toBeGreaterThan(0.5);
+  expect(sent!.seconds).toBeLessThan(10);
   expect(sent!.peak).toBeGreaterThan(1000); // real samples from the device, not silence
   expect(await audioState(page)).toMatchObject({ micRequests: 1, liveTracks: 0, contexts: ['closed'] });
 
@@ -158,6 +168,69 @@ test('cancel stops every microphone track, closes audio and sends nothing', asyn
   await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible();
   expect(await audioState(page)).toMatchObject({ liveTracks: 0, contexts: ['closed'] });
   expect(api.uploads).toEqual([]);
+});
+
+/** Hold the browser's microphone prompt open until the test calls window.__allowMic(). */
+async function holdMicPrompt(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __allowMic?: () => void };
+    if (!navigator.mediaDevices) return;
+    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = (constraints) => new Promise((resolve, reject) => {
+      w.__allowMic = () => { void original(constraints).then(resolve, reject); };
+    });
+  });
+}
+
+test('leaving the page while the microphone prompt is open never starts a background recording (review fix)', async ({ page }) => {
+  await holdMicPrompt(page);
+  const api = await setUp(page, 'paid', { clock: true });
+  await page.getByRole('button', { name: 'Start recording' }).click();
+  await expect(page.getByText('Waiting for the microphone')).toBeVisible();
+  // In-app navigation (same document), the case where the old code kept going in the background.
+  await page.evaluate(() => { history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate')); });
+  await expect(page.getByRole('heading', { name: 'Voice capture', level: 1 })).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as { __allowMic: () => void }).__allowMic()); // the person allows it late
+  await expect.poll(async () => (await audioState(page)).micRequests).toBe(1);
+  await page.waitForTimeout(500);
+  await page.clock.runFor(31_000); // past the 30-second limit
+  await page.waitForTimeout(500);
+  const state = await audioState(page);
+  expect(state.liveTracks).toBe(0); // the late microphone was closed at once
+  expect(state.contexts.every((context) => context === 'closed')).toBe(true);
+  expect(api.uploads).toEqual([]); // and nothing was ever sent
+});
+
+test('Cancel is offered while waiting for the microphone, and the late microphone is closed (review fix)', async ({ page }) => {
+  await holdMicPrompt(page);
+  const api = await setUp(page);
+  await page.getByRole('button', { name: 'Start recording' }).click();
+  await expect(page.getByText('Waiting for the microphone')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible();
+  await page.evaluate(() => (window as unknown as { __allowMic: () => void }).__allowMic());
+  await expect.poll(async () => (await audioState(page)).micRequests).toBe(1);
+  await page.waitForTimeout(800);
+  expect((await audioState(page)).liveTracks).toBe(0);
+  await expect(page.getByText('Recording', { exact: true })).toHaveCount(0);
+  expect(api.uploads).toEqual([]);
+});
+
+test('Cancel during the upload aborts the request and ignores any answer (review fix)', async ({ page }) => {
+  const api = await setUp(page, 'slow');
+  const aborted: string[] = [];
+  page.on('requestfailed', (request) => { if (request.url().includes('/api/v1/transcriptions')) aborted.push(request.failure()?.errorText ?? ''); });
+  await start(page);
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: 'Stop and transcribe' }).click();
+  await expect(page.getByText('Transcribing…')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible();
+  await expect.poll(() => aborted.length).toBe(1);
+  expect(aborted[0]).toContain('ABORTED');
+  expect(api.uploads).toHaveLength(1); // it had been sent once; the answer is never shown
+  await page.waitForTimeout(5_500);
+  await expect(page.getByLabel('Transcript (you can edit it)')).toHaveCount(0);
 });
 
 test('capture stops by itself at 30 seconds and sends what was recorded', async ({ page }) => {

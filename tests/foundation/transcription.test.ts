@@ -224,6 +224,24 @@ describe('POST /api/v1/transcriptions', () => {
     expect((await third).statusCode).toBe(200); // the slot is released after completion
   });
 
+  it('a wrong Content-Type is 422, not 500, and never reaches the provider (review fix)', async () => {
+    const provider = new FakeProvider();
+    const app = build(provider);
+    for (const type of ['audio/wav', 'audio/x-wav', 'application/octet-stream', 'text/plain']) {
+      const response = await app.inject({ method: 'POST', url: '/api/v1/transcriptions', payload: Buffer.from(wav(1)), headers: { 'content-type': type, authorization: 'Bearer paid' } });
+      expect(response.statusCode, type).toBe(422);
+      expect(response.json().error.code, type).toBe('VALIDATION_ERROR');
+    }
+    const json = await app.inject({ method: 'POST', url: '/api/v1/transcriptions', payload: { audio: 'x' }, headers: { authorization: 'Bearer paid' } });
+    expect(json.statusCode).toBe(422);
+    const tooBig = await app.inject({ method: 'POST', url: '/api/v1/transcriptions', payload: Buffer.alloc(MAX_UPLOAD_BYTES * 2), headers: { 'content-type': 'audio/wav', authorization: 'Bearer paid' } });
+    expect(tooBig.statusCode).toBe(422);
+    // Eligibility still comes first: Free is refused before the body type matters.
+    const free = await app.inject({ method: 'POST', url: '/api/v1/transcriptions', payload: Buffer.from(wav(1)), headers: { 'content-type': 'audio/wav', authorization: 'Bearer free' } });
+    expect(free.statusCode).toBe(429);
+    expect(provider.calls).toHaveLength(0);
+  });
+
   it('does not change other routes: multipart elsewhere is still refused', async () => {
     const app = build(new FakeProvider());
     const response = await app.inject({ method: 'POST', url: '/api/v1/tasks', ...(await multipart([{ name: 'audio', bytes: wav(1) }])), headers: { ...(await multipart([{ name: 'audio', bytes: wav(1) }])).headers, authorization: 'Bearer paid' } });

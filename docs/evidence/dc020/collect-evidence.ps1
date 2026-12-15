@@ -25,12 +25,27 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $esc = [char]27
 $script:checks = @()
 
+# Logs are committed: replace this machine's paths (repository folder, user folder, user name)
+# with placeholders, in both slash styles, so no local user path is published.
+$homeDir = [Environment]::GetFolderPath("UserProfile")
+function Hide-LocalPaths([string]$text) {
+    foreach ($pair in @(@($root, "<repo>"), @($homeDir, "<home>"))) {
+        if (-not $pair[0]) { continue }
+        foreach ($form in @($pair[0], ($pair[0] -replace "/", "\"), ($pair[0] -replace "\\", "/"))) {
+            $text = [regex]::Replace($text, [regex]::Escape($form), $pair[1], "IgnoreCase")
+        }
+    }
+    if ($env:USERNAME) { $text = [regex]::Replace($text, "(?<=[\\/])" + [regex]::Escape($env:USERNAME) + "(?=[\\/])", "<user>", "IgnoreCase") }
+    return $text
+}
+
 function Invoke-Check([string]$name, [string]$command, [string]$logName) {
     Write-Host "==> $name" -ForegroundColor Cyan
     $started = Get-Date
     $output = cmd /c "chcp 65001>nul & $command 2>&1"
     $code = $LASTEXITCODE
     $text = (($output | Out-String) -replace "$esc\[[0-9;]*[A-Za-z]", "")
+    $text = Hide-LocalPaths $text
     $header = @(
         "# DC-020 evidence: $name",
         "# command:   $command",
@@ -56,6 +71,10 @@ function Get-TestCount([string]$text, [string]$what) {
     if ($text -match "Tests\s+[^\r\n]*?\b(\d+) $what") { return [int]$Matches[1] }
     return 0
 }
+
+# Which other tickets' evidence folders are clean before the run (see the end of this script).
+$guarded = @("docs/evidence/dc001", "docs/evidence/dc011")
+$cleanBefore = @($guarded | Where-Object { -not (git status --porcelain -- $_) })
 
 # --- the checks --------------------------------------------------------------
 $null    = Invoke-Check "Clean install"                      "npm ci --no-fund"                                                                    "install.log"
@@ -91,6 +110,7 @@ $summary = [ordered]@{
     os                     = [System.Environment]::OSVersion.VersionString
     openai_key_used        = $false
     live_device_results    = "see docs/evidence/dc020/live-device-checklist.md"
+    voice_live_spec        = $(if ($e2e -match "(?m)^\s*-\s+\d+\s+\[[^\]]+\][^\r\n]*voice-live") { "SKIPPED here (no DATABASE_URL): not verified on this machine; runs in the CI e2e step with PostgreSQL" } elseif ($e2e -match "voice-live") { "ran here (see e2e.log)" } else { "not found in e2e.log" })
     results                = [ordered]@{
         server_tests_passed  = Get-TestCount $server "passed"
         server_tests_failed  = Get-TestCount $server "failed"
@@ -107,8 +127,15 @@ $summary = [ordered]@{
 }
 $summary | ConvertTo-Json -Depth 6 | Set-Content -Path (Join-Path $dir "verification.json") -Encoding utf8
 
-# Scripts from earlier tickets rewrite their own logs; never let them leak into this commit.
-git restore docs/evidence/dc001 docs/evidence/dc011 2>$null
+# The test suites of earlier tickets rewrite their own evidence logs. Undo that ONLY for folders that
+# had no local changes before this run, so nobody's own work in those folders is ever discarded.
+foreach ($folder in $guarded) {
+    if ($cleanBefore -contains $folder) {
+        if (git status --porcelain -- $folder) { git restore -- $folder; Write-Host "Restored $folder (changed by this run's tests; it was clean before)." }
+    } else {
+        Write-Host "Left $folder untouched: it already had local changes before this run. Do not commit them with this ticket." -ForegroundColor Yellow
+    }
+}
 
 Write-Host ""
 Write-Host "===== DC-020 EVIDENCE SUMMARY =====" -ForegroundColor Cyan

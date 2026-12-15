@@ -70,3 +70,32 @@ Two mutations survive, and both are equivalent:
 
 - **Live provider and real devices:** these need a funded key and real hardware. See `live-device-checklist.md`.
 - **The planner and plan-review specs:** they need `packages/domain/planner`, which the sandbox copy doesn't have. CI runs them.
+
+## Review round 1 (reviewer B on `9def455`), same sandbox
+
+| Check | Result |
+|---|---|
+| `tests/foundation/voice-recorder.test.ts` (new: cancel at each await, Stop twice, Stop after the limit, encoding failure) | 7 passed |
+| `tests/foundation/transcription.test.ts` (+ wrong Content-Type → 422) | 23 passed |
+| Full unit suite in the sandbox | 465 passed (457 before + 8 new) |
+| `tests/e2e/voice.spec.ts` (15: 3 new, the timing test changed) | 15 passed; then **45 of 45** with `--fully-parallel --workers=8 --repeat-each=3` on a 2-core machine |
+| `voice-live.spec.ts` against PostgreSQL (built API) | 1 passed, see `voice-live-sandbox.log` |
+| Voice + live + foundation + matrix + profile e2e together | 26 passed |
+| Web typecheck, web build, API typecheck, ESLint, strict typecheck of the new tests | 0 errors |
+
+**Do the new tests catch the bugs?**
+- With the old `recorder.ts`, `VoicePage.tsx`, `api.ts` and `session.ts`, all 4 new or changed e2e checks fail: leaving during the prompt, Cancel while waiting, the disclosure, and Cancel during upload. With only the page and request changes reverted, the upload-abort test fails on its own.
+- Each recorder fix removed on its own:
+
+| Fix removed | Tests that fail |
+|---|---|
+| no check after getUserMedia | 1 |
+| no check after resume | 1 |
+| `stop()` not guarded | 3 |
+| release not in `finally` | 1 |
+| the abandoned-start release condition | 1 |
+| unguarded encoding at the limit | 1 |
+
+**Not done in the sandbox:**
+- the PowerShell evidence script, which has no PowerShell here: its path redaction and restore logic are verified on the team machine run (search the logs for the user name);
+- `planner*.spec.ts` / `plan-review*.spec.ts`, which need packages the sandbox doesn't have: they run on the team machine and in CI.

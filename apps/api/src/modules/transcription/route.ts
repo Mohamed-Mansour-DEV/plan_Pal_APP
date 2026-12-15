@@ -43,6 +43,12 @@ export function registerTranscription(app: FastifyInstance, options: Transcripti
       try { done(null, parseAudioForm(body as Buffer, request.headers['content-type'])); }
       catch (error) { (body as Buffer).fill(0); done(error as Error, undefined); }
     });
+    // Any other body type on this route (e.g. a bare `audio/wav` upload) is a client error, not a 500.
+    // Bounded like the real parser; it runs after the eligibility check, so Free/off never get here.
+    scope.addContentTypeParser('*', { parseAs: 'buffer', bodyLimit: MAX_UPLOAD_BYTES + 16_384 }, (_request, body, done) => {
+      (body as Buffer).fill(0);
+      done(new DomainError(422, 'VALIDATION_ERROR', 'Send the recording as multipart/form-data with one "audio" file.'), undefined);
+    });
 
     const eligibleOwner = (ownerId: string) => {
       const owner = ownerId.toLowerCase();

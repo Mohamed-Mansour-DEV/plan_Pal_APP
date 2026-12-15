@@ -25,10 +25,11 @@ export async function checkAvailability(account: AccountSession): Promise<Availa
 
 export type UploadFailure = { kind: 'offline' | 'unavailable' | 'busy' | 'paid' | 'invalid' | 'error'; message: string; retry: boolean };
 
-export async function transcribe(account: AccountSession, recording: Blob): Promise<string> {
+/** Send one recording. `signal` lets Cancel abort the upload (the page then ignores any late answer). */
+export async function transcribe(account: AccountSession, recording: Blob, signal?: AbortSignal): Promise<string> {
   const form = new FormData();
   form.append('audio', recording, 'speech.wav');
-  const body = await account.request('/api/v1/transcriptions', { method: 'POST', body: form });
+  const body = await account.request('/api/v1/transcriptions', { method: 'POST', body: form, ...(signal ? { signal } : {}) });
   const text = typeof body === 'object' && body !== null && 'text' in body ? (body as { text: unknown }).text : undefined;
   if (typeof text !== 'string') throw new Error('Unexpected transcription response.');
   return text;
