@@ -40,12 +40,20 @@ Merging them needs a shared decision, with the DC-041 privacy declarations updat
 | `npm run test:release` | 10 passed, 0 failed | [tests.log](logs/tests.log) |
 | `npm run typecheck` (apps/mobile) | exit 0 | [tests.log](logs/tests.log) |
 | `npm run lint` (repository root) | exit 0 | [lint.log](logs/lint.log) |
+| `npm run security:scan` (repository root, DC-029) | 0 findings. The first push failed here: two test strings looked like a Supabase secret key and a private key. They are now assembled at run time. | [security-scan.log](logs/security-scan.log) |
 | `npx expo config` with `APP_VARIANT=production` (no IDs, example IDs) and `development` | Refused without IDs; owner IDs and the commit embedded with them; development unchanged | [expo-config.log](logs/expo-config.log) |
 | `node scripts/release-build.mjs --profile production --dry-run` | Without identifiers: lists the `eas build` command and refuses to start. On a clean tree with example identifiers: preconditions met, nothing sent to EAS. | [expo-config.log](logs/expo-config.log) |
 | 6 deliberate errors, one at a time: AAB → APK, submit profile added, `requireCommit` off, dev-ID check removed, secret scan off, commit check removed | Every error made a test fail; files restored | [mutations.log](logs/mutations.log) |
 | `eas build` (preview and production) | **Not run.** Needs the owner's EAS project and store accounts. | — |
 
 Node 22.23.5 was used here, with `--engine-strict=false` for installs. CI and the team use Node 24.21.0.
+
+## CI status
+
+| Job | Result on DC-042 | Cause |
+|---|---|---|
+| `verify` | Failed on the first push at the secrets scan; fixed in the second commit | DC-042 test strings (above) |
+| `mobile` | Fails at `deps:check` (`expo install --check`) | **Inherited, not DC-042.** The DC-041 commit `adf49f8` underneath fails at the same step, although nothing in `apps/mobile` changed since its last green run (`6b43289`). Checked against the SDK's bundled list (`EXPO_OFFLINE=1`), the dependencies are up to date. So Expo's servers now recommend newer patch versions than the pinned ones. The fix is `npx expo install --fix` in `apps/mobile`, made once on the base branch (DC-041, owner B) so every stacked branch gets it. |
 
 ## Screenshots and device tests
 

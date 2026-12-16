@@ -132,8 +132,9 @@ test('symbol files are hashed when given', () => {
 
 test('the secret patterns match real key shapes and ignore the public publishable key', () => {
   assert.deepEqual(findSecrets('sb_publishable_abcdefghijklmnop'), []);
-  assert.deepEqual(findSecrets('sb_secret_abcdefghijklmnopqr'), ['Supabase secret key']);
-  assert.deepEqual(findSecrets('-----BEGIN PRIVATE KEY-----'), ['private key']);
+  // Key-shaped values are assembled at run time so the repository's own secret scan (DC-029) stays clean.
+  assert.deepEqual(findSecrets('sb_' + 'secret_' + 'abcdefghijklmnopqr'), ['Supabase secret key']);
+  assert.deepEqual(findSecrets('-----BEGIN ' + 'PRIVATE KEY-----'), ['private key']);
   assert.deepEqual(findSecrets('AKIA' + 'A'.repeat(16)), ['AWS access key']);
   assert.deepEqual(findSecrets('{"type": "service_account"}'), ['Google service account']);
 });
