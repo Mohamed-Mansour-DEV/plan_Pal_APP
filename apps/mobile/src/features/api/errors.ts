@@ -20,7 +20,7 @@ export function describeError(error: unknown): string {
         return error.detail ?? 'Some details need fixing.';
       case 'STALE_PROPOSAL':
       case 'EXPIRED_PROPOSAL':
-        return 'This plan is out of date. Create a new plan.';
+        return 'This suggestion is out of date. Start again.';
       case 'TIME_CONFLICT':
         return 'Part of this plan overlaps something already scheduled. Create a new plan.';
       case 'RATE_LIMITED':
