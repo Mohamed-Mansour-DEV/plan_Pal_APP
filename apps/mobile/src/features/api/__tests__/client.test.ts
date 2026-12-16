@@ -90,7 +90,7 @@ describe('native API client', () => {
 
 describe('error text', () => {
   it('explains a version conflict in plain words', () => {
-    expect(describeError(new ApiError('conflict', 409, 'VERSION_CONFLICT'))).toMatch(/changed somewhere else/);
+    expect(describeError(new ApiError('conflict', 409, 'VERSION_CONFLICT', null))).toMatch(/changed somewhere else/);
   });
 
   it('explains a missing connection', () => {
