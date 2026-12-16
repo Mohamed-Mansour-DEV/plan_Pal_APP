@@ -18,6 +18,9 @@ export interface ReportInput {
   dev: ClassificationEvidence | null;
   voice: { score: VoiceScore; dir: string } | null;
   automated: { name: string; command: string; result: string }[];
+  /** Pre-run diagnostic (check-labels.ts); never a result. */
+  reachability?: { reached: number; total: number; holdout_clear_reachable: number; holdout_clear_total: number;
+    per_quadrant: Record<string, { reachable: number; total: number }>; ambiguous_reachable: number; causes: { cause: string; cases: string[] }[] } | null;
 }
 
 const cell = (v: unknown) => String(v ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
@@ -66,6 +69,15 @@ export function renderReport(input: ReportInput): string {
     ['Policy', e.run.policy_version], ['Labels frozen at run time', e.run.labels_frozen ? 'yes' : 'no'],
     ['Node / commit', `${e.run.node} / ${e.run.git_commit ?? 'unknown'}`], ['Started / finished', `${e.run.started_at} / ${e.run.finished_at}`],
   ]);
+
+  const reach = input.reachability;
+  if (reach) {
+    out.push('### Label reachability before any run (diagnostic, not a result)', '');
+    out.push(`Ideal quotes for every case sent through the real DC-009 adapter and DC-011 policy (\`check-labels.ts\`, full table in \`docs/evaluation/dc025-label-reachability.md\`): ${reach.reached}/${reach.total} labels reachable; holdout clear ${reach.holdout_clear_reachable}/${reach.holdout_clear_total} (${Object.entries(reach.per_quadrant).map(([q, x]) => `${q} ${x.reachable}/${x.total}`).join(', ')}); holdout ambiguous ${reach.ambiguous_reachable}/8.`, '');
+    const blocked = reach.holdout_clear_reachable < 28 || Object.values(reach.per_quadrant).some((x) => x.reachable < 6);
+    if (blocked) out.push('**With the shipped code and these labels the classification gate cannot pass, whatever the model.** PO/CR decide per case (keep the label and accept the miss as a product follow-up, or relabel and replace the case) before the freeze.', '');
+    if (reach.causes.length) out.push(table(['Cause (shipped verifier/policy)', 'Cases'], reach.causes.map((c) => [c.cause, c.cases.join(', ')])), '');
+  }
 
   out.push('### Holdout run', '');
   if (!c) out.push('NOT RUN: no holdout run was recorded (`run-classification.ts --mode live --split holdout`).', '');

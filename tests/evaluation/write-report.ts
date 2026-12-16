@@ -48,6 +48,13 @@ const input: ReportInput = {
   dev: classification(args.get('dev'), 'dev'),
   voice: voiceDir ? { score: json<VoiceScore>(path.join(voiceDir, 'score.json')), dir: rel(voiceDir) } : null,
   automated: automatedFile && existsSync(automatedFile) ? json<ReportInput['automated']>(automatedFile) : [],
+  reachability: (() => {
+    const file = fileURLToPath(new URL('../../docs/evaluation/dc025-label-reachability.json', import.meta.url));
+    if (!existsSync(file)) return null;
+    const data = json<{ dataset_sha256: string; summary: NonNullable<ReportInput['reachability']> }>(file);
+    // A diagnostic for other cases or labels would mislead: use it only for this exact dataset.
+    return data.dataset_sha256 === labelHash(dataset, personas) ? data.summary : null;
+  })(),
 };
 
 const out = path.resolve(args.get('out') ?? fileURLToPath(new URL('../../docs/evaluation/dc025-report.md', import.meta.url)));

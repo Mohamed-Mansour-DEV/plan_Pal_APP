@@ -2,7 +2,7 @@
  {
   "name": "DC-025 harness tests",
   "command": "node node_modules\\vitest\\vitest.mjs run tests/foundation/evaluation-harness.test.ts",
-  "result": "passed (Tests  32 passed (32))"
+  "result": "passed (Tests  43 passed (43))"
  },
  {
   "name": "DC-025 typecheck",
@@ -20,9 +20,19 @@
   "result": "passed"
  },
  {
+  "name": "DC-025 voice snapshot tool syntax",
+  "command": "node --check tests/evaluation/voice-snapshot.mjs",
+  "result": "passed"
+ },
+ {
   "name": "DC-025 mutation check",
   "command": "node docs/evidence/dc025/mutation-check.mjs",
-  "result": "passed (25/25 mutations caught)"
+  "result": "passed (35/35 mutations caught)"
+ },
+ {
+  "name": "Label reachability (ideal quotes through the real DC-009 adapter and DC-011 policy; diagnostic)",
+  "command": "node --import tsx tests/evaluation/check-labels.ts",
+  "result": "passed (labels reachable with ideal quotes: 37/60 | holdout clear 15/32 | ambiguous 8/8)"
  },
  {
   "name": "Offline wiring run (60 cases, never counts as live)",
@@ -32,7 +42,12 @@
  {
   "name": "Full unit suite",
   "command": "npm test",
-  "result": "passed (Tests  586 passed | 3 skipped (589))"
+  "result": "passed (Tests  597 passed | 3 skipped (600))"
+ },
+ {
+  "name": "DC-021 command fixtures (all 8 intents, Section 12)",
+  "command": "vitest run tests/foundation/command-resolve.test.ts",
+  "result": "not on this branch: DC-021 is not merged here (assistant sandbox: 63 passed, docs/evidence/dc025/sandbox-precheck.txt)"
  },
  {
   "name": "DC-011 locks, approaching deadlines and context refresh (PostgreSQL)",

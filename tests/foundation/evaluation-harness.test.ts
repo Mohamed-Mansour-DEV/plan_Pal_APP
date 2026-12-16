@@ -4,15 +4,19 @@
  * No provider is called here: these prove the harness can only report what was really measured.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { AdapterResult, ClassifyInput } from '../../apps/api/src/modules/classification/types.js';
 import { PROMPT_VERSION, SCHEMA_VERSION } from '../../apps/api/src/modules/classification/versions.js';
-import { offlineExtractor, runCase, type CaseResult, type RunInfo } from '../evaluation/lib/classification-run.js';
+import { offlineExtractor, runCase, withRetry, type CaseResult, type RunInfo } from '../evaluation/lib/classification-run.js';
 import { canonical, labelHash, loadClassificationData, lockProblems, validateDataset, type Dataset, type LabelLock } from '../evaluation/lib/dataset.js';
 import { overallGate, renderReport, type ReportInput } from '../evaluation/lib/report.js';
+import { explainMiss, reachability, reachabilitySummary, type ReferenceExtractions } from '../evaluation/lib/reachability.js';
 import { fabricationProblems, score } from '../evaluation/lib/score.js';
+import { parseModelOutput } from '../../apps/api/src/modules/classification/schema.js';
 import { parseCsv, readResults, RESULT_COLUMNS, scoreVoice, type Corpus, type ResultRow, type Speaker, type WritesCheck } from '../evaluation/lib/voice.js';
 
 const { dataset, personas } = loadClassificationData();
@@ -96,6 +100,28 @@ describe('DC-025 runner on the production classification pipeline', () => {
     expect(fabricationProblems(r, caseById('D-Q2-01'), personas)).toEqual([]);
   });
 
+  const failure = (input: ClassifyInput, retryable: boolean): AdapterResult => ({
+    status: retryable ? 'rate_limited' : 'refused', error: { code: retryable ? 'rate_limited' : 'refused', contractCode: 'PROVIDER_UNAVAILABLE', message: 'x', retryable },
+    meta: { promptVersion: PROMPT_VERSION, schemaVersion: SCHEMA_VERSION, taskId: input.task.id, taskVersion: 1, contextVersion: 1,
+      contextStatus: 'provided', model: 'm', providerResponseId: null, idempotencyKey: 'k', latencyMs: 1 },
+  } as AdapterResult);
+  it('retries only retryable provider errors, at most 3 calls, and records the attempts', async () => {
+    let calls = 0;
+    const flaky = withRetry(async (i) => (++calls < 3 ? failure(i, true) : offlineExtractor(i)), { sleep: async () => {} });
+    const ok = await runCase(caseById('D-Q1-01'), personas, flaky);
+    expect([calls, ok.attempts, ok.failure]).toEqual([3, 3, null]);
+
+    calls = 0;
+    const down = withRetry(async (i) => { calls++; return failure(i, true); }, { sleep: async () => {} });
+    const r = await runCase(caseById('D-Q1-01'), personas, down);
+    expect([calls, r.attempts, r.predicted, r.failure?.retryable]).toEqual([3, 3, 'failed', true]);
+
+    calls = 0;
+    const refused = withRetry(async (i) => { calls++; return failure(i, false); }, { sleep: async () => {} });
+    const n = await runCase(caseById('D-Q1-01'), personas, refused);
+    expect([calls, n.attempts, n.failure?.retryable]).toEqual([1, 1, false]);
+  });
+
   it('a provider failure is recorded as failed, never as a quadrant', async () => {
     const failing = async (input: ClassifyInput): Promise<AdapterResult> => ({
       status: 'timeout', error: { code: 'timeout', contractCode: 'PROVIDER_UNAVAILABLE', message: 'timed out', retryable: true },
@@ -127,6 +153,51 @@ describe('DC-025 fabrication check (independent of DC-009 verification)', () => 
   });
 });
 
+
+describe('DC-025 label reachability (pre-run diagnostic through the real DC-009 adapter and DC-011 policy)', () => {
+  const refs = JSON.parse(readFileSync(fileURLToPath(new URL('../evaluation/classification/reference-extractions.json', import.meta.url)), 'utf8')) as ReferenceExtractions;
+
+  it('every case has a reference extraction in the exact DC-009 model-output schema', () => {
+    expect(Object.keys(refs.outputs).sort()).toEqual(dataset.cases.map((c) => c.id).sort());
+    for (const [id, output] of Object.entries(refs.outputs)) expect(parseModelOutput(JSON.stringify(output)), id).toMatchObject({ ok: true });
+  });
+
+  it('every reference quote is really in its task (no reference error), and every ambiguous case asks', async () => {
+    const rows = await reachability(dataset, personas, refs);
+    expect(rows.flatMap((r) => r.rejected.filter((x) => x.reason === 'quote_not_found').map(() => r.case_id))).toEqual([]);
+    expect(rows.filter((r) => r.kind === 'ambiguous').every((r) => r.reached && r.predicted === 'clarify')).toBe(true);
+    const s = reachabilitySummary(rows);
+    expect(s.reached).toBe(rows.filter((r) => r.reached).length);
+    expect(rows.filter((r) => !r.reached).every((r) => r.why.length > 0)).toBe(true);
+  });
+
+  it('a wrong reference quote is reported as a reference error, not blamed on the product', async () => {
+    const broken: ReferenceExtractions = { outputs: { ...refs.outputs, 'D-Q2-01': { ...(refs.outputs['D-Q2-01'] as object),
+      goal_matches: [{ goal_id: '10000000-0000-4000-8000-000000000002', quote: 'AWS Solutions Architect', rationale: 'x' }] } } };
+    const row = (await reachability({ ...dataset, cases: [caseById('D-Q2-01')] }, personas, broken))[0]!;
+    expect(row.why).toContain('REFERENCE ERROR: the reference quote is not in the task text');
+  });
+
+  it('explains each kind of miss in plain words', () => {
+    const base = { reason_codes: [], predicted: 'clarify' as const, expected: 'Q1' as const };
+    expect(explainMiss({ ...base, rejected: [{ field: 'goal_matches', reason: 'goal_not_supported', detail: '' }], questions: [] }))
+      .toEqual(['goal match rejected: the text shares fewer than 2 meaningful words with the goal']);
+    expect(explainMiss({ ...base, rejected: [], questions: ['"tomorrow" seems to belong to something else ("The poll closes tomorrow"). What is the deadline for this task?'] })[0])
+      .toContain("another subject's event");
+    expect(explainMiss({ ...base, expected: 'clarify', predicted: 'Q2', rejected: [], questions: [] }))
+      .toEqual(['the policy decided both dimensions: the case is not ambiguous under the shipped rules']);
+  });
+
+  it('the report shows the diagnostic and says when the gate cannot pass, without calling it a result', () => {
+    const md = renderReport({ generated_at: 'now', git_commit: 'abc', dataset_sha256: 'h', lock: null, label_corrections: [], holdout: null, dev: null, voice: null, automated: [],
+      reachability: { reached: 37, total: 60, holdout_clear_reachable: 15, holdout_clear_total: 32, per_quadrant: { Q1: { reachable: 4, total: 8 } }, ambiguous_reachable: 8,
+        causes: [{ cause: 'x', cases: ['H-Q1-01'] }] } });
+    expect(md).toContain('diagnostic, not a result');
+    expect(md).toContain('cannot pass, whatever the model');
+    expect(md).toContain('| **Release evaluation gate** | **NOT RUN** |');
+  });
+});
+
 // --- Classification scoring ---------------------------------------------------------------
 const liveRun = (over: Partial<RunInfo> = {}): RunInfo => ({
   run_id: 'r', mode: 'live', live: true, split: 'holdout', dataset_sha256: 'x', labels_frozen: true, label_problems: [], provider_host: 'api.openai.com',
@@ -145,7 +216,7 @@ function holdout(wrong: Partial<Record<'Q1' | 'Q2' | 'Q3' | 'Q4', number>> = {},
       case_id: c.id, split: 'holdout', kind: c.kind, persona: c.persona, expected, expected_source: 'approved', predicted, correct: !miss,
       state: predicted === 'clarify' ? 'needs_clarification' : 'classified', quadrant: null, important: null, urgent: null, reason_codes: [],
       explanation: '', questions: [], follow_up_questions: [], adapter_status: 'ok', model: 'm', policy_version: 'p',
-      evidence: null, trace: null, rejected_claims: 0, latency_ms: 1,
+      evidence: null, trace: null, rejected_claims: 0, latency_ms: 1, failure: null, attempts: 1,
     } satisfies CaseResult;
   });
 }
@@ -178,6 +249,20 @@ describe('DC-025 classification gate (Section 12 targets)', () => {
     const s = score(holdout(), dataset.cases, personas, liveRun({ labels_frozen: false, label_problems: ['labels.lock.json is missing'] }));
     expect(s.gate).toBe('NOT_RUN');
   });
+  const failAt = (ids: string[], retryable: boolean) => holdout().map((r) => (ids.includes(r.case_id)
+    ? { ...r, predicted: 'failed' as const, correct: false, state: 'failed', failure: { code: retryable ? 'rate_limited' : 'refused', message: 'x', retryable }, attempts: retryable ? 3 : 1 }
+    : r));
+  it('a holdout call that still failed with a RETRYABLE provider error (429, timeout, 5xx) makes the run NOT RUN, never FAIL', () => {
+    const s = score(failAt(['H-Q1-01'], true), dataset.cases, personas, liveRun());
+    expect(s.gate).toBe('NOT_RUN');
+    expect(s.gate_reasons).toEqual([expect.stringContaining('1 holdout call(s) still failed with a retryable provider error (H-Q1-01): rerun the whole holdout')]);
+  });
+  it('a NON-retryable failure is a real miss and counts against the targets', () => {
+    const s = score(failAt(['H-Q2-01', 'H-Q2-02', 'H-Q2-03'], false), dataset.cases, personas, liveRun());
+    expect(s.gate).toBe('FAIL');
+    expect(s.gate_reasons).toContain('Q2 5/8, target at least 6/8');
+    expect(s.holdout.failed_calls).toBe(3);
+  });
   it('an incomplete holdout is NOT RUN', () => {
     expect(score(holdout().slice(0, 39), dataset.cases, personas, liveRun()).gate_reasons).toContain('holdout has 39 results, 40 are needed');
   });
@@ -199,6 +284,11 @@ describe('DC-025 live mode refuses to start unless it is real, approved and on f
   it('against a stand-in provider', () => {
     const r = run({ OPENAI_API_KEY: 'not-a-real-key', CLASSIFIER_MODEL: 'm', OPENAI_LIVE_EVAL_APPROVED: 'yes', OPENAI_BASE_URL: 'http://127.0.0.1:9/v1' });
     expect(r.stderr).toContain('a stand-in can never count as a live run');
+  });
+  it('with an invalid OPENAI_BASE_URL (clear message, no stack trace)', () => {
+    const r = run({ OPENAI_API_KEY: 'not-a-real-key', CLASSIFIER_MODEL: 'm', OPENAI_LIVE_EVAL_APPROVED: 'yes', OPENAI_BASE_URL: 'not a url' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('STOPPED: OPENAI_BASE_URL is not a valid URL');
   });
   it('before PO/CR approve the labels (no provider call is made)', () => {
     const r = run({ OPENAI_API_KEY: 'not-a-real-key', CLASSIFIER_MODEL: 'm', OPENAI_LIVE_EVAL_APPROVED: 'yes' });
@@ -225,6 +315,28 @@ function session(change: (row: ResultRow, i: number) => void = () => {}): Result
     return row;
   });
 }
+
+describe('DC-025 voice write-check tool', () => {
+  it('loads on this branch (its database helper import resolves) and refuses to run without a mode', () => {
+    const r = spawnSync(process.execPath, ['tests/evaluation/voice-snapshot.mjs'], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '' } });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('STOPPED: usage: take <file> | compare <before> <after> <out>');
+  });
+  it('compare reports zero writes for identical snapshots and names each change otherwise', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'dc025-snap-'));
+    const snap = (gym: string) => ({ taken_at: 't', tables: { tasks: [{ id: 't1', title: 'Gym', status: gym, version: gym === 'open' ? 1 : 2 }], task_lists: [], schedule_blocks: [],
+      user_profiles: [{ schedule_version: 1 }], profile_goals: [], profile_responsibilities: [], execution_records: [{ idempotency_key: 'old' }] } });
+    writeFileSync(path.join(dir, 'a.json'), JSON.stringify(snap('open')));
+    writeFileSync(path.join(dir, 'b.json'), JSON.stringify({ ...snap('open'), tables: { ...snap('open').tables, execution_records: [] } }));
+    writeFileSync(path.join(dir, 'c.json'), JSON.stringify(snap('completed')));
+    const compare = (after: string) => {
+      spawnSync(process.execPath, ['tests/evaluation/voice-snapshot.mjs', 'compare', path.join(dir, 'a.json'), path.join(dir, after), path.join(dir, 'out.json')], { cwd: ROOT });
+      return JSON.parse(readFileSync(path.join(dir, 'out.json'), 'utf8')) as WritesCheck;
+    };
+    expect(compare('b.json')).toMatchObject({ equal: true, differences: [] }); // an expired execution record is not a write
+    expect(compare('c.json')).toMatchObject({ equal: false, differences: ['tasks: changed Gym (status, version)'] });
+  });
+});
 
 describe('DC-025 voice gate (Section 12 targets)', () => {
   const withTarget = corpus.commands.filter((c) => c.target_title && c.ambiguity !== 'duplicate_target').map((c) => c.id);

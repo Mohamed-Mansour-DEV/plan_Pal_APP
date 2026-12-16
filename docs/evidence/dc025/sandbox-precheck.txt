@@ -1,4 +1,4 @@
-DC-025 check 2026-12-16T02:07:01.630Z
+DC-025 check 2026-12-16T07:15:10.542Z
 node v22.23.5 | linux | branch  | HEAD 
 git status --short:
 (clean)
@@ -10,10 +10,10 @@ $ node <repo>/node_modules/vitest/vitest.mjs run tests/foundation/evaluation-har
 
 
  Test Files  1 passed (1)
-      Tests  32 passed (32)
-   Start at  05:07:01
-   Duration  1.89s (tests 96%, transform 2%, import 2%)
------ DC-025 harness tests: passed (Tests  32 passed (32))
+      Tests  43 passed (43)
+   Start at  10:15:10
+   Duration  2.88s (tests 94%, import 5%, transform 1%)
+----- DC-025 harness tests: passed (Tests  43 passed (43))
 
 ===== DC-025 typecheck
 $ node <repo>/node_modules/typescript/bin/tsc -p tests/evaluation/tsconfig.json --noEmit
@@ -29,6 +29,11 @@ $ node <repo>/node_modules/eslint/bin/eslint.js tests/evaluation tests/foundatio
 $ node --check docs/evidence/dc025/mutation-check.mjs
 
 ----- DC-025 evidence scripts syntax: passed
+
+===== DC-025 voice snapshot tool syntax
+$ node --check tests/evaluation/voice-snapshot.mjs
+
+----- DC-025 voice snapshot tool syntax: passed
 
 ===== DC-025 mutation check
 $ node docs/evidence/dc025/mutation-check.mjs
@@ -57,8 +62,30 @@ CAUGHT spend approval skipped
 CAUGHT stand-in provider allowed
 CAUGHT unapproved labels run live
 CAUGHT failure counted as quadrant
-25/25 mutations caught
------ DC-025 mutation check: passed (25/25 mutations caught)
+CAUGHT unreachable label reported as reachable
+CAUGHT reference error blamed on the product
+CAUGHT unpassable gate not flagged in report
+CAUGHT misses left unexplained
+CAUGHT retry skipped
+CAUGHT non-retryable error retried
+CAUGHT provider outage counted as product failure
+CAUGHT invalid base URL crashes
+CAUGHT expired execution record counted as write
+CAUGHT changed row not reported
+35/35 mutations caught
+----- DC-025 mutation check: passed (35/35 mutations caught)
+
+===== Label reachability (ideal quotes through the real DC-009 adapter and DC-011 policy; diagnostic)
+$ node --import tsx tests/evaluation/check-labels.ts
+labels reachable with ideal quotes: 37/60 | holdout clear 15/32 | ambiguous 8/8
+  12 x date read as another subject's event ("… closes/ends <date>"), not the task deadline
+   6 x goal match rejected: the text shares fewer than 2 meaningful words with the goal
+   4 x explicit_low_impact phrase not in the verifier's wording list
+   2 x time_sensitive_consequence phrase not in the verifier's wording list
+   1 x "if it is not … by <date>" read as a negated action
+   1 x date has no deadline cue
+report: docs/evaluation/dc025-label-reachability.md
+----- Label reachability (ideal quotes through the real DC-009 adapter and DC-011 policy; diagnostic): passed (labels reachable with ideal quotes: 37/60 | holdout clear 15/32 | ambiguous 8/8)
 
 ===== Offline wiring run (60 cases, never counts as live)
 $ node --import tsx tests/evaluation/run-classification.ts --mode offline --split all
@@ -124,13 +151,15 @@ ok   H-AMB-06   expected clarify got clarify ok
 ok   H-AMB-07   expected clarify got clarify ok
 ok   H-AMB-08   expected clarify got clarify ok
 
+(offline: no evidence is extracted, so every clear case is EXPECTED to be a MISS and every ambiguous case to ask. This run only checks the wiring.)
+
 holdout clear 0/32 | ambiguous clarified 8/8 | dev 4/20 | fabricated 0
 CLASSIFICATION GATE: NOT_RUN
   - mode is "offline": only a live model run can count (no mocked result counts as live)
   - labels not frozen: 60 case(s) have no approved_label (PO/CR review pending)
   - labels not frozen: labels.lock.json is missing: labels were never frozen
   - some holdout results were scored against proposed (unapproved) labels
-results: /tmp/dc025-offline/2026-12-16T02-08-01_offline_all_c07afbed
+results: /tmp/dc025-offline/2026-12-16T07-17-26_offline_all_de137127
 ----- Offline wiring run (60 cases, never counts as live): passed (CLASSIFICATION GATE: NOT_RUN)
 
 ===== Full unit suite
@@ -160,15 +189,15 @@ $ npm test
 
 
  Test Files  22 passed | 1 skipped (23)
-      Tests  576 passed | 3 skipped (579)
-   Start at  05:08:07
-   Duration  17.93s (tests 80%, import 18%, transform 2%, worker 1%)
+      Tests  587 passed | 3 skipped (590)
+   Start at  10:17:32
+   Duration  15.12s (tests 75%, import 21%, transform 3%, worker 1%)
 
-    Isolate  23 workers spawned · ~99ms startup each (spawn + environment, per file)
-             at least ~2.17s faster with isolate: false — reuses workers across files instead of one per file
------ Full unit suite: passed (Tests  576 passed | 3 skipped (579))
+    Isolate  23 workers spawned · ~91ms startup each (spawn + environment, per file)
+             at least ~2.00s faster with isolate: false — reuses workers across files instead of one per file
+----- Full unit suite: passed (Tests  587 passed | 3 skipped (590))
 
-===== DC-021 command fixtures (all 8 intents)
+===== DC-021 command fixtures (all 8 intents, Section 12)
 $ node <repo>/node_modules/vitest/vitest.mjs run tests/foundation/command-resolve.test.ts
 
  RUN  v5.1.0 <repo>
@@ -176,9 +205,9 @@ $ node <repo>/node_modules/vitest/vitest.mjs run tests/foundation/command-resolv
 
  Test Files  1 passed (1)
       Tests  63 passed (63)
-   Start at  05:08:25
-   Duration  416ms (import 44%, tests 43%, transform 12%, worker 1%)
------ DC-021 command fixtures (all 8 intents): passed (Tests  63 passed (63))
+   Start at  10:17:48
+   Duration  346ms (import 50%, tests 38%, transform 11%, worker 1%)
+----- DC-021 command fixtures (all 8 intents, Section 12): passed (Tests  63 passed (63))
 
 ===== DC-011 locks, approaching deadlines and context refresh (PostgreSQL)
 $ npm run test:classification:db
@@ -192,10 +221,8 @@ $ npm run test:classification:db
 
  Test Files  1 passed (1)
       Tests  23 passed (23)
-   Start at  05:08:26
-   Duration  4.73s (tests 91%, import 7%, transform 2%)
-
-Database connection failed in the background. Readiness will be checked again.
+   Start at  10:17:48
+   Duration  4.76s (tests 88%, import 9%, transform 3%)
 ----- DC-011 locks, approaching deadlines and context refresh (PostgreSQL): passed (Tests  23 passed (23))
 
 ===== Evaluation report

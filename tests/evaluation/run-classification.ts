@@ -20,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAdapterFromEnv } from '../../apps/api/src/modules/classification/index.js';
 import { labelHash, loadClassificationData, lockProblems, validateDataset } from './lib/dataset.js';
-import { newRunId, offlineExtractor, runCase, versions, type CaseResult, type Extractor, type RunInfo } from './lib/classification-run.js';
+import { newRunId, offlineExtractor, runCase, versions, withRetry, type CaseResult, type Extractor, type RunInfo } from './lib/classification-run.js';
 import { score } from './lib/score.js';
 
 const args = new Map<string, string>();
@@ -46,12 +46,16 @@ if (mode === 'live') {
   const env = process.env;
   if (!env.OPENAI_API_KEY || !env.CLASSIFIER_MODEL) stop('live mode needs OPENAI_API_KEY and CLASSIFIER_MODEL in the environment (.env).');
   if (env.OPENAI_LIVE_EVAL_APPROVED !== 'yes') stop('live mode spends money: set OPENAI_LIVE_EVAL_APPROVED=yes only after the spend is approved.');
-  const base = env.OPENAI_BASE_URL ? new URL(env.OPENAI_BASE_URL).host : 'api.openai.com';
+  let base = 'api.openai.com';
+  if (env.OPENAI_BASE_URL) {
+    try { base = new URL(env.OPENAI_BASE_URL).host; } catch { stop('OPENAI_BASE_URL is not a valid URL. Remove it: the live run uses the real OpenAI API.'); }
+  }
   if (base !== 'api.openai.com') stop(`OPENAI_BASE_URL points to ${base}: a stand-in can never count as a live run. Remove it.`);
   const unapproved = selected.filter((c) => c.approved_label === null);
   if (unapproved.length) stop(`${unapproved.length} case(s) in this split have no PO/CR-approved label (labels must exist before tuning or measuring).`);
   if (split !== 'dev' && labelProblems.length) stop(`the holdout needs frozen labels:\n  - ${labelProblems.join('\n  - ')}`);
-  extract = createAdapterFromEnv(env);
+  // The production adapter never retries; the evaluation retries only retryable provider errors (max 3 calls).
+  extract = withRetry(createAdapterFromEnv(env));
   providerHost = base;
 }
 
@@ -72,8 +76,9 @@ const results: CaseResult[] = [];
 for (const c of selected) {
   const r = await runCase(c, personas, extract);
   results.push(r);
-  console.log(`${r.correct ? 'ok  ' : 'MISS'} ${r.case_id.padEnd(10)} expected ${r.expected.padEnd(7)} got ${r.predicted.padEnd(7)} ${r.adapter_status}`);
+  console.log(`${r.correct ? 'ok  ' : 'MISS'} ${r.case_id.padEnd(10)} expected ${r.expected.padEnd(7)} got ${r.predicted.padEnd(7)} ${r.adapter_status}${r.attempts > 1 ? ` (${r.attempts} attempts)` : ''}`);
 }
+if (mode === 'offline') console.log('\n(offline: no evidence is extracted, so every clear case is EXPECTED to be a MISS and every ambiguous case to ask. This run only checks the wiring.)');
 run.finished_at = new Date().toISOString();
 run.policy_version = results.find((r) => r.policy_version)?.policy_version ?? null;
 const result = score(results, dataset.cases, personas, run);

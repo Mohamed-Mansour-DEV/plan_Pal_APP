@@ -18,6 +18,7 @@ without complete live results is reported as **NOT RUN**, never estimated.
 classification/personas.json      synthetic personas (goals, responsibilities, timezone) + reference time
 classification/cases.json         60 cases: dev 20 (16 clear + 4 ambiguous), holdout 40 (8 per quadrant + 8 ambiguous)
 classification/labels.lock.json   created by freeze-labels.ts after PO/CR approval (not present until then)
+classification/reference-extractions.json  ideal quotes per case (DC-009 model-output format) for check-labels.ts
 voice/corpus.json                 24 commands, all 8 intents, 2 speaker slots x desktop/mobile, 3 built-in ambiguities
 voice/eval-account.json           the tasks the evaluation account must hold before the session
 voice/protocol.md                 how to run the spoken session
@@ -25,6 +26,7 @@ voice/results.template.csv        one row per spoken command (Excel is fine, ","
 voice/speakers.template.json      pseudonymous speakers with consent
 lib/                              dataset, runner, scoring, voice scoring, report (unit-tested)
 run-classification.ts             runs cases through the production pipeline (classifyTask -> DC-009 adapter -> policy)
+check-labels.ts                   pre-run label reachability (diagnostic)
 freeze-labels.ts                  freezes the approved labels
 voice-snapshot.mjs                read-only before/after snapshot of the evaluation account
 score-voice.ts                    scores a recorded voice session
@@ -33,6 +35,17 @@ results/                          live results only (offline runs go to the temp
 ```
 
 ## Steps
+
+0. **Check that every label is reachable** (no model, no key):
+
+   ```
+   node --import tsx tests/evaluation/check-labels.ts
+   ```
+
+   It sends each case's ideal quotes (`classification/reference-extractions.json`) through the real DC-009 adapter
+   and DC-011 policy and writes `docs/evaluation/dc025-label-reachability.md`. A label not reached there cannot be
+   reached by any model with the shipped code. PO/CR use that table in step 1. It is a diagnostic: never counted,
+   never used to tune prompts.
 
 1. **PO and CR approve the labels** before any tuning or measuring. In `classification/cases.json`, set
    `approved_label` on every case (keep `proposed_label` as written; a different approved label is recorded as a
@@ -51,7 +64,10 @@ results/                          live results only (offline runs go to the temp
    node --env-file-if-exists=.env --import tsx tests/evaluation/run-classification.ts --mode live --split dev
    ```
 
-3. **Holdout run**, once, after tuning is finished, with the same model and prompt that will ship:
+3. **Holdout run**, once, after tuning is finished, with the same model and prompt that will ship. Retryable provider
+   errors (rate limit, timeout, 5xx) are retried up to 3 calls per case. If any holdout call still fails that way, the
+   gate is NOT RUN (an outage says nothing about the product): keep that run as evidence and rerun the whole holdout.
+   Non-retryable failures count as misses.
 
    ```
    node --env-file-if-exists=.env --import tsx tests/evaluation/run-classification.ts --mode live --split holdout

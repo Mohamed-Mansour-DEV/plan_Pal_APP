@@ -97,7 +97,10 @@ export function score(results: CaseResult[], cases: EvalCase[], personas: Person
   if (!run.live) notRun.push(`mode is "${run.mode}": only a live model run can count (no mocked result counts as live)`);
   if (!run.labels_frozen) notRun.push(...run.label_problems.map((p) => `labels not frozen: ${p}`));
   if (holdout.length !== 40) notRun.push(`holdout has ${holdout.length} results, 40 are needed`);
-  if (clear.some((r) => r.expected_source !== 'approved')) notRun.push('some holdout results were scored against proposed (unapproved) labels');
+  if (holdout.some((r) => r.expected_source !== 'approved')) notRun.push('some holdout results were scored against proposed (unapproved) labels');
+  // An infrastructure failure (rate limit, timeout, 5xx) says nothing about the product: the run is incomplete.
+  const transient = holdout.filter((r) => r.predicted === 'failed' && r.failure?.retryable);
+  if (transient.length) notRun.push(`${transient.length} holdout call(s) still failed with a retryable provider error (${transient.map((r) => r.case_id).join(', ')}): rerun the whole holdout; keep this run as evidence`);
   if (notRun.length) { s.gate_reasons = notRun; return s; }
 
   // --- Targets -------------------------------------------------------------------------------

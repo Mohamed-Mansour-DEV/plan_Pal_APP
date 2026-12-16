@@ -34,6 +34,10 @@ export interface CaseResult {
   questions: string[];
   follow_up_questions: string[];
   adapter_status: string;
+  /** Provider/adapter failure of the last attempt, if any (retryable = infrastructure, e.g. 429, timeout, 5xx). */
+  failure: { code: string; message: string; retryable: boolean } | null;
+  /** Extractor calls made for this case (more than 1 only after retryable failures). */
+  attempts: number;
   model: string | null;
   policy_version: string | null;
   evidence: ContractEvidence | null;
@@ -44,6 +48,7 @@ export interface CaseResult {
 }
 
 const DAY = 86_400_000;
+interface Captured { result: AdapterResult | null; attempts: number }
 
 /** Stable per-case ids so a case keeps the same task and owner ids in every run. */
 function stableUuid(seed: string, prefix: string) {
@@ -74,7 +79,7 @@ export function availabilityFor(c: EvalCase, persona: Persona, now: Date) {
   return intervals;
 }
 
-function deps(c: EvalCase, persona: Persona, now: Date, extract: Extractor, captured: { result: AdapterResult | null }): ClassificationServiceDeps {
+function deps(c: EvalCase, persona: Persona, now: Date, extract: Extractor, captured: Captured): ClassificationServiceDeps {
   const owner = stableUuid(c.persona, 'aaaaaaaa');
   const taskId = stableUuid(c.id, 'bbbbbbbb');
   const due = c.task.due_local ? localToUtc(c.task.due_local.slice(0, 10), c.task.due_local.slice(11, 16), persona.timezone) : null;
@@ -92,6 +97,7 @@ function deps(c: EvalCase, persona: Persona, now: Date, extract: Extractor, capt
     async extractEvidence(input) {
       const result = await extract(input);
       captured.result = result;
+      captured.attempts++;
       return result;
     },
     async getAvailabilitySnapshot(ownerId, fromUtc, toUtc) {
@@ -112,7 +118,7 @@ function deps(c: EvalCase, persona: Persona, now: Date, extract: Extractor, capt
 export async function runCase(c: EvalCase, personas: Personas, extract: Extractor): Promise<CaseResult> {
   const persona = personas.personas[c.persona]!;
   const now = new Date(personas.reference_now);
-  const captured: { result: AdapterResult | null } = { result: null };
+  const captured: Captured = { result: null, attempts: 0 };
   const started = performance.now();
   const outcome = await classifyTask(deps(c, persona, now, extract, captured), stableUuid(c.persona, 'aaaaaaaa'), stableUuid(c.id, 'bbbbbbbb'));
   const latency_ms = Math.round(performance.now() - started);
@@ -132,6 +138,8 @@ export async function runCase(c: EvalCase, personas: Personas, extract: Extracto
     questions: outcome.questions.map((q) => q.question),
     follow_up_questions: outcome.follow_up_questions.map((q) => q.question),
     adapter_status: adapter?.status ?? 'not_called',
+    failure: adapter && 'error' in adapter ? { code: adapter.error.code, message: adapter.error.message, retryable: adapter.error.retryable } : null,
+    attempts: Math.max(captured.attempts, (adapter as { attempts?: number } | null)?.attempts ?? 0),
     model: classification.model_id, policy_version: classification.policy_version,
     evidence: classification.evidence,
     trace: adapter && 'trace' in adapter ? adapter.trace : null,
@@ -159,6 +167,30 @@ export interface RunInfo {
   started_at: string;
   finished_at: string | null;
   case_count: number;
+}
+
+/**
+ * Retries an extractor on RETRYABLE provider failures only (429, timeouts, 5xx), a bounded number of times.
+ * The production adapter never retries (maxRetries: 0, "retries are the job runner's decision"); for an
+ * evaluation run the runner decides. Non-retryable failures and every success are returned at once.
+ * The number of calls is attached to the result as `attempts` and recorded per case.
+ */
+export function withRetry(extract: Extractor, opts: { attempts?: number; delaysMs?: number[]; sleep?: (ms: number) => Promise<void> } = {}): Extractor {
+  const attempts = opts.attempts ?? 3;
+  const delays = opts.delaysMs ?? [2_000, 5_000];
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  return async (input) => {
+    let result: AdapterResult;
+    let n = 0;
+    for (;;) {
+      result = await extract(input);
+      n++;
+      const retryable = 'error' in result && result.error.retryable;
+      if (!retryable || n >= attempts) break;
+      await sleep(delays[Math.min(n - 1, delays.length - 1)] ?? 0);
+    }
+    return Object.assign(result, { attempts: n });
+  };
 }
 
 export const versions = { prompt_version: PROMPT_VERSION, schema_version: SCHEMA_VERSION };

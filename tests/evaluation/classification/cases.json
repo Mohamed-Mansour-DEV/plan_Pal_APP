@@ -824,13 +824,13 @@
    "persona": "freelancer",
    "task": {
     "title": "Write the About page for my portfolio website",
-    "notes": "It needs to be done by 25 January.",
+    "notes": "It's due on the 5th or the 6th, I forget which.",
     "consequence": null,
     "due_local": null,
     "duration_minutes": null
    },
    "proposed_label": "clarify",
-   "rationale": "Important (goal) but the duration is unknown, so capacity before a far deadline is unknown.",
+   "rationale": "Goal 'portfolio website' makes it important, but the deadline is self-contradictory (5th or 6th): urgency must be asked (Section 4 ambiguity).",
    "approved_label": null
   },
   {

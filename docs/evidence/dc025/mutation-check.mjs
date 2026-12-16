@@ -40,6 +40,16 @@ const MUTATIONS = [
   ["tests/evaluation/run-classification.ts", "if (base !== 'api.openai.com')", "if (false)", "stand-in provider allowed"],
   ["tests/evaluation/run-classification.ts", "if (unapproved.length) stop", "if (false) stop", "unapproved labels run live"],
   ["tests/evaluation/lib/classification-run.ts", "outcome.outcome === 'failed' ? 'failed'", "false ? 'failed'", "failure counted as quadrant"],
+  ["tests/evaluation/lib/reachability.ts", "reached: r.correct,", "reached: true,", "unreachable label reported as reachable"],
+  ["tests/evaluation/lib/reachability.ts", "else if (r.reason === 'quote_not_found') why.add", "else if (false) why.add", "reference error blamed on the product"],
+  ["tests/evaluation/lib/report.ts", "if (blocked) out.push", "if (false) out.push", "unpassable gate not flagged in report"],
+  ["tests/evaluation/lib/reachability.ts", "row.why = row.reached ? [] : explainMiss(row);", "row.why = [];", "misses left unexplained"],
+  ["tests/evaluation/lib/classification-run.ts", "if (!retryable || n >= attempts) break;", "break;", "retry skipped"],
+  ["tests/evaluation/lib/classification-run.ts", "const retryable = 'error' in result && result.error.retryable;", "const retryable = 'error' in result;", "non-retryable error retried"],
+  ["tests/evaluation/lib/score.ts", "if (transient.length) notRun.push", "if (false) notRun.push", "provider outage counted as product failure"],
+  ["tests/evaluation/run-classification.ts", "try { base = new URL(env.OPENAI_BASE_URL).host; } catch { stop(", "{ base = new URL(env.OPENAI_BASE_URL).host; } if (false) { stop(", "invalid base URL crashes"],
+  ["tests/evaluation/voice-snapshot.mjs", "const removalsCount = table !== 'execution_records';", "const removalsCount = true;", "expired execution record counted as write"],
+  ["tests/evaluation/voice-snapshot.mjs", "else if (canonical(row) !== canonical(b.get(k))) {", "else if (false) {", "changed row not reported"],
 ];
 
 const originals = new Map();
