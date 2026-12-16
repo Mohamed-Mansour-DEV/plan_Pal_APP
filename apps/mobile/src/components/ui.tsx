@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../theme/useTheme';
@@ -132,6 +132,59 @@ export function Button({
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+/** Labelled single-line input with token colours and a 44 pt touch target (DC-036 forms). */
+export function TextField({
+  label,
+  nativeID,
+  ...input
+}: { label: string; nativeID: string } & Pick<
+  TextInputProps,
+  'value' | 'onChangeText' | 'secureTextEntry' | 'autoComplete' | 'textContentType' | 'keyboardType' | 'autoCapitalize' | 'onSubmitEditing' | 'returnKeyType' | 'editable'
+>) {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: theme.space[1] }}>
+      <Text style={[theme.text.meta, { color: theme.color['text-secondary'], fontWeight: '600' }]} nativeID={nativeID}>
+        {label}
+      </Text>
+      <TextInput
+        {...input}
+        accessibilityLabel={label}
+        accessibilityLabelledBy={nativeID}
+        autoCorrect={false}
+        placeholderTextColor={theme.color['text-secondary']}
+        style={[
+          theme.text.body,
+          {
+            color: theme.color['text-primary'],
+            backgroundColor: theme.color.surface,
+            borderColor: theme.color['control-border'],
+            borderWidth: 1,
+            borderRadius: theme.radius.control,
+            minHeight: theme.touchTarget,
+            paddingHorizontal: theme.space[3],
+            paddingVertical: theme.space[2],
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
+/** Status or error line announced to screen readers. */
+export function Notice({ children, tone }: { children: ReactNode; tone: 'error' | 'info' }) {
+  const theme = useTheme();
+  return (
+    <Text
+      accessibilityRole={tone === 'error' ? 'alert' : 'text'}
+      accessibilityLiveRegion="polite"
+      style={[theme.text.body, { color: tone === 'error' ? theme.color.danger : theme.color['text-primary'] }]}
+    >
+      {children}
+    </Text>
   );
 }
 
