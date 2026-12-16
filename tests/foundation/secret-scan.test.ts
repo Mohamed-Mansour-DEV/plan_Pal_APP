@@ -2,6 +2,7 @@
  * DC-029 secret scan (scripts/security/scan-secrets.mjs). Every credential-shaped
  * string below is assembled at run time, so this file itself stays clean.
  */
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -54,6 +55,18 @@ describe('DC-029 repository scan', () => {
     const result = scanRepository(root, { env: { OPENAI_API_KEY: value } });
     expect(result.missingBundle).toBe(false);
     expect(result.findings).toEqual([{ file: 'apps/web/dist/assets/index.js', line: 2, rule: 'server-only-value' }]);
+  });
+  it('scans tracked files of any extension and skips binary files', () => {
+    const root = mkdtempSync(join(tmpdir(), 'planpal-scan-')); dirs.push(root);
+    mkdirSync(join(root, 'apps', 'web', 'dist'), { recursive: true });
+    writeFileSync(join(root, 'apps', 'web', 'dist', 'index.html'), '<p>ok</p>\n');
+    const key = '-----BEGIN ' + 'PRIVATE KEY-----\n';
+    for (const name of ['server.pem', 'deploy.key', 'rotate.ps1', 'staging.env', 'notes.cfg']) writeFileSync(join(root, name), `x\n${key}`);
+    writeFileSync(join(root, 'image.bin'), Buffer.concat([Buffer.from([0]), Buffer.from(key)]));
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    execFileSync('git', ['add', '.'], { cwd: root });
+    const found = (scanRepository(root, { env: {} }).findings as Finding[]).map((f) => `${f.file}:${f.rule}`).sort();
+    expect(found).toEqual(['deploy.key:private-key', 'notes.cfg:private-key', 'rotate.ps1:private-key', 'server.pem:private-key', 'staging.env:private-key']);
   });
   it('refuses to pass without a built bundle', () => {
     const root = mkdtempSync(join(tmpdir(), 'planpal-scan-')); dirs.push(root);

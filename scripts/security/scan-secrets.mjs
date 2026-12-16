@@ -16,7 +16,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, relative, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Variables that must never reach a browser. */
@@ -39,7 +39,6 @@ const BROWSER_RULES = [
   { rule: 'server-only-variable-name', pattern: new RegExp(`\\b(?:VITE_)?(?:${SERVER_ONLY_VARIABLES.join('|')})\\b`) },
 ];
 const JWT = /\beyJ[A-Za-z0-9_-]{8,}\.(eyJ[A-Za-z0-9_-]{8,})\.[A-Za-z0-9_-]{8,}/g;
-const TEXT_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.json', '.html', '.css', '.map', '.txt', '.md', '.yml', '.yaml', '.svg', '.webmanifest', '.sql', '.example', '']);
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 /** A JWT is only acceptable in a browser file when it is a public `anon` key. */
@@ -94,8 +93,8 @@ function* walk(directory) {
   }
 }
 
+/** Every file is scanned, whatever its extension (.pem, .key, .ps1, .env and so on). Only binary files (a NUL byte) and very large files are skipped. */
 function readText(path) {
-  if (!TEXT_EXTENSIONS.has(extname(path).toLowerCase())) return null;
   if (statSync(path).size > MAX_FILE_BYTES) return null;
   const buffer = readFileSync(path);
   return buffer.includes(0) ? null : buffer.toString('utf8');
