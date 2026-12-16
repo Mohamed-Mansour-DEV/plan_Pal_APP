@@ -1,6 +1,6 @@
 # DC-040 — Account erasure and public request flow
 
-Branch `arda-dc-040`, based on `arda-dc-036` (`cc10925`). Tested commit `b69d4f18b8b13f86944dbae9bb7c9e15e615e463`. Owner B, reviewer A.
+Branch `arda-dc-040`, based on `arda-dc-036` (`cc10925`). First tested commit `b69d4f18b8b13f86944dbae9bb7c9e15e615e463`; review round 1 tested commit `68de8612aba53e1fb7e5fb96609daeced8ac584b`. Owner B, reviewer A.
 
 The design, retention map and restore procedure are in [docs/architecture/account-erasure.md](../../architecture/account-erasure.md).
 
@@ -86,3 +86,43 @@ These are listed in `account-erasure.md`, "Shared decisions":
 - A receipt stays `processing` until the job runs after a provider outage. Sessions are already revoked by then.
 - If the Supabase Auth project is restored from a backup, deleted provider accounts must be deleted again by the owner's runbook.
 - `voice.spec.ts` is flaky under load. It is pre-existing DC-020 behavior and outside this ticket.
+
+## Review round 1
+
+Tested commit `68de8612aba53e1fb7e5fb96609daeced8ac584b`. Full text of the decisions: [account-erasure.md](../../architecture/account-erasure.md), "Review round 1 decisions". The migration `004_dc040_account_erasure.sql` did not change.
+
+### Blocking
+
+1. **Non-password accounts.** Password is the only sign-in method. Web: `apps/web/src/features/identity/AuthScreen.tsx`, `client.ts:22`. Native: `apps/mobile/src/features/identity/identity.ts`, `runtime.ts:46`, `apps/mobile/app/sign-in.tsx`. There is no OAuth, magic link, OTP, SSO or anonymous sign-in call. New guard `tests/identity/sign-in-methods.test.mjs` fails when a client calls any other Supabase Auth method (checked by adding a `signInWithOAuth` call: it failed). It also checks that the server refuses OAuth, SSO, anonymous and recovery sessions as re-authentication. Owner-blocked: keep other providers and anonymous sign-ins disabled in the Supabase project.
+2. **Workers and storage.**
+   - No application code inserts `jobs` yet. The purge deletes queued and running jobs with everything else in one transaction, after it locks the profile row. A worker write that is in flight finishes first and is then purged. A write after the purge updates 0 rows, and inserts fail (`PE410` for the profile, `23503` for children). The trigger alone covers only `user_profiles`; the foreign keys from every owner table to `user_profiles` block child rows. The schema test checks that every erase table reaches `user_profiles`.
+   - Tests in `tests/deletion-db/erasure.test.mjs`: a running and a queued job are both removed (`queued_jobs_cancelled` is 2); late inserts into `user_profiles`, `jobs`, `tasks`, `task_lists`, `plan_proposals`, `command_drafts` and `execution_records` are refused; a worker transaction held open during erasure makes the erasure wait, and its write is then erased.
+   - Storage: the app stores no files. DC-020 keeps recordings in memory only (`docs/architecture/voice-transcription.md`, `apps/api/src/modules/transcription/route.ts`). New guard `tests/identity/no-file-storage.test.mjs` fails if code starts using object storage or writing files.
+3. **Every table classified.** `tests/deletion-db/schema-classification.test.mjs` reads the migrated schema. Every table and view must appear in one map as erase, retain or exempt, with a reason. Every person-linked column must be declared: `owner_id`, `user_id`, `created_by`, member, token and email style names, and foreign keys to `user_profiles` or `auth`. Retained tables list their full column set. Erase tables must be keyed by `owner_id`. Checked by changing the map: the test failed.
+4. **Shared plans.** The schema has no sharing, membership, contribution or push-token table. Decision: a person's data is theirs only, and erasure removes all of it. The same schema test fails if a sharing-style table appears. Rule recorded for when sharing is built: own items are erased; the author link on another person's item is cleared, and the content stays only if it holds no personal data; the new table gets its own test.
+
+### Clarifications
+
+- **Rate limits.** The per-instance, in-memory limits stay and are listed as an owner-blocked limit (a shared limiter). One cheap part is now shared: at most 3 verification mails an hour per request, counted in `account_erasure_audit` (`MAX_VERIFICATION_MAILS_PER_HOUR`, `erasure.ts`). The answer stays the same. Test: 8 requests over two separate instances send 3 mails; mail resumes after the hour.
+- **Confirmation links.** Single-use, stored as SHA-256 only, purpose-bound. The confirm link lasts 30 minutes (`VERIFY_TOKEN_MINUTES`). The read-only receipt link lasts 30 days and can be read many times. Unverified requests are removed after 7 days. This was already true; no code change. Tests: "rejects unknown and expired tokens, confirms once, replays the same key and refuses another".
+- **Supabase Auth restore gap.** Not automated. It needs the live admin key and a verified list endpoint. Design is in `account-erasure.md`; it stays in the owner's restore runbook. `db:erasure:export` gives the digests.
+- **Provider deleted, purge failed.** Changed in `erasure.ts`: the purge failure now rolls back, writes `stopped` with step `data_erase`, and answers `202` with state `processing` (before, it was an unhandled error). `jobs:account:erasure` repeats the purge automatically; scheduling it is owner-blocked (suggested: every 15 minutes). Test: a failing delete trigger, then `resumePending()` completes it.
+- **"A session survived".** The flow stops before any erasure. The API answers `503`; the receipt stays `requested`; the web section shows "Account deletion is unavailable right now. Nothing was deleted. Try again later." A retry with the same key resumes. The job does not pick up `requested` receipts.
+- **Tombstones.** Pseudonymous, not anonymous. Added to the retention map: kept for the longest backup retention plus 30 days; no job deletes them; the owner sets the backup retention.
+- **Public path time target.** Seconds when the provider is reachable. After an outage, within 15 minutes of recovery with the job schedule above. One month is the legal outer limit.
+- **Flaky e2e.** `voice.spec.ts:122` is a DC-020 follow-up. No GitHub issue was created.
+- **Not tested:** device and native builds. Add it to the release checklist. `test:e2e` and the mobile suites were not rerun: no web or mobile file changed in round 1.
+
+### Round 1 results
+
+| Check | Result |
+| --- | --- |
+| `lint`, `typecheck` | Pass. |
+| `npm test` | Test files 31 passed, 1 skipped (32). Tests 554 passed, 3 skipped (557). |
+| `test:identity` | 9 files, 82 tests passed (was 79; +3: sign-in methods 2, file storage 1). |
+| `test:deletion:db` | 2 files, 17 tests passed (was 8; +9: 5 schema classification, 3 worker and purge, 1 mail cap). |
+| `test:identity:db`, `profile`, `tasks`, `availability`, `planner`, `apply`, `schedule`, `classification` DB suites | 35, 10, 8, 6, 7, 21, 7 and 23 passed. |
+| `test:integration` | 12 files, 265 tests passed. |
+| `test:contracts:db`, `contracts:check` | 39 checks passed; 77 schemas and 35 operations. |
+
+Logs: [logs/review1-*.log](logs/). Paths are scrubbed to `<repo>`.
