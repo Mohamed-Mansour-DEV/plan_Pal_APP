@@ -16,7 +16,7 @@ test.use({
 });
 
 type Upload = { seconds: number; bytes: number; peak: number; part: string };
-type Mode = 'paid' | 'free' | 'off' | 'provider-down' | 'slow';
+type Mode = 'paid' | 'free' | 'off' | 'provider-down' | 'slow' | 'no-consent';
 
 /** Count every microphone stream and AudioContext the page creates, so "stopped" can be checked. */
 function spyOnAudio() {
@@ -60,6 +60,9 @@ async function setUp(page: Page, mode: Mode = 'paid', options: { clock?: boolean
   const uploads: Upload[] = [];
   const created: unknown[] = [];
   const hosts = new Set<string>();
+  // DC-041: the account's AI-sharing choice, kept like the API keeps it.
+  const consent = { owner_id: owner, version: 1, ai_sharing: mode !== 'no-consent', document_version: 'ai-sharing-2026-12-v1', granted_at: mode !== 'no-consent' ? '2026-12-16T09:00:00.000Z' : null, revoked_at: null as string | null };
+  const consentPatches: unknown[] = [];
   page.on('request', (request) => hosts.add(new URL(request.url()).host));
   await page.addInitScript(spyOnAudio);
   await page.route('https://dc007-auth.example.test/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
@@ -76,6 +79,7 @@ async function setUp(page: Page, mode: Mode = 'paid', options: { clock?: boolean
     const request = route.request();
     if (mode === 'off') return route.fulfill(error(503, 'PROVIDER_UNAVAILABLE', 'Voice transcription is not available right now. You can add tasks by typing.'));
     if (mode === 'free') return route.fulfill(error(429, 'QUOTA_EXHAUSTED', 'Voice capture is part of paid plans. You can add tasks by typing for free.'));
+    if (!consent.ai_sharing) return route.fulfill(error(422, 'CONSENT_REQUIRED', 'Voice capture sends your recording to our AI provider. Turn on AI processing to use it, or add tasks by typing.'));
     const body = request.postDataBuffer() ?? Buffer.alloc(0);
     const start = body.indexOf('RIFF');
     if (start < 0) return route.fulfill(error(422, 'VALIDATION_ERROR', 'Attach one recording in the "audio" field.'));
@@ -94,6 +98,15 @@ async function setUp(page: Page, mode: Mode = 'paid', options: { clock?: boolean
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Buy milk tomorrow' }) });
   });
+  await page.route('**/api/v1/consents', async (route) => {
+    if (route.request().method() === 'PATCH') {
+      const patch = route.request().postDataJSON() as { expected_version: number; ai_sharing: boolean; document_version: string };
+      consentPatches.push(patch);
+      Object.assign(consent, { version: consent.version + 1, ai_sharing: patch.ai_sharing, document_version: patch.document_version,
+        ...(patch.ai_sharing ? { granted_at: new Date().toISOString(), revoked_at: null } : { revoked_at: new Date().toISOString() }) });
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(consent) });
+  });
   await page.route('**/api/v1/tasks', async (route) => {
     const body = route.request().postDataJSON() as { title: string; notes?: string };
     created.push(body);
@@ -111,7 +124,7 @@ async function setUp(page: Page, mode: Mode = 'paid', options: { clock?: boolean
   if (options.clock) await page.clock.install();
   await page.goto('/voice');
   await expect(page.getByRole('heading', { name: 'Type or speak a command', level: 1 })).toBeVisible();
-  return { uploads, created, hosts };
+  return { uploads, created, hosts, consentPatches };
 }
 
 const start = async (page: Page) => {
@@ -352,6 +365,20 @@ test('voice switched off on the server: explicit, and no microphone', async ({ p
   await setUp(page, 'off');
   await expect(page.getByRole('heading', { name: 'Voice capture is not available right now' })).toBeVisible();
   expect((await audioState(page)).micRequests).toBe(0);
+});
+
+test('AI processing off (DC-041): the notice comes first, the microphone is not requested, and agreeing enables capture', async ({ page }) => {
+  const api = await setUp(page, 'no-consent');
+  await expect(page.getByRole('heading', { name: 'AI processing' })).toBeVisible();
+  await expect(page.getByText('Voice capture: your recording (up to 30 seconds) is sent to turn it into text.', { exact: false })).toBeVisible();
+  await expect(page.getByText('The microphone is separate', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start recording' })).toHaveCount(0);
+  expect((await audioState(page)).micRequests).toBe(0);
+  await page.getByRole('button', { name: 'Agree and turn on AI processing' }).click();
+  await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible();
+  expect(api.consentPatches).toEqual([{ expected_version: 1, ai_sharing: true, document_version: 'ai-sharing-2026-12-v1' }]);
+  expect((await audioState(page)).micRequests).toBe(0); // agreeing to AI sharing is not microphone permission
+  expect(api.uploads).toEqual([]);
 });
 
 test('the voice page fits phone, tablet and desktop widths', async ({ page }) => {

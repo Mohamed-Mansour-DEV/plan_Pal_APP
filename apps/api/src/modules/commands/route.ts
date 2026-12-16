@@ -4,11 +4,13 @@
  *   1. identity (DC-003 hook)                         -> 401
  *   2. commands enabled on this server                -> else 503 PROVIDER_UNAVAILABLE
  *   3. owner funded for AI commands (Free has none)   -> else 429 QUOTA_EXHAUSTED, before anything is read
+ *   3b. DC-041: the owner allows AI sharing (current notice) -> else 422 CONSENT_REQUIRED, before the body is checked
  *   4. body matches CommandInterpret                  -> else 422 VALIDATION_ERROR
  *   5. one interpretation in flight, and at most COMMANDS_PER_MINUTE a minute and (DC-029) COMMANDS_PER_DAY a day,
  *      per owner -> else 429 RATE_LIMITED (+ Retry-After for the rolling limits)
  *   6. read-only snapshot: profile time zone, schedule version, own tasks and blocks
  *   7. interpreter call (20 s, no tools; DC-029: one retry of a transient failure inside the same 20 s) -> timeout/failure 503
+ *      DC-041: if consent was revoked while the call ran, the output is discarded and no draft is saved (422 CONSENT_REQUIRED)
  *   8. strict output check, deterministic resolution (resolve.ts), insert ONE draft row
  * The server's profile time zone and clock decide every instant (the model only copies date words);
  * timezone_hint is only a hint. The only rows written: one command_drafts row, and the owner's empty
@@ -30,6 +32,7 @@ import type { InterpreterProvider } from './provider.js';
 import { resolveDraft, type DraftCore } from './resolve.js';
 import { insertDraft, loadCommandContext } from './store.js';
 import { LIMITS, OwnerThrottle, withBoundedRetry } from '../../security/limits.js';
+import { requireAiConsent, REVOKED_DURING_REQUEST, type ConsentGate } from '../consent/consent.js';
 
 export const INTERPRET_TIMEOUT_MS = 20_000;
 /** At most this many interpretations per owner per rolling minute (per API instance, in memory). */
@@ -53,12 +56,13 @@ const validator = createValidator(Ajv2020, formats) as {
   response(op: string, status: number, body: unknown): { valid: boolean };
 };
 const unavailable = (message: string) => new DomainError(503, 'PROVIDER_UNAVAILABLE', message);
+export const COMMAND_CONSENT_MESSAGE = 'Command preview sends the text of your command to our AI provider. Turn on AI processing to use it, or add and plan tasks yourself.';
 const NOT_UNDERSTOOD: DraftCore = {
   intent: null, payload: null, candidates: [], diagnostics: { rejected_model_task_id: false },
   clarification_questions: [{ id: 'intent', question: "I couldn't understand that. Try saying it another way, for example \"Add buy milk tomorrow\"." }],
 };
 
-export function registerCommands(app: FastifyInstance, database: DatabaseDependency, options: CommandOptions | undefined) {
+export function registerCommands(app: FastifyInstance, database: DatabaseDependency, options: CommandOptions | undefined, consent: ConsentGate) {
   const inFlight = new Set<string>();
   // Rolling one-minute and 24-hour windows per owner (DC-029 OwnerThrottle: bounded memory).
   // Only requests that reach the provider step are counted.
@@ -68,6 +72,7 @@ export function registerCommands(app: FastifyInstance, database: DatabaseDepende
     const owner = requireIdentity(request).ownerId.toLowerCase();
     if (!options) throw unavailable('Commands are not available right now. You can still add and plan tasks yourself.');
     if (!options.allowedOwners.has(owner)) throw new DomainError(429, 'QUOTA_EXHAUSTED', 'Typed and spoken commands are part of paid plans. You can add and plan tasks yourself for free.');
+    await requireAiConsent(consent, owner, COMMAND_CONSENT_MESSAGE);
     if (!validator.request('interpretCommand', { body: request.body }).valid) throw new DomainError(422, 'VALIDATION_ERROR', 'Send the command as text of 1 to 2000 characters.');
     const text = (request.body as { text: string }).text.trim();
     if (!text) throw new DomainError(422, 'VALIDATION_ERROR', 'Send the command as text of 1 to 2000 characters.');
@@ -93,6 +98,7 @@ export function registerCommands(app: FastifyInstance, database: DatabaseDepende
       }), { timeoutMs: options.timeoutMs ?? INTERPRET_TIMEOUT_MS });
       if (outcome.kind === 'timeout') throw unavailable('Interpreting the command took too long. Nothing was changed. Try again.');
       if (outcome.kind === 'error') throw unavailable('Commands are unavailable right now. Nothing was changed. Try again.');
+      await requireAiConsent(consent, owner, REVOKED_DURING_REQUEST); // revoked during the call -> no draft is saved
       const interpretation = outcome.kind === 'output' ? parseInterpretation(outcome.text) : null;
       const core = interpretation ? resolveDraft(interpretation, { now, timezone: context.timezone, scheduleVersion: context.scheduleVersion, tasks: context.tasks, text }) : NOT_UNDERSTOOD;
       const draft = await database.transaction((client) => insertDraft(client, owner, core));

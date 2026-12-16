@@ -5,9 +5,12 @@
  *   1. identity (DC-003 onRequest hook, before the body is read)
  *   2. the feature is enabled on this server           -> else 503 PROVIDER_UNAVAILABLE
  *   3. the owner is funded for transcription           -> else 429 QUOTA_EXHAUSTED (Free has no AI/voice, Section 21)
+ *   3b. DC-041: the owner allows AI sharing (current notice) -> else 422 CONSENT_REQUIRED, still before the body is read
  *   4. one recording, a valid 16 kHz mono PCM WAV, <= 30 s  -> else 422 VALIDATION_ERROR
  *   5. one transcription in flight per owner, and at most N a minute / a day (DC-029) -> else 429 RATE_LIMITED + Retry-After
+ *   5b. DC-041: consent is read again just before the provider call (a revoke that landed meanwhile stops it)
  *   6. provider call, 20 s timeout, ONE attempt (the page promises the recording is sent once) -> failure 503 PROVIDER_UNAVAILABLE
+ *   7. DC-041: consent revoked while the call ran -> the text is discarded, 422 CONSENT_REQUIRED
  * The text is returned once and never stored. The request buffer is overwritten afterwards.
  * Nothing about the request is logged (the API runs with logging off).
  */
@@ -22,6 +25,7 @@ import { AudioForm, parseAudioForm } from './multipart.js';
 import type { TranscriptionProvider } from './provider.js';
 import { checkWav, MAX_UPLOAD_BYTES, WAV_MESSAGES } from './wav.js';
 import { LIMITS, OwnerThrottle, withBoundedRetry, type OwnerLimits } from '../../security/limits.js';
+import { requireAiConsent, REVOKED_DURING_REQUEST, type ConsentGate } from '../consent/consent.js';
 
 export const PROVIDER_TIMEOUT_MS = 20_000; // Section 12: 20-second server timeout
 const MAX_TEXT = 2000; // DC-002 Transcription.text
@@ -38,8 +42,9 @@ export interface TranscriptionOptions {
 
 const validator = createValidator(Ajv2020, formats) as { response(operation: string, status: number, output: unknown): { valid: boolean } };
 const unavailable = (message: string) => new DomainError(503, 'PROVIDER_UNAVAILABLE', message);
+export const VOICE_CONSENT_MESSAGE = 'Voice capture sends your recording to our AI provider. Turn on AI processing to use it, or add tasks by typing.';
 
-export function registerTranscription(app: FastifyInstance, options: TranscriptionOptions | undefined) {
+export function registerTranscription(app: FastifyInstance, options: TranscriptionOptions | undefined, consent: ConsentGate) {
   const inFlight = new Set<string>();
   const throttle = new OwnerThrottle(options?.limits ?? { perMinute: LIMITS.transcriptionsPerMinute, perDay: LIMITS.transcriptionsPerDay });
   void app.register(async (scope) => {
@@ -65,7 +70,11 @@ export function registerTranscription(app: FastifyInstance, options: Transcripti
     scope.post('/api/v1/transcriptions', {
       // Runs after the DC-003 identity check and BEFORE the body is read: when voice is off
       // or the owner is not funded, the upload is refused without buffering any audio.
-      preParsing: async (request) => { eligibleOwner(requireIdentity(request).ownerId); },
+      // DC-041: without AI-sharing consent nothing is read, so no recording ever reaches the provider.
+      preParsing: async (request) => {
+        const owner = eligibleOwner(requireIdentity(request).ownerId);
+        await requireAiConsent(consent, owner, VOICE_CONSENT_MESSAGE);
+      },
     }, async (request, reply) => {
       const form = request.body instanceof AudioForm ? request.body : null;
       try {
@@ -74,6 +83,7 @@ export function registerTranscription(app: FastifyInstance, options: Transcripti
         if (!form?.audio) throw new DomainError(422, 'VALIDATION_ERROR', 'Attach one recording in the "audio" field.');
         const check = checkWav(form.audio.bytes());
         if (!check.ok) throw new DomainError(422, 'VALIDATION_ERROR', WAV_MESSAGES[check.reason]);
+        await requireAiConsent(consent, owner, VOICE_CONSENT_MESSAGE); // revoked since the upload began -> nothing is sent
         if (inFlight.has(owner)) throw new DomainError(429, 'RATE_LIMITED', 'A recording is already being transcribed. Wait for it to finish.');
         const admitted = throttle.take(owner, options.now?.() ?? Date.now());
         if (!admitted.ok) {
@@ -89,6 +99,7 @@ export function registerTranscription(app: FastifyInstance, options: Transcripti
             { timeoutMs: options.timeoutMs ?? PROVIDER_TIMEOUT_MS, maxAttempts: LIMITS.transcriptionMaxAttempts });
           if (outcome.kind === 'timeout') throw unavailable('Transcription took too long. Nothing was saved. Try again or type the task.');
           if (outcome.kind === 'error') throw unavailable('Transcription is unavailable right now. Nothing was saved. Try again or type the task.');
+          await requireAiConsent(consent, owner, REVOKED_DURING_REQUEST); // revoked during the call -> discard the text
           const text = outcome.text.trim();
           if (text.length > MAX_TEXT) throw unavailable('The transcription could not be used. Try a shorter recording.');
           const payload = { text };

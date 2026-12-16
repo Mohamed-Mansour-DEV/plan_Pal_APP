@@ -59,7 +59,9 @@
     "test:classification:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.classification-db.config.ts",
     "pretest:security:db": "npm run build --workspace @plan-pal/api",
     "test:security:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.security-db.config.ts",
-    "security:scan": "node scripts/security/scan-secrets.mjs"
+    "security:scan": "node scripts/security/scan-secrets.mjs",
+    "pretest:consent:db": "npm run build --workspace @plan-pal/api",
+    "test:consent:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.consent-db.config.ts"
   },
   "dependencies": {
     "pg": "8.23.1"
