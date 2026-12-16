@@ -1,0 +1,147 @@
+{
+  "task": "DC-036",
+  "date": "2026-12-16",
+  "branch": "arda-dc-036",
+  "base": "19beca25d15b24e8814e6680f00aabbe11757106",
+  "tested": "8d1a2734fe0b4d697fe42596ae481b775742d396",
+  "runtime": {
+    "node": "v24.21.0",
+    "npm": "11.19.0",
+    "os": "Windows 11 (x64)",
+    "linuxContainer": "node:24 Docker image (node v24.24.0, npm 11.21.3) for iOS and Android prebuild",
+    "expoSdk": "58.1.3",
+    "reactNative": "0.88.2",
+    "supabaseJs": "2.119.0",
+    "java": "OpenJDK 17.0.20.1",
+    "androidSdk": "not installed",
+    "xcode": "not available (Windows)",
+    "database": "local PostgreSQL 18.6 (tools/environment/local-db.mjs) for test:identity:db only",
+    "supabaseProject": "not used: provider simulated at the HTTP or SDK boundary"
+  },
+  "changed": [
+    "apps/api/src/modules/identity/auth.ts",
+    "apps/mobile/README.md",
+    "apps/mobile/app.config.ts",
+    "apps/mobile/app/_layout.tsx",
+    "apps/mobile/app/auth/recovery.tsx",
+    "apps/mobile/app/settings.tsx",
+    "apps/mobile/app/sign-in.tsx",
+    "apps/mobile/package-lock.json",
+    "apps/mobile/package.json",
+    "apps/mobile/src/__tests__/identity-navigation.test.tsx",
+    "apps/mobile/src/__tests__/navigation.test.tsx",
+    "apps/mobile/src/components/ui.tsx",
+    "apps/mobile/src/features/.gitkeep",
+    "apps/mobile/src/features/identity/IdentityProvider.tsx",
+    "apps/mobile/src/features/identity/__tests__/config.test.ts",
+    "apps/mobile/src/features/identity/__tests__/fakes.ts",
+    "apps/mobile/src/features/identity/__tests__/identity.test.ts",
+    "apps/mobile/src/features/identity/__tests__/storage.test.ts",
+    "apps/mobile/src/features/identity/__tests__/supabase.test.ts",
+    "apps/mobile/src/features/identity/config.ts",
+    "apps/mobile/src/features/identity/events.ts",
+    "apps/mobile/src/features/identity/identity.ts",
+    "apps/mobile/src/features/identity/runtime.ts",
+    "apps/mobile/src/features/identity/session.ts",
+    "apps/mobile/src/features/identity/storage.ts",
+    "docs/architecture/dc003-identity-contract.md",
+    "docs/architecture/version-manifest.md",
+    "tests/identity/revocation.test.mjs"
+  ],
+  "commands": [
+    {
+      "command": "npm run lint",
+      "log": "logs/lint.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run typecheck",
+      "log": "logs/typecheck.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm test",
+      "log": "logs/test.log",
+      "exit": 0,
+      "result": "Test Files 31 passed | 1 skipped (32); Tests 554 passed | 3 skipped (557)"
+    },
+    {
+      "command": "npm run build",
+      "log": "logs/build.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:identity",
+      "log": "logs/identity-test.log",
+      "exit": 0,
+      "result": "Test Files 6 passed (6); Tests 72 passed (72); includes the new tests/identity/revocation.test.mjs (4 tests)"
+    },
+    {
+      "command": "npm run test:identity:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/identity-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 35 passed (35)"
+    },
+    {
+      "command": "npm run mobile:install (after removing apps/mobile/node_modules)",
+      "log": "logs/mobile-install.log",
+      "exit": 0,
+      "result": "clean npm ci from apps/mobile/package-lock.json: added 1105 packages"
+    },
+    {
+      "command": "npm run typecheck:mobile",
+      "log": "logs/mobile-typecheck.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "node node_modules/jest/bin/jest.js --ci --verbose --json --outputFile=../../docs/evidence/dc036/logs/mobile-test-results.json (cwd apps/mobile; same as npm run test:mobile plus report flags)",
+      "log": "logs/mobile-test.log",
+      "results": "logs/mobile-test-results.json",
+      "exit": 0,
+      "result": "Test Suites 16 passed (16); Tests 113 passed | 3 skipped (116); iOS and Android presets, the 3 skips are the DC-035 Android hardware-back cases under the iOS preset"
+    },
+    {
+      "command": "CI=1 npm run deps:check --prefix apps/mobile",
+      "log": "logs/mobile-deps-check.log",
+      "exit": 0,
+      "result": "Dependencies are up to date"
+    },
+    {
+      "command": "CI=1 npx -y expo-doctor@1.21.9 (cwd apps/mobile)",
+      "log": "logs/mobile-doctor.log",
+      "exit": 0,
+      "result": "20/20 checks passed"
+    },
+    {
+      "command": "CI=1 npm run export:mobile",
+      "log": "logs/mobile-export.log",
+      "exit": 0,
+      "result": "Hermes bundles: ios entry .hbc 3.3MB, android entry .hbc 3.3MB"
+    },
+    {
+      "command": "npm run verify:mobile:native",
+      "log": "logs/mobile-verify-native.log",
+      "exit": 0,
+      "result": "android prebuild twice: 36 files, identical sha256 32cf3e552201e97d63cd001872fc8c3789a906580d5ac8e4544ecbd4e39314cd; fingerprint 04af12673c55b783a232bbcbd99c97bfe9dbef8c before and after; ios skipped on Windows"
+    },
+    {
+      "command": "docker run --rm node:24 bash container-verify.sh (git archive of the tested commit copied into the container; npm ci inside; no bind-mounted node_modules)",
+      "log": "logs/mobile-verify-native-linux.log",
+      "script": "logs/container-verify.sh",
+      "exit": 0,
+      "result": "verify-native-build for android and ios: android 36 files sha256 32cf3e55... (same as Windows), ios 18 files sha256 ae44322881ed570333d5c883835e5889b9112aa841f47b4e839bca11c53ba867, both identical on the second run; fingerprint match. Prebuild with the synthetic PLAN_PAL_LINK_DOMAIN=links.example.test: one android:autoVerify=\"true\" filter for https links.example.test /auth/recovery and /sign-in, iOS entitlement applinks:links.example.test, secure-store backup exclusion rules"
+    }
+  ],
+  "notRun": [
+    "Real Supabase project sign-in, recovery email and refresh: owner-controlled project and redirect allowlist; the SDK and HTTP boundary are simulated",
+    "Verified universal/app links on devices: need the owner domain serving apple-app-site-association (real Apple team ID) and assetlinks.json (real signing certificate SHA-256)",
+    "Physical iPhone and Android phone (cold launch, Keychain/Keystore, recovery link on both OSs): no devices or signing",
+    "Gradle / Xcode native compilation and EAS builds: no Android SDK, no macOS, no owner EAS project",
+    "Account deletion endpoint: owned by the deletion ticket; DC-036 adds and tests the revocation primitive only",
+    "GitHub Actions: branch not pushed"
+  ]
+}

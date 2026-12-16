@@ -1,0 +1,78 @@
+  console.error
+    AuthApiError: Refresh Token Not Found
+        at handleError (<repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\fetch.ts:145:9)
+        at processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at _handleRequest (<repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\fetch.ts:239:5)
+        at _request (<repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\fetch.ts:200:16)
+        at <repo>\apps\mobile\node_modules\@supabase\auth-js\src\GoTrueClient.ts:4852:18
+        at <repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\helpers.ts:242:26 {
+      __isAuthError: true,
+      status: 400,
+      code: undefined
+    }
+
+      at node_modules/@supabase/auth-js/src/GoTrueClient.ts:4457:19
+      at SupabaseAuthClient._useSession (node_modules/@supabase/auth-js/src/GoTrueClient.ts:3003:14)
+      at SupabaseAuthClient._emitInitialSession (node_modules/@supabase/auth-js/src/GoTrueClient.ts:4424:12)
+      at node_modules/@supabase/auth-js/src/GoTrueClient.ts:4416:9
+
+  console.error
+    AuthApiError: Refresh Token Not Found
+        at handleError (<repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\fetch.ts:145:9)
+        at processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at _handleRequest (<repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\fetch.ts:239:5)
+        at _request (<repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\fetch.ts:200:16)
+        at <repo>\apps\mobile\node_modules\@supabase\auth-js\src\GoTrueClient.ts:4852:18
+        at <repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\helpers.ts:242:26 {
+      __isAuthError: true,
+      status: 400,
+      code: undefined
+    }
+
+      at node_modules/@supabase/auth-js/src/GoTrueClient.ts:4457:19
+      at SupabaseAuthClient._useSession (node_modules/@supabase/auth-js/src/GoTrueClient.ts:3003:14)
+      at SupabaseAuthClient._emitInitialSession (node_modules/@supabase/auth-js/src/GoTrueClient.ts:4424:12)
+      at node_modules/@supabase/auth-js/src/GoTrueClient.ts:4416:9
+
+  console.error
+    AuthApiError: Refresh Token Not Found
+        at handleError (<repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\fetch.ts:145:9)
+        at processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at _handleRequest (<repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\fetch.ts:239:5)
+        at _request (<repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\fetch.ts:200:16)
+        at <repo>\apps\mobile\node_modules\@supabase\auth-js\src\GoTrueClient.ts:4852:18
+        at <repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\helpers.ts:242:26 {
+      __isAuthError: true,
+      status: 400,
+      code: undefined
+    }
+
+      at node_modules/@supabase/auth-js/src/GoTrueClient.ts:4457:19
+      at SupabaseAuthClient._useSession (node_modules/@supabase/auth-js/src/GoTrueClient.ts:3003:14)
+      at SupabaseAuthClient._emitInitialSession (node_modules/@supabase/auth-js/src/GoTrueClient.ts:4424:12)
+      at node_modules/@supabase/auth-js/src/GoTrueClient.ts:4416:9
+
+  console.error
+    AuthApiError: Refresh Token Not Found
+        at handleError (<repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\fetch.ts:145:9)
+        at processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at _handleRequest (<repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\fetch.ts:239:5)
+        at _request (<repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\fetch.ts:200:16)
+        at <repo>\apps\mobile\node_modules\@supabase\auth-js\src\GoTrueClient.ts:4852:18
+        at <repo>\apps\mobile\node_modules\@supabase\auth-js\src\lib\helpers.ts:242:26 {
+      __isAuthError: true,
+      status: 400,
+      code: undefined
+    }
+
+      at node_modules/@supabase/auth-js/src/GoTrueClient.ts:4457:19
+      at SupabaseAuthClient._useSession (node_modules/@supabase/auth-js/src/GoTrueClient.ts:3003:14)
+      at SupabaseAuthClient._emitInitialSession (node_modules/@supabase/auth-js/src/GoTrueClient.ts:4424:12)
+      at node_modules/@supabase/auth-js/src/GoTrueClient.ts:4416:9
+
+Test Suites: 16 passed, 16 total
+Tests:       3 skipped, 113 passed, 116 total
+Snapshots:   0 total
+Time:        50.776 s
+Ran all test suites in 2 projects.
+Test results written to: ..\..\docs\evidence\dc036\logs\mobile-test-results.json
