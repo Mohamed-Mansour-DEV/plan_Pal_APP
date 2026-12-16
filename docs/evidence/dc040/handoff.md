@@ -128,3 +128,47 @@ Tested commit `68de8612aba53e1fb7e5fb96609daeced8ac584b`. Full text of the decis
 | `test:contracts:db`, `contracts:check` | 39 checks passed; 77 schemas and 35 operations. |
 
 Logs: [logs/review1-*.log](logs/). Paths are scrubbed to `<repo>`.
+
+## Review round 2
+
+The reviewer's commit was cherry-picked on top of round 1 (author kept; main was not merged).
+
+### What the reviewer added
+
+- A confirmed deletion (`processing`) gets `401` on every API route except the in-app deletion retry, even when the provider delete failed (`database.deletionPending`, `identity/boundary.ts`).
+- `TRUSTED_PROXIES` (`readTrustedProxies`, `config.ts`): rate limits use the visitor address only behind listed proxies. Unset trusts nothing.
+- The public verification email is prepared and sent after the response, so timing no longer shows which emails exist. The server waits for that work on close (`accountIdle`).
+- Tests for all three. `voice-audio.test.ts` now allows other Fastify options in its logger-off check.
+
+### How it fits with round 1
+
+No conflict. The `401` cut-off runs before any route, but the in-app `POST /api/v1/account/deletion` is exempt, so the round 1 retry that answers `202` with `processing` still works. The 3 mails per hour cap runs inside the same background step, so a capped request still gets the same answer and no mail. The job, schema classification test, sign-in method guard and job cancellation are unchanged.
+
+### What we added
+
+- Runbook "Scheduling `jobs:account:erasure`" in `account-erasure.md`: command, needs (`DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`), every 15 minutes, alert on exit code 1, example crontab line.
+- `TRUSTED_PROXIES` row in the configuration table. There is no `compose.staging.yaml` on this branch (only the local PostgreSQL `compose.yaml`), so `TRUSTED_PROXIES=uniquelocal` and the scheduled job are a note for after the merge with main or the DC-030/DC-044 compose file.
+- Residual risk on the public path and its mitigation, in the Limitations section: the provider accepts a sign-in until the job runs, the API refuses it, and the owner can disable the provider user if the job is down. No automatic disable step: it needs a live admin call that cannot be tested locally.
+
+### Round 2 results
+
+| Check | Result |
+| --- | --- |
+| `lint`, `typecheck`, `build` | Pass. |
+| `npm test` | 32 files passed, 1 skipped (33). 557 tests passed, 3 skipped (560). |
+| `test:identity` | 9 files, 82 tests. |
+| `test:deletion:db` | 2 files, 19 tests (was 17; +2 from the reviewer). |
+| `test:identity:db`, `profile`, `tasks`, `availability`, `planner`, `apply`, `schedule`, `classification` DB suites | 35, 10, 8, 6, 7, 21, 7 and 23 passed. |
+| `test:integration` | 12 files, 265 tests. |
+| `test:contracts:db`, `contracts:check`, `test:contracts` | 39 checks; contract unchanged; 50 tests. |
+
+Logs: [logs/review2-*.log](logs/). Paths are scrubbed to `<repo>`. `test:e2e` and the mobile suites were not rerun: no web or mobile file changed.
+
+### Still open or owner-blocked
+
+- Merge conflicts with main are not resolved (not part of this round).
+- `jobs:account:erasure` is not scheduled anywhere; the owner or DC-030/DC-044 must add it and the failure alert.
+- `TRUSTED_PROXIES` must be set for the real proxy (`uniquelocal` for a proxy in the same Docker network).
+- Public path: the provider accepts a sign-in until the job runs (the API refuses it).
+- The `mobile` CI job fails only on `expo install --check`; the fix is in PR #50.
+- Everything already listed under "Owner-blocked and not run" above.

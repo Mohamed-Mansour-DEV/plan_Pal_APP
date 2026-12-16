@@ -3,7 +3,7 @@
   "date": "2026-12-16",
   "branch": "arda-dc-040",
   "base": "cc10925b02cde38893c797283531d8b077a6c735",
-  "tested": "68de8612aba53e1fb7e5fb96609daeced8ac584b",
+  "tested": "decd21d076a12b39fbf5dd47bea19b55c350a8c9",
   "runtime": {
     "node": "v24.21.0",
     "npm": "11.19.0",
@@ -300,6 +300,114 @@
       "test:e2e, mobile Jest and typecheck: no web or mobile code changed in round 1; round 0 results stand (see commands above)",
       "Real Supabase project, mail relay, public domain and device or native builds: owner-controlled or out of scope (see handoff)",
       "GitHub Actions: branch not pushed"
+    ]
+  },
+  "testedPreviousRound1": "68de8612aba53e1fb7e5fb96609daeced8ac584b",
+  "reviewRound2": {
+    "date": "2026-12-17",
+    "note": "Reviewer commit 460fcb3 cherry-picked as 511af40 (author kept), then decd21d (docs). Main not merged.",
+    "commands": [
+      {
+        "command": "npm run lint && npm run typecheck && npm run build",
+        "log": "logs/review2-lint-typecheck-build.log",
+        "exit": 0,
+        "result": "passed"
+      },
+      {
+        "command": "npm test",
+        "log": "logs/review2-test.log",
+        "exit": 0,
+        "result": "Test Files  32 passed | 1 skipped (33); Tests  557 passed | 3 skipped (560)"
+      },
+      {
+        "command": "npm run test:identity",
+        "log": "logs/review2-test-identity.log",
+        "exit": 0,
+        "result": "Test Files  9 passed (9); Tests  82 passed (82)"
+      },
+      {
+        "command": "npm run test:identity:db",
+        "log": "logs/review2-test-identity-db.log",
+        "exit": 0,
+        "result": "Tests  35 passed (35)"
+      },
+      {
+        "command": "npm run test:profile:db",
+        "log": "logs/review2-test-profile-db.log",
+        "exit": 0,
+        "result": "Tests  10 passed (10)"
+      },
+      {
+        "command": "npm run test:tasks:db",
+        "log": "logs/review2-test-tasks-db.log",
+        "exit": 0,
+        "result": "Tests  8 passed (8)"
+      },
+      {
+        "command": "npm run test:availability:db",
+        "log": "logs/review2-test-availability-db.log",
+        "exit": 0,
+        "result": "Tests  6 passed (6)"
+      },
+      {
+        "command": "npm run test:planner:db",
+        "log": "logs/review2-test-planner-db.log",
+        "exit": 0,
+        "result": "Tests  7 passed (7)"
+      },
+      {
+        "command": "npm run test:apply:db",
+        "log": "logs/review2-test-apply-db.log",
+        "exit": 0,
+        "result": "Tests  21 passed (21)"
+      },
+      {
+        "command": "npm run test:schedule:db",
+        "log": "logs/review2-test-schedule-db.log",
+        "exit": 0,
+        "result": "Tests  7 passed (7)"
+      },
+      {
+        "command": "npm run test:classification:db",
+        "log": "logs/review2-test-classification-db.log",
+        "exit": 0,
+        "result": "Tests  23 passed (23)"
+      },
+      {
+        "command": "npm run test:deletion:db",
+        "log": "logs/review2-test-deletion-db.log",
+        "exit": 0,
+        "result": "Test Files  2 passed (2); Tests  19 passed (19)"
+      },
+      {
+        "command": "npm run test:integration",
+        "log": "logs/review2-test-integration.log",
+        "exit": 0,
+        "result": "Test Files  12 passed (12); Tests  265 passed (265)"
+      },
+      {
+        "command": "npm run test:contracts:db",
+        "log": "logs/review2-test-contracts-db.log",
+        "exit": 0,
+        "result": "DC-002 database: 39 checks passed; docs/evidence/dc002/database.json restored afterwards"
+      },
+      {
+        "command": "npm run contracts:check",
+        "log": "logs/review2-contracts-check.log",
+        "exit": 0,
+        "result": "passed"
+      },
+      {
+        "command": "npm run test:contracts",
+        "log": "logs/review2-test-contracts.log",
+        "exit": 0,
+        "result": "Test Files  1 passed (1); Tests  50 passed (50)"
+      }
+    ],
+    "notRun": [
+      "test:e2e, mobile Jest and typecheck: no web or mobile code changed in round 2",
+      "Real Supabase project, mail relay, public domain, scheduler and proxy: owner-controlled",
+      "GitHub Actions: branch not pushed; the mobile job fails only on expo install --check (fix in PR #50, out of scope)"
     ]
   }
 }
