@@ -80,3 +80,41 @@ export interface TaskPatchFields {
   duration_minutes?: number | null;
   status?: 'open' | 'completed';
 }
+
+export interface ScheduleRange {
+  from: string;
+  to: string;
+}
+
+export interface SchedulePage {
+  items: ScheduleBlock[];
+  schedule_version: number;
+}
+
+export interface Placement {
+  id: string;
+  task_id: string;
+  start_at: string;
+  end_at: string;
+  explanation: string;
+}
+
+export interface Unplaced {
+  task_id: string;
+  reason: string;
+  explanation: string;
+}
+
+export interface PlanProposal {
+  id: string;
+  version: number;
+  placements: Placement[];
+  unplaced: Unplaced[];
+  warnings: string[];
+  expires_at: string;
+}
+
+export interface PlanRequest extends ScheduleRange {
+  include_Q3: boolean;
+  include_Q4: boolean;
+}
