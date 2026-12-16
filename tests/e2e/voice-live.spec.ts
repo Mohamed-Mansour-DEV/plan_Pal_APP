@@ -56,7 +56,7 @@ test.afterAll(async () => {
 test('real API and database: speech becomes editable text; nothing is saved, and no audio is stored or logged', async ({ page }) => {
   await stack.open(page, { 'POST transcriptions': 'transcribe' });
   await page.goto('/voice');
-  await expect(page.getByRole('heading', { name: 'Voice capture', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Type or speak a command', level: 1 })).toBeVisible();
 
   await page.getByRole('button', { name: 'Start recording' }).click();
   await expect(page.getByText('Recording', { exact: true })).toBeVisible();

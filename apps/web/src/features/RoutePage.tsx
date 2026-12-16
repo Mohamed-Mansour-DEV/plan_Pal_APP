@@ -77,6 +77,7 @@ export function RoutePage({ route }: { route: RouteDef }) {
         {showSchedule && (
           <div className="sh-actions">
             <button type="button" className="pp-btn" onClick={() => navigate('/plan')}>Build schedule</button>
+            <Link className="pp-btn" to="/voice">Type or speak a command</Link>
             {route.id === 'today' && <Link className="pp-btn pp-btn--ghost" to="/ai">Classify with AI (paid)</Link>}
           </div>
         )}

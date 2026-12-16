@@ -110,7 +110,7 @@ async function setUp(page: Page, mode: Mode = 'paid', options: { clock?: boolean
   await expect(page.getByRole('heading', { name: /signed in/ })).toBeVisible();
   if (options.clock) await page.clock.install();
   await page.goto('/voice');
-  await expect(page.getByRole('heading', { name: 'Voice capture', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Type or speak a command', level: 1 })).toBeVisible();
   return { uploads, created, hosts };
 }
 
@@ -194,7 +194,7 @@ test('leaving the page while the microphone prompt is open never starts a backgr
   await expect(page.getByText('Waiting for the microphone')).toBeVisible();
   // In-app navigation (same document), the case where the old code kept going in the background.
   await page.evaluate(() => { history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate')); });
-  await expect(page.getByRole('heading', { name: 'Voice capture', level: 1 })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Type or speak a command', level: 1 })).toHaveCount(0);
   await page.evaluate(() => (window as unknown as { __allowMic: () => void }).__allowMic()); // the person allows it late
   await expect.poll(async () => (await audioState(page)).micRequests).toBe(1);
   await page.waitForTimeout(500);
