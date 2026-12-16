@@ -408,3 +408,109 @@ describe('DC-040 unconfigured owner pieces', () => {
     } finally { await local.close(); }
   });
 });
+
+// Review round 1: workers, late writes and a failed purge after the provider account is gone.
+const W1 = '10000000-0000-4000-8000-000000000005';
+const W2 = '10000000-0000-4000-8000-000000000006';
+const W3 = '10000000-0000-4000-8000-000000000007';
+describe('DC-040 running workers, late writes and a failed purge', () => {
+  beforeAll(async () => {
+    app = buildApp({ mailer: undefined }); await app.ready();
+    for (const owner of [W1, W2, W3]) await seedOwner(pool, owner);
+    // A job that a worker is running right now, next to the queued one from the seed.
+    await pool.query("INSERT INTO jobs(owner_id,kind,state,source_version,context_version,max_attempts,attempt) VALUES ($1,'transcription','running',1,1,3,1)", [W1]);
+  });
+  afterAll(async () => { await app.close(); app = undefined; });
+  beforeEach(() => { for (const [owner, name] of [[W1, 'w1'], [W2, 'w2'], [W3, 'w3']]) users.set(owner, { email: `${name}@example.invalid`, password: 'pw' }); });
+  const erase = (owner, key) => (async () => deleteRequest(await signIn(owner), { reauthentication_token: await signIn(owner), idempotency_key: key }))();
+
+  it('removes queued and running jobs with the account and refuses every late worker write for the erased owner', async () => {
+    const jobs = await pool.query("SELECT state FROM jobs WHERE owner_id=$1 ORDER BY state", [W1]);
+    expect(jobs.rows.map(row => row.state)).toEqual(['queued', 'running']);
+    const response = await erase(W1, 'k-w1');
+    expect(response.statusCode).toBe(202);
+    expect(response.json().state).toBe('completed');
+    expect((await pool.query('SELECT detail FROM account_erasure_audit WHERE receipt_id=$1 AND event=$2', [response.json().receipt_id, 'data_erased'])).rows[0].detail.rows.queued_jobs_cancelled).toBe(2);
+    expect((await pool.query('SELECT count(*)::int AS n FROM jobs WHERE owner_id=$1', [W1])).rows[0].n).toBe(0);
+    // The worker still holds the job id and the owner id. Its result write finds no row, and any new row is refused.
+    expect((await pool.query("UPDATE jobs SET state='failed', error='{}' WHERE owner_id=$1", [W1])).rowCount).toBe(0);
+    const late = [
+      ['user_profiles', 'INSERT INTO user_profiles(owner_id) VALUES ($1)', 'PE410'],
+      ['jobs', "INSERT INTO jobs(owner_id,kind,state,source_version,context_version,max_attempts) VALUES ($1,'classification','queued',1,1,3)", '23503'],
+      ['tasks', "INSERT INTO tasks(owner_id,list_id,title) VALUES ($1,gen_random_uuid(),'late')", '23503'],
+      ['task_lists', "INSERT INTO task_lists(owner_id,name) VALUES ($1,'late')", '23503'],
+      ['plan_proposals', "INSERT INTO plan_proposals(owner_id,input_versions,placements,unplaced) VALUES ($1,'{}','[]','[]')", '23503'],
+      ['command_drafts', `INSERT INTO command_drafts(owner_id,clarification_questions) VALUES ($1,'[{"id":"intent","question":"What?"}]')`, '23503'],
+      ['execution_records', "INSERT INTO execution_records(owner_id,idempotency_key,payload_hash,result) VALUES ($1,'late',repeat('a',64),'{}')", '23503'],
+    ];
+    for (const [table, sql, code] of late) await expect(pool.query(sql, [W1]), table).rejects.toMatchObject({ code });
+    expect(total(await ownedCounts(pool, W1))).toBe(0);
+  });
+
+  it('waits for a worker transaction that is mid-write, then erases that write too', async () => {
+    const worker = await pool.connect();
+    try {
+      await worker.query('BEGIN');
+      await worker.query("INSERT INTO tasks(owner_id,title) VALUES ($1,'in flight')", [W2]);
+      let finished = false;
+      const request = erase(W2, 'k-w2').then(result => { finished = true; return result; });
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(finished, 'erasure must wait for the profile lock held by the worker write').toBe(false);
+      await worker.query('COMMIT');
+      const response = await request;
+      expect(response.json().state).toBe('completed');
+    } finally { worker.release(); }
+    expect(total(await ownedCounts(pool, W2))).toBe(0);
+    await expect(pool.query("INSERT INTO tasks(owner_id,list_id,title) VALUES ($1,gen_random_uuid(),'after')", [W2])).rejects.toMatchObject({ code: '23503' });
+  });
+
+  it('answers "processing" when the purge fails after the provider account is gone, then the job finishes it', async () => {
+    await pool.query(`CREATE FUNCTION dc040_test_fail_purge() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'purge failed'; END $$`);
+    await pool.query(`CREATE TRIGGER dc040_test_fail_purge BEFORE DELETE ON task_lists FOR EACH ROW WHEN (OLD.owner_id = '${W3}') EXECUTE FUNCTION dc040_test_fail_purge()`);
+    let receiptId;
+    try {
+      const response = await erase(W3, 'k-w3');
+      expect(response.statusCode).toBe(202);
+      expect(response.json().state).toBe('processing');
+      receiptId = response.json().receipt_id;
+      // Provider account and sessions are already gone; nothing is half erased.
+      expect(users.has(W3)).toBe(false);
+      expect([...sessions.values()]).not.toContain(W3);
+      expect(total(await ownedCounts(pool, W3))).toBeGreaterThan(0);
+      const events = await pool.query('SELECT event, detail FROM account_erasure_audit WHERE receipt_id=$1 ORDER BY id', [receiptId]);
+      expect(events.rows.map(row => row.event)).toEqual(['requested', 'sessions_revoked', 'provider_account_deleted', 'stopped']);
+      expect(events.rows[3].detail).toEqual({ step: 'data_erase' });
+    } finally {
+      await pool.query('DROP TRIGGER dc040_test_fail_purge ON task_lists');
+      await pool.query('DROP FUNCTION dc040_test_fail_purge()');
+    }
+    const database = new PostgresDatabase(urlFor(main));
+    try {
+      const resumed = await new AccountErasure({ database, admin: new SupabaseAccountAdmin({ url: origin, secret: SECRET }) }).resumePending();
+      expect(resumed).toMatchObject({ processing: 1, completed: 1 });
+    } finally { await database.close(); }
+    expect(total(await ownedCounts(pool, W3))).toBe(0);
+    expect((await pool.query('SELECT state, owner_id FROM account_deletion_receipts WHERE receipt_id=$1', [receiptId])).rows[0]).toEqual({ state: 'completed', owner_id: null });
+  });
+});
+
+describe('DC-040 verification mail cap is shared through the database', () => {
+  it('sends at most three verification mails an hour per request, whatever the instance or its in-memory limiter', async () => {
+    const owner = '10000000-0000-4000-8000-000000000008';
+    users.set(owner, { email: 'cap@example.invalid', password: 'pw' });
+    const mailer = new HttpDeletionMailer({ url: `${mailOrigin}/send`, token: MAIL_TOKEN, from: 'privacy@example.invalid' });
+    const admin = new SupabaseAccountAdmin({ url: origin, secret: SECRET });
+    // Two separate instances, as behind a load balancer: neither shares memory with the other.
+    const databases = [0, 1].map(() => new PostgresDatabase(urlFor(main)));
+    const instances = databases.map(database => new AccountErasure({ database, admin, mailer, publicOrigin: WEB }));
+    try {
+      for (let i = 0; i < 8; i++) await instances[i % 2].requestPublic('cap@example.invalid');
+    } finally { await Promise.all(databases.map(database => database.close())); }
+    expect(mails.filter(mail => mail.to === 'cap@example.invalid')).toHaveLength(3);
+    // After the hour, mail resumes.
+    await pool.query("UPDATE account_erasure_audit SET recorded_at = now() - interval '2 hours' WHERE event='verification_issued' AND receipt_id IN (SELECT receipt_id FROM account_deletion_receipts WHERE owner_id=$1)", [owner]);
+    const again = new PostgresDatabase(urlFor(main));
+    try { await new AccountErasure({ database: again, admin, mailer, publicOrigin: WEB }).requestPublic('cap@example.invalid'); } finally { await again.close(); }
+    expect(mails.filter(mail => mail.to === 'cap@example.invalid')).toHaveLength(4);
+  });
+});

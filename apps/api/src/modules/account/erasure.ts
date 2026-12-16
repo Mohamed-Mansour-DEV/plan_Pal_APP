@@ -21,6 +21,8 @@ export const VERIFY_TOKEN_MINUTES = 30;
 export const RECEIPT_TOKEN_DAYS = 30;
 /** Public requests that are never verified are removed after this many days. */
 export const UNVERIFIED_REQUEST_DAYS = 7;
+/** Verification emails per request per hour. Counted in the database, so it holds across API instances. */
+export const MAX_VERIFICATION_MAILS_PER_HOUR = 3;
 
 const unavailable = () => new DomainError(503, 'PROVIDER_UNAVAILABLE', 'Account deletion is unavailable. Try again later.');
 const unauthenticated = () => new DomainError(401, 'UNAUTHENTICATED', 'Sign in again to delete your account.');
@@ -173,6 +175,10 @@ export class AccountErasure {
         id = rows[0]!.receipt_id;
         await audit(client, id, 'requested', { channel: 'public_web' });
       }
+      const recent = await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM account_erasure_audit
+        WHERE receipt_id=$1 AND event='verification_issued' AND recorded_at > now() - interval '1 hour'`, [id]);
+      // Same answer as always, but no further mail: a victim's inbox cannot be flooded through this form.
+      if (recent.rows[0]!.n >= MAX_VERIFICATION_MAILS_PER_HOUR) return null;
       // A new email replaces earlier unused links for the same request.
       await client.query('DELETE FROM deletion_verification_tokens WHERE receipt_id=$1 AND used_at IS NULL', [id]);
       await client.query(`INSERT INTO deletion_verification_tokens(token_hash, receipt_id, purpose, expires_at) VALUES
@@ -247,6 +253,16 @@ export class AccountErasure {
       }
       await this.#transaction(client => audit(client, receiptId, 'provider_account_deleted'));
     }
+    try { return await this.#purge(receiptId); }
+    catch {
+      // The sign-in account and every session are already gone, so the person cannot retry. The receipt stays
+      // `processing` (the transaction rolled back, nothing is half erased) and resumePending() repeats the purge.
+      await this.#transaction(client => audit(client, receiptId, 'stopped', { step: 'data_erase' }));
+      return this.#read(receiptId);
+    }
+  }
+
+  async #purge(receiptId: string): Promise<DeletionReceipt> {
     return this.#transaction(async client => {
       const { rows } = await client.query<{ state: string; owner_id: string | null }>(
         'SELECT state, owner_id FROM account_deletion_receipts WHERE receipt_id=$1 FOR UPDATE', [receiptId]);
