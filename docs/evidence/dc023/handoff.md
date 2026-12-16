@@ -10,6 +10,8 @@ From Today, choose **Type or speak a command**. The existing /voice route accept
 
 The panel sends the text for interpretation, reads the profile timezone, and displays the action, target and relevant local dates. Edit title, notes, duration or deadline for task actions, or start and end for schedule changes. **Review changes** submits a complete replacement with the draft version. A separate **Confirm** executes the reviewed revision. Complete, reopen and unschedule use the resolved target. The plan action generates a proposal. **Review plan** opens the original proposal in DC-019, where Apply remains a separate decision.
 
+Below the editor the panel states: "Paid command preview sends only the text of your command to OpenAI (no task names, IDs or dates). OpenAI may keep abuse-monitoring logs for up to 30 days." This matches `route.ts`, where the provider call has `instructions: buildInstructions()` and `input: text` only, and the provider table in `docs/architecture/command-interpretation.md`. The disclosure has its own test id, `command-disclosure`. When a command matches several tasks, each choice shows title, notes, duration, due date and list name. Internal task IDs are not shown.
+
 ## Acceptance evidence
 
 [Browser scenarios](../../../tests/e2e/command-live.spec.ts) run against the built API and disposable PostgreSQL with local identity, interpretation and transcription fixtures. [Unit and component cases](../../../tests/foundation/command-panel.test.ts) check review states, field restrictions, deadline precision, block versions, late acknowledgement and ambiguous or missing local times.
@@ -25,12 +27,16 @@ The panel sends the text for interpretation, reads the profile timezone, and dis
 | Rejected confirmation and late finish | Real deadline rejection, check the acknowledgement, PATCH, confirm with a new key and verify one saved block | Browser and SQL assertions |
 | Conflicting edit | A competing PATCH triggers 409. The edited title remains visible and Edit command starts another preview | Browser assertions |
 | Uncertain result | Leave without checking warns about a possible save and resets the editor with one confirmation attempt | Browser assertions |
-| Keyboard and clarification | Keyboard selects one round radio and completes only that row. Unresolved input stays editable until another preview | Clarification |
+| Keyboard and clarification | Keyboard selects one round radio and completes only that row. Duplicates in different lists show `List: <name>` and no task ID suffix. Unresolved input stays editable until another preview | Clarification |
+| Disclosure | Exact disclosure text under `command-disclosure`, separate from the `voice-next-step` notice | Listening, transcript |
 | Plan | Advance the browser clock six minutes, open the same proposal and verify zero automatic blocks. Reload shows a missing-preview notice and generation options | Browser assertions |
+| Plan my week (this week) | Free time covers the whole current week from Monday 00:00. "Plan my week" with `this_week` is interpreted and confirmed on the live stack. One new proposal, every placement starts at or after the time before Confirm, the new Q1 task is placed or listed as unplaced, and no block is written. No weekday or wall-clock wait is assumed | Browser assertions |
 
 ### Regression check
 
 With the application files temporarily restored to `80a6040`, all seven selected browser cases failed. The old app lost the cached plan after six simulated minutes, omitted the reload notice, rendered square radios, lacked conflict recovery guidance and omitted the uncertain-result warning. Two cases also cover behavior that already worked. The valid late draft was ignored, but the editor returned to the voice-only heading. The real late confirmation used a fresh key after PATCH, but checking the box left the rejection alert visible. The original application files were then replaced with the fixes.
+
+Review round 1: with the command panel files temporarily restored to `c89c5b6`, the disclosure case and the duplicate list-name case failed and the rest passed. The "Plan my week" case passes on `c89c5b6` because the planner already starts at the later of now and the range start. To show that the case can fail, the planner floor in `packages/domain/planner/index.ts` was temporarily changed to the range start only: the case then failed. All files were restored before the evidence run.
 
 ## Screenshots
 
@@ -53,6 +59,6 @@ With the application files temporarily restored to `80a6040`, all seven selected
 
 ## Limits and reproduction
 
-No physical phone, live speech service, paid interpretation, screen reader or owner review was exercised. Chrome used synthetic microphone input and resized viewports. DC-041 consent, paid eligibility and funded automatic classification remain upstream work. Existing server allowlists still apply. No classification dispatch is added here.
+No physical phone, live speech service, paid interpretation, screen reader or owner review was exercised. Chrome used synthetic microphone input and resized viewports. DC-041 consent, paid eligibility and funded automatic classification remain upstream work. Free accounts still learn that commands are paid only after the first preview attempt (429, no provider call); `/me` carries no plan tier, so an up-front notice is a follow-up. Existing server allowlists still apply. No classification dispatch is added here.
 
 Use Node and npm versions from the manifest, build before E2E and provide a loopback PostgreSQL DATABASE_URL. Set COMMAND_SCREENSHOT_DIR to this screenshots directory to regenerate images during the browser suite. The live stack uses disposable databases and a loopback provider. Recovery cases start a fresh API instance and owner to stay within the ten-interpretations-per-minute limit. The three optional live classification cases remain disabled. Reviewer C should check the manual fallback boundary and the transition from confirmation to proposal review.

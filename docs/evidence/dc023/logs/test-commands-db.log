@@ -5,11 +5,12 @@ $ npm run test:commands:db
 
 .env not found. Continuing without it.
 
- RUN  v5.1.0 <project>
+ RUN  v5.1.0 <repo>
 
 
  Test Files  1 passed (1)
       Tests  17 passed (17)
-   Start at  03:32:44
-   Duration  32.17s (tests 98%, import 1%)
+   Start at  04:20:30
+   Duration  32.44s (tests 98%, import 2%, transform 1%)
+
 Exit: 0

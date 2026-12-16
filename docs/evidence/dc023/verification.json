@@ -3,7 +3,7 @@
   "date": "2026-12-16",
   "branch": "arda-dc-023",
   "base": "2d7a9c612f3471930e9fa10666a2a41e048bc668",
-  "tested": "c89c5b68b80c79777c8a847b28a9374ce366945b",
+  "tested": "61b3badedcb19f6fc4c341d142e865d13fdbacef",
   "runtime": {
     "node": "v24.21.0",
     "npm": "11.19.0",
@@ -20,6 +20,7 @@
     "apps/web/src/features/plan/PlanReviewPage.tsx",
     "apps/web/src/features/voice/VoicePage.tsx",
     "apps/web/src/features/voice/recorder.ts",
+    "docs/architecture/command-interpretation.md",
     "tests/e2e/command-live.spec.ts",
     "tests/e2e/voice-live.spec.ts",
     "tests/e2e/voice.spec.ts",
@@ -55,7 +56,7 @@
       "command": "npm run test:e2e",
       "log": "logs/test-e2e.log",
       "exit": 0,
-      "result": "58 passed"
+      "result": "60 passed"
     },
     {
       "command": "npm run test:integration",
