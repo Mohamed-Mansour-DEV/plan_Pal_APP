@@ -6,6 +6,7 @@ import { profileForPlan, utc } from '../domain/plan-inputs.js';
 import { createProposal } from '../domain/plans.js';
 import { createBlock, deleteBlock, patchBlock } from '../domain/schedule.js';
 import { createTask, patchTask } from '../domain/tasks.js';
+import type { AutoClassify } from '../jobs/route.js';
 import type { StoredDraft } from './store.js';
 
 type Payload = Record<string, unknown>;
@@ -78,7 +79,7 @@ async function edit(client: Client, owner: string, id: string, data: Edit) {
     WHERE owner_id=$1 AND id=$2 RETURNING ${fields}`,[owner,id,payload])).rows[0];
 }
 
-async function execute(client: Client, owner: string, draft: StoredDraft, timezone: string) {
+async function execute(client: Client, owner: string, draft: StoredDraft, timezone: string, classify?: AutoClassify) {
   const p = draft.payload;
   validate(draft,p,timezone);
   // Late placements go through the same acknowledgement check as manual writes.
@@ -86,14 +87,14 @@ async function execute(client: Client, owner: string, draft: StoredDraft, timezo
     (draft.intent !== 'schedule' && draft.intent !== 'reschedule'))) throw invalid();
   switch (draft.intent) {
     case 'create_task':
-      return { kind:'task', value:await createTask(client,owner,p) };
+      return { kind:'task', value:await createTask(client,owner,p,classify) };
     case 'edit_task':
     case 'complete_task':
     case 'reopen_task': {
       const changes = draft.intent === 'edit_task' ? p.changes as Payload :
         { status:draft.intent === 'complete_task' ? 'completed' : 'open' };
       return { kind:'task', value:await patchTask(client,owner,String(p.task_id),
-        { ...changes, expected_version:p.expected_task_version }) };
+        { ...changes, expected_version:p.expected_task_version },classify) };
     }
     case 'schedule':
       return { kind:'block', value:await createBlock(client,owner,p as Parameters<typeof createBlock>[2]) };
@@ -114,7 +115,7 @@ async function execute(client: Client, owner: string, draft: StoredDraft, timezo
   }
 }
 
-export async function confirmCommand(client: Client, owner: string, id: string, data: Confirm) {
+export async function confirmCommand(client: Client, owner: string, id: string, data: Confirm, classify?: AutoClassify) {
   const profile = await profileForPlan(client,owner);
   // A draft revision is immutable. Replay must work even after consuming it.
   // Replay must work before lookup, even after the draft has been deleted.
@@ -129,16 +130,16 @@ export async function confirmCommand(client: Client, owner: string, id: string, 
     return prior.result;
   }
   const draft = await load(client,owner,id,data.expected_version);
-  const result = normalizeDates(await execute(client,owner,draft,profile.timezone));
+  const result = normalizeDates(await execute(client,owner,draft,profile.timezone,classify));
   await client.query('INSERT INTO execution_records(owner_id,idempotency_key,payload_hash,result) VALUES ($1,$2,$3,$4)',
     [owner,data.idempotency_key,hash,result]);
   await client.query('DELETE FROM command_drafts WHERE owner_id=$1 AND id=$2',[owner,id]);
   return result;
 }
 
-export function registerCommandExecution(app: FastifyInstance, db: DatabaseDependency) {
+export function registerCommandExecution(app: FastifyInstance, db: DatabaseDependency, classify?: AutoClassify) {
   route(app,db,'PATCH','/commands/:id','patchCommand',200,(client,owner,req) =>
     edit(client,owner,(req.params as { id:string }).id,req.body as Edit));
   route(app,db,'POST','/commands/:id/confirm','confirmCommand',200,(client,owner,req) =>
-    confirmCommand(client,owner,(req.params as { id:string }).id,req.body as Confirm));
+    confirmCommand(client,owner,(req.params as { id:string }).id,req.body as Confirm,classify));
 }

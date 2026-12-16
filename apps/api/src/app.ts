@@ -8,12 +8,13 @@ import { DomainError, invalid } from './modules/domain/http.js';
 import { registerTranscription, type TranscriptionOptions } from './modules/transcription/route.js';
 import { registerCommandExecution } from './modules/commands/apply.js';
 import { registerCommands, type CommandOptions } from './modules/commands/route.js';
+import { autoClassify, registerJobs, type ClassificationJobsOptions } from './modules/jobs/route.js';
 import Fastify from 'fastify';
 import { registerIdentity } from './modules/identity/boundary.js';
 import type { IdentityVerifier } from './modules/identity/auth.js';
 import { type DatabaseDependency, unavailableDatabase } from './database.js';
 
-export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions } = {}) {
+export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions } = {}) {
   const database = dependencies.database ?? unavailableDatabase;
   const app = Fastify({ logger: false });
   registerIdentity(app, dependencies.identity, dependencies.allowedOrigins ?? [], database);
@@ -21,10 +22,12 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
   registerAvailability(app, database);
   registerSchedule(app, database);
   registerPlans(app, database);
-  registerTasks(app, database);
+  const classify = autoClassify(dependencies.classification);
+  registerTasks(app, database, classify);
+  registerJobs(app, database, dependencies.classification);
   registerClassificationLifecycle(app, database);
   registerTranscription(app, dependencies.transcription);
-  registerCommandExecution(app, database);
+  registerCommandExecution(app, database, classify);
   registerCommands(app, database, dependencies.commands);
   app.addHook('onClose', async () => database.close());
   app.setNotFoundHandler(async (request, reply) => reply.code(404).send({

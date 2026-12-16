@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { useIdentity } from '../identity/IdentityContext';
 import type { MatrixTaskDetail } from '../matrix/model';
 import type { List, Profile } from './model';
@@ -14,10 +15,17 @@ export const useProfile = () => useResource<Profile>('me');
 export function useDetail(id?: string) {
   const { account, session } = useIdentity();
   const path = 'tasks/' + encodeURIComponent(id ?? '');
+  // DC-045: the fetch count when this task started waiting; null while nothing is pending.
+  const pendingSince = useRef<number | null>(null);
   return useQuery({
     queryKey: ['tasks', session?.user.id, path], enabled: !!session && !!id, retry: false,
     queryFn: ({ signal }) => account.request('/api/v1/' + path, { signal }) as Promise<MatrixTaskDetail>,
-    refetchInterval: query => query.state.data?.classification.state === 'pending' ? 5000 : false,
+    // DC-045: poll with backoff while a job is pending (2 s, 4 s, 8 s, 16 s, then every 30 s).
+    refetchInterval: query => {
+      if (query.state.data?.classification.state !== 'pending') { pendingSince.current = null; return false; }
+      pendingSince.current ??= query.state.dataUpdateCount;
+      return Math.min(30_000, 2000 * 2 ** Math.min(4, query.state.dataUpdateCount - pendingSince.current));
+    },
   });
 }
 export const json = (method: string, body: unknown) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

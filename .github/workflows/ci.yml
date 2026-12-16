@@ -58,6 +58,8 @@ jobs:
         run: npm run test:tasks:db
       - name: Verify DC-011 classification lifecycle, history and concurrency
         run: npm run test:classification:db
+      - name: Verify DC-045 job queue, worker faults and fairness
+        run: npm run test:jobs:db
       - name: Run the DC-011 classification refresh job once
         run: npm run jobs:classification:refresh
       - name: Verify DC-014 availability overlap, ownership, block safety and DC-010 integration

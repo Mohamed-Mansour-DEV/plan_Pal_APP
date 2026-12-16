@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import type { DatabaseDependency } from '../../database.js';
 import { checkVersion, invalid, lockProfile, missing, route, type Client } from './http.js';
 import { afterTaskEdit, refreshDueForOwner, refreshIfDue } from './classification-lifecycle.js';
+import type { AutoClassify } from '../jobs/route.js';
 
 type Fields = Record<string, unknown>;
 const taskFields = ['title','notes','duration_minutes','due_at','goal_id','consequence','list_id','status'];
@@ -27,7 +28,7 @@ async function taskReferences(client: Client, owner: string, data: Fields) {
   if (data.goal_id && !(await client.query('SELECT 1 FROM profile_goals WHERE owner_id=$1 AND id=$2', [owner,data.goal_id])).rowCount) throw missing();
 }
 
-export async function createTask(client: Client, owner: string, data: Fields) {
+export async function createTask(client: Client, owner: string, data: Fields, classify?: AutoClassify) {
   const profile = await lockProfile(client,owner);
   await taskReferences(client,owner,data);
   const { rows } = await client.query(`
@@ -36,6 +37,7 @@ export async function createTask(client: Client, owner: string, data: Fields) {
   [owner,data.title,data.notes ?? '',data.duration_minutes,data.due_at,data.goal_id,data.consequence,data.list_id]);
   const id = rows[0].id;
   await client.query('INSERT INTO classifications(task_id,owner_id,context_version) VALUES ($1,$2,$3)', [id,owner,profile.context_version]);
+  await classify?.(client,owner,id); // DC-045: queued in the same transaction as the task
   return task(client,owner,id);
 }
 
@@ -44,7 +46,7 @@ function updateFields(data: Fields, allowed: string[]) {
   return { values: keys.map(key => data[key]), assignments: keys.map((key,index) => `${key}=$${index+3}`) };
 }
 
-export async function patchTask(client: Client, owner: string, id: string, data: Fields) {
+export async function patchTask(client: Client, owner: string, id: string, data: Fields, classify?: AutoClassify) {
   await lockProfile(client,owner);
   const before = await row(client,'tasks',owner,id);
   checkVersion(before.version, Number(data.expected_version));
@@ -61,6 +63,10 @@ export async function patchTask(client: Client, owner: string, id: string, data:
   }
   // DC-011: re-evaluate unlocked dimensions after a deadline/duration/goal/status edit; text edits wait for a new extraction.
   await afterTaskEdit(client,owner,id,taskFields.filter(field => Object.hasOwn(data,field)),new Date());
+  // DC-045: changed text needs a new extraction.
+  if (['title','notes','consequence'].some(field => Object.hasOwn(data,field) && data[field] !== before[field])) {
+    await classify?.(client,owner,id);
+  }
   return task(client,owner,id);
 }
 
@@ -75,8 +81,8 @@ function cursor(value: unknown): [string | null, string | null] {
   throw invalid();
 }
 
-export function registerTasks(app: FastifyInstance, db: DatabaseDependency) {
-  route(app,db,'POST','/tasks','createTask',201,(client,owner,req) => createTask(client,owner,req.body as Fields));
+export function registerTasks(app: FastifyInstance, db: DatabaseDependency, classify?: AutoClassify) {
+  route(app,db,'POST','/tasks','createTask',201,(client,owner,req) => createTask(client,owner,req.body as Fields,classify));
   route(app,db,'GET','/tasks','listTasks',200,async (client,owner,req) => {
     const q = req.query as Fields;
     const limit = Number(q.limit ?? 25);
@@ -114,7 +120,7 @@ export function registerTasks(app: FastifyInstance, db: DatabaseDependency) {
     return { task: await task(client,owner,id), ...rows[0] };
   });
   route(app,db,'PATCH','/tasks/:id','patchTask',200,(client,owner,req) =>
-    patchTask(client,owner,(req.params as { id:string }).id,req.body as Fields));
+    patchTask(client,owner,(req.params as { id:string }).id,req.body as Fields,classify));
   route(app,db,'DELETE','/tasks/:id','deleteTask',204,async (client,owner,req) => {
     const { id } = req.params as { id:string };
     await lockProfile(client,owner);
