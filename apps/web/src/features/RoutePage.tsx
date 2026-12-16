@@ -43,6 +43,7 @@ export function RoutePage({ route }: { route: RouteDef }) {
   const state = parsePageState(params.get('state'));
 
   const { session } = useIdentity();
+  if (session && route.id === 'today') return <TasksPage key={session.user.id} today />;
   if (session && (route.id === 'tasks' || route.id === 'list')) return <TasksPage key={session.user.id + listId} listId={listId} />;
   if (route.id === 'account') return <ProfilePage />;
   if (route.id === 'matrix') return <MatrixPage />;
