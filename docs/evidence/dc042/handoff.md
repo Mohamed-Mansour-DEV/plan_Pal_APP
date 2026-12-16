@@ -53,7 +53,7 @@ Node 22.23.5 was used here, with `--engine-strict=false` for installs. CI and th
 | Job | Result on DC-042 | Cause |
 |---|---|---|
 | `verify` | Failed on the first push at the secrets scan; fixed in the second commit | DC-042 test strings (above) |
-| `mobile` | Fails at `deps:check` (`expo install --check`) | **Inherited, not DC-042.** The DC-041 commit `adf49f8` underneath fails at the same step, although nothing in `apps/mobile` changed since its last green run (`6b43289`). Checked against the SDK's bundled list (`EXPO_OFFLINE=1`), the dependencies are up to date. So Expo's servers now recommend newer patch versions than the pinned ones. The fix is `npx expo install --fix` in `apps/mobile`, made once on the base branch (DC-041, owner B) so every stacked branch gets it. |
+| `mobile` | Failed at `deps:check` (`expo install --check`) until DC-041 was updated | **Inherited, not DC-042, and now fixed.** Expo's servers began recommending newer patch versions than the ones pinned, so the DC-041 commit `adf49f8` failed at the same step. DC-041 commit `3ff07d6` (owner B) raised `expo` to 58.1.4, `expo-router` to 58.1.1 and `jest-expo` to 58.0.17, and passed CI (run #323). It is merged into this branch. With it: jest 151 passed, release tests 10 passed, typecheck clean, secrets scan 0 findings. |
 
 ## Screenshots and device tests
 
