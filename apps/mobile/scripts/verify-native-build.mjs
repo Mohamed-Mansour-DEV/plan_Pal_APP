@@ -34,18 +34,31 @@ function files(dir) {
   });
 }
 
+// Xcode project files get random 24-hex object IDs from config plugins, and
+// their sections are sorted by ID, so two clean runs differ only in those IDs
+// and in line order. Compare them with the IDs masked and the lines sorted:
+// any real change to a setting, file or build phase still changes the hash.
+const XCODE_ID = /\b[0-9A-F]{24}\b/g;
+function normalized(rel, content) {
+  if (!rel.endsWith('.pbxproj')) return content;
+  return content.toString('utf8').replace(XCODE_ID, 'ID').split(/\r?\n/).sort().join('\n');
+}
+
 function treeHash(dir) {
   const hash = createHash('sha256');
+  const perFile = {};
   const list = files(dir)
     .map((file) => path.relative(dir, file).split(path.sep).join('/'))
     .sort();
   for (const rel of list) {
     hash.update(rel);
     hash.update('\0');
-    hash.update(readFileSync(path.join(dir, rel)));
+    const content = normalized(rel, readFileSync(path.join(dir, rel)));
+    perFile[rel] = createHash('sha256').update(content).digest('hex');
+    hash.update(content);
     hash.update('\0');
   }
-  return { files: list.length, sha256: hash.digest('hex') };
+  return { files: list.length, sha256: hash.digest('hex'), perFile };
 }
 
 function fingerprint() {
@@ -72,11 +85,15 @@ removeGenerated();
 const fingerprintAfter = fingerprint();
 
 const generatedMatch = platforms.every((p) => first[p].sha256 === second[p].sha256 && first[p].files > 0);
+// On a mismatch, name the files that differ so the cause is visible in the log.
+const differing = platforms.flatMap((p) => [...new Set([...Object.keys(first[p].perFile), ...Object.keys(second[p].perFile)])]
+  .filter((rel) => first[p].perFile[rel] !== second[p].perFile[rel]).map((rel) => `${p}/${rel}`));
+for (const p of platforms) { delete first[p].perFile; delete second[p].perFile; }
 const result = {
   platforms,
   skipped: platforms.includes('ios') ? [] : ['ios: expo prebuild generates the iOS project only on macOS or Linux'],
   fingerprint: { before: fingerprintBefore, after: fingerprintAfter, match: fingerprintBefore === fingerprintAfter },
-  prebuild: { first, second, match: generatedMatch },
+  prebuild: { first, second, match: generatedMatch, differing },
   leftGeneratedProjects: platforms.some((p) => existsSync(path.join(root, p))),
 };
 console.log(JSON.stringify(result, null, 2));
