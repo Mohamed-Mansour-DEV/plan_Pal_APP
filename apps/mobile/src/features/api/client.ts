@@ -1,0 +1,84 @@
+import { UnexpectedResponseError } from './errors';
+import type { Classification, Quadrant, Task, TaskDetail, TaskInput, TaskPage, TaskPatchFields, TaskQuery } from './types';
+
+/** `AccountSession.request`: attaches the bearer token and signs out on 401. */
+export type Requester = (path: string, init?: RequestInit) => Promise<unknown>;
+
+const BASE = '/api/v1';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function queryString(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `?${text}` : '';
+}
+
+function expectTask(value: unknown): Task {
+  if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['title'] !== 'string' || typeof value['version'] !== 'number') {
+    throw new UnexpectedResponseError();
+  }
+  return value as unknown as Task;
+}
+
+function expectClassification(value: unknown): Classification {
+  if (!isRecord(value) || typeof value['task_id'] !== 'string' || typeof value['state'] !== 'string') throw new UnexpectedResponseError();
+  return value as unknown as Classification;
+}
+
+/** Typed calls to the shared API. Every response is shape-checked so a wrong answer never reaches a screen. */
+export function createApi(request: Requester) {
+  const read = (path: string) => request(`${BASE}${path}`, { method: 'GET', headers: { Accept: 'application/json' } });
+  const send = (method: string, path: string, body: unknown) =>
+    request(`${BASE}${path}`, {
+      method,
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  return {
+    async listTasks(query: TaskQuery = {}): Promise<TaskPage> {
+      const data = await read(`/tasks${queryString({ ...query })}`);
+      if (!isRecord(data) || !Array.isArray(data['items'])) throw new UnexpectedResponseError();
+      const next = data['nextCursor'];
+      return { items: data['items'].map(expectTask), nextCursor: typeof next === 'string' ? next : null };
+    },
+
+    async getTask(id: string): Promise<TaskDetail> {
+      const data = await read(`/tasks/${encodeURIComponent(id)}`);
+      if (!isRecord(data)) throw new UnexpectedResponseError();
+      const block = data['block'];
+      return {
+        task: expectTask(data['task']),
+        classification: expectClassification(data['classification']),
+        block: isRecord(block) ? (block as unknown as TaskDetail['block']) : null,
+      };
+    },
+
+    async createTask(input: TaskInput): Promise<Task> {
+      return expectTask(await send('POST', '/tasks', input));
+    },
+
+    async patchTask(id: string, expectedVersion: number, fields: TaskPatchFields): Promise<Task> {
+      return expectTask(await send('PATCH', `/tasks/${encodeURIComponent(id)}`, { expected_version: expectedVersion, ...fields }));
+    },
+
+    async setPriority(id: string, expectedVersion: number, quadrant: Quadrant): Promise<Classification> {
+      return expectClassification(await send('PATCH', `/tasks/${encodeURIComponent(id)}/priority`, { expected_version: expectedVersion, quadrant }));
+    },
+
+    async deleteTask(id: string, expectedVersion: number): Promise<void> {
+      await request(`${BASE}/tasks/${encodeURIComponent(id)}${queryString({ expected_version: expectedVersion })}`, {
+        method: 'DELETE',
+        headers: { Accept: 'application/json' },
+      });
+    },
+  };
+}
+
+export type Api = ReturnType<typeof createApi>;
