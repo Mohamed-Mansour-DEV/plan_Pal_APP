@@ -3,7 +3,7 @@
   "date": "2026-12-16",
   "branch": "arda-dc-012",
   "base": "2b7acb484340b19d10f1e7c55c750e85a02cb7de",
-  "tested": "20a5bbaa72c7b2f982476919e1027acd63862806",
+  "tested": "aa683e2fa0985585e4d7cf1234e09047025b6ad0",
   "runtime": {
     "node": "v24.21.0",
     "npm": "11.19.0",
@@ -11,26 +11,26 @@
     "browser": "Playwright Chromium project, system Chrome",
     "provider": "Loopback fixtures only"
   },
-  "earlierBrowserRun": {
-    "command": "npm run test:e2e",
-    "exit": 1,
-    "result": "64 passed, 1 failed",
-    "failure": "voice.spec.ts:241 timed out waiting for Recording. All seven DC-012 cases passed.",
-    "log": "logs/test-e2e-first.log"
-  },
   "changed": [
     "apps/web/src/components/AppShell.tsx",
     "apps/web/src/features/RoutePage.tsx",
     "apps/web/src/features/command/ReviewFields.tsx",
+    "apps/web/src/features/identity/session.ts",
     "apps/web/src/features/tasks/Priority.tsx",
     "apps/web/src/features/tasks/TaskDetailPage.tsx",
     "apps/web/src/features/tasks/TaskEditor.tsx",
     "apps/web/src/features/tasks/TaskFields.tsx",
     "apps/web/src/features/tasks/TasksPage.tsx",
     "apps/web/src/features/tasks/data.ts",
+    "apps/web/src/features/tasks/drafts.ts",
     "apps/web/src/features/tasks/model.ts",
     "apps/web/src/features/tasks/tasks.css",
+    "playwright.config.ts",
+    "scripts/run-e2e.mjs",
+    "tests/e2e/command-live.spec.ts",
+    "tests/e2e/live-stack.ts",
     "tests/e2e/tasks-live.spec.ts",
+    "tests/e2e/voice.spec.ts",
     "tests/foundation/task-editor.test.ts"
   ],
   "commands": [
@@ -50,7 +50,7 @@
       "command": "npm test",
       "log": "logs/test.log",
       "exit": 0,
-      "result": "646 passed | 3 skipped (649)"
+      "result": "650 passed | 3 skipped (653)"
     },
     {
       "command": "npm run build",
@@ -62,7 +62,7 @@
       "command": "npm run test:e2e",
       "log": "logs/test-e2e.log",
       "exit": 0,
-      "result": "65 passed"
+      "result": "67 passed"
     },
     {
       "command": "npm run test:integration",

@@ -20,18 +20,24 @@ Signed-in list navigation reads private lists. Create lists under Tasks, then us
 | --- | --- | --- |
 | Title-only capture on all tiers | Unit test checks the exact minimal body. Keyboard browser test saves through the real API. The shared create path has no tier branch. Separate paid identities cannot be verified here. | [Capture](screenshots/capture-1440.png) |
 | Paid classification and clarification when funded | **Partial.** The stored contextual result scenario first asserts manual initialization. It seeds a policy result in the disposable database, answers the two questions via DC-011 and observes Q2. Paid dispatch remains blocked upstream. | [Clarification](screenshots/clarification-768.png) |
-| Free manual controls and no AI call | Keyboard scenario watches browser traffic. A loopback provider counts calls across all task scenarios and must receive zero. | [Manual controls](screenshots/conflict-390.png) |
-| Persist edits and optional fields | Full form survives reload at 390 px. The list scenario verifies capture and reassignment. A competing PATCH preserves the other writer's title and saves local notes. | [Full form](screenshots/capture-390.png) · [Conflict](screenshots/conflict-1440.png) |
+| Free manual controls and no AI call | The keyboard scenario waits for the drawer and profile, checks for paid actions, watches interpret and classification traffic, and waits for the filtered task response. A loopback provider counts calls across all task scenarios and must receive zero. | [Manual controls](screenshots/conflict-390.png) |
+| Persist edits and optional fields | Full form survives reload at 390 px. The list scenario checks a stale write, rename, sort order after reload, archive, restore and reassignment. A competing PATCH preserves the other writer's title, displays minutes and Istanbul local time, and saves local notes. | [Full form](screenshots/capture-390.png) · [Conflict](screenshots/conflict-1440.png) |
 | Network failure preserves text | Abort POST, check notes, reload, restore and retry. Abort priority after creation and verify exactly one task exists after retry. | [Form](screenshots/capture-768.png) |
 | A correction locks only its dimension | Live answers yield Q2. Lock urgency to reach Q1, verify importance stays unlocked, then release urgency and verify Q2. A second scenario locks importance alone. | [Saved lock](screenshots/locked-390.png) |
-| Invalid fields are labeled | Component test checks linked messages. Chrome checks blank title, invalid minutes and accessible description. Unit coverage includes a nonexistent local time. | [Validation](screenshots/invalid-390.png) |
+| Invalid fields are labeled | Component test checks linked messages. Chrome checks blank title, invalid minutes and accessible description. Unit tests cover a nonexistent local time, a repeated hour in New York and an unavailable profile. | [Validation](screenshots/invalid-390.png) |
 | Keyboard and responsive drawer | Keyboard entry, focus traversal, Escape, opener restoration and Enter. Drawer width assertions at each screenshot size. | [All screenshots](screenshots/) |
+| Draft privacy and retention | The live editor keeps a priority selection across Escape and removes the draft when reverted. Sign-out clears all draft keys and signing back in opens a blank title. An account switch clears only task keys while a same-user token refresh preserves them. | |
+| Task search | Fake timers verify cancellation and the 250 ms delay. The browser waits for the matching search response and checks the saved task. | |
 
-### Regression checks
+### Review fixes and regression checks
 
-The first browser run exposed two DC-023 teardown failures from a list fetch on the command route. List navigation now loads on Tasks and list routes, or when the editor needs it. The command tests are unchanged. The live clarification scenario also caught a stale cached version on immediate reopen. The editor now waits for the current task before initializing its draft. The final logs cover the revised code.
+The session boundary clears task drafts on sign-out, expired sessions and user changes. Initial session loading and token refresh preserve same-user drafts. The editor compares the route default and empty optional answers against their initial values. The list route supplies the draft key before sidebar data arrives.
 
-At the tested revision the [first full browser run](logs/test-e2e-first.log) passed 64 cases, including all seven task scenarios. One existing voice test timed out waiting for Recording. The [unchanged full rerun](logs/test-e2e.log) passed all 65, including that case. Neither the voice tests nor their time limits changed.
+All signed-in routes load private lists. Command tests wait for active route handlers at teardown. The list tools distinguish stale versions, missing lists, permissions, invalid input and service failures. Conflict details show the profile zone and minutes. Spacing and row height use existing design tokens.
+
+With the original application at `833daa8`, all four new unit cases failed. The old model lacked the search scheduler and specific deadline messages, and switching accounts left both draft keys. The two new browser cases exposed retained keys after sign-out and after reverting a selection. The extended conflict and list cases failed on raw values and the generic error. The Free scenario already passed before the fix. Its additional controls and traffic checks guard against future paid actions.
+
+After the fixes, all 10 task unit cases and all 23 task and command browser cases passed in focused runs. The browser run used `E2E_WEB_PORT=5187`. The [full browser run](logs/test-e2e.log) passed all 67 cases on the first attempt at the tested commit using the default port 5173. The runner checks the configured origin and requires that exact port.
 
 ## Shared decisions for review
 

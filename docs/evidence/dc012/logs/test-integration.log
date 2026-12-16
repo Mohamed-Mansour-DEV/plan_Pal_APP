@@ -5,14 +5,14 @@ $ npm run test:integration
 
 .env not found. Continuing without it.
 
- RUN  v5.1.0 <project>
+ RUN  v5.1.0 <workspace>
 
 
  Test Files  13 passed (13)
       Tests  319 passed (319)
-   Start at  03:55:10
-   Duration  41.00s (tests 84%, import 14%, transform 1%)
+   Start at  04:26:41
+   Duration  23.86s (tests 78%, import 19%, transform 2%, worker 1%)
 
-    Isolate  13 workers spawned · ~228ms startup each (spawn + environment, per file)
-             at least ~2.73s faster with isolate: false — reuses workers across files instead of one per file
+    Isolate  13 workers spawned · ~206ms startup each (spawn + environment, per file)
+             at least ~2.47s faster with isolate: false — reuses workers across files instead of one per file
 Exit: 0

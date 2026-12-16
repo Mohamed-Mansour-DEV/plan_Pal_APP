@@ -5,11 +5,11 @@ $ npm run test:classification:db
 
 .env not found. Continuing without it.
 
- RUN  v5.1.0 <project>
+ RUN  v5.1.0 <workspace>
 
 
  Test Files  1 passed (1)
       Tests  23 passed (23)
-   Start at  03:56:12
-   Duration  54.68s (tests 99%, import 1%)
+   Start at  04:27:27
+   Duration  65.56s (tests 99%, import 1%)
 Exit: 0

@@ -20,14 +20,14 @@ $ npm test
 > vitest run
 
 
- RUN  v5.1.0 <project>
+ RUN  v5.1.0 <workspace>
 
 
  Test Files  35 passed | 1 skipped (36)
-      Tests  646 passed | 3 skipped (649)
-   Start at  03:53:19
-   Duration  19.74s (tests 61%, import 35%, transform 3%, worker 1%)
+      Tests  650 passed | 3 skipped (653)
+   Start at  04:24:40
+   Duration  17.66s (tests 61%, import 34%, transform 4%, worker 2%)
 
-    Isolate  36 workers spawned · ~125ms startup each (spawn + environment, per file)
-             at least ~4.37s faster with isolate: false — reuses workers across files instead of one per file
+    Isolate  36 workers spawned · ~128ms startup each (spawn + environment, per file)
+             at least ~4.49s faster with isolate: false — reuses workers across files instead of one per file
 Exit: 0
