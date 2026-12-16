@@ -12,10 +12,13 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "test": "jest --ci",
+    "test": "jest --ci && npm run test:release",
     "export:check": "expo export --platform ios --platform android --output-dir dist --clear",
     "deps:check": "expo install --check",
-    "verify:native": "node scripts/verify-native-build.mjs"
+    "verify:native": "node scripts/verify-native-build.mjs",
+    "test:release": "node --test \"scripts/__tests__/*.test.mjs\"",
+    "release:build": "node scripts/release-build.mjs",
+    "release:manifest": "node scripts/release-manifest.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "58.0.19",

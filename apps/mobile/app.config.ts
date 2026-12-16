@@ -87,7 +87,42 @@ export const ANDROID_BLOCKED_PERMISSIONS = [
   'android.permission.WRITE_EXTERNAL_STORAGE',
 ];
 
+/**
+ * DC-042 release guard. Preview and production builds are signed with the owner's credentials and
+ * must carry the owner's store identifiers, never the development defaults above. The values come
+ * from the EAS environment for the profile (see docs/runbooks/mobile-release-builds.md). The commit
+ * that EAS built is embedded so a binary can be traced back to source.
+ */
+export const RELEASE_VARIANTS = ['preview', 'production'] as const;
+export type ReleaseVariant = (typeof RELEASE_VARIANTS)[number];
+const IOS_BUNDLE_ID = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+const ANDROID_PACKAGE = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
+
+export function releaseSettings(): { variant: ReleaseVariant; commit: string | null } | undefined {
+  const variant = optionalEnv('APP_VARIANT');
+  if (!variant || variant === 'development') return undefined;
+  if (!(RELEASE_VARIANTS as readonly string[]).includes(variant)) {
+    throw new Error(`APP_VARIANT must be development, preview or production, not "${variant}".`);
+  }
+  const required = ['PLAN_PAL_IOS_BUNDLE_ID', 'PLAN_PAL_ANDROID_PACKAGE', 'PLAN_PAL_EAS_PROJECT_ID'];
+  const missing = required.filter((name) => !optionalEnv(name));
+  if (missing.length) {
+    throw new Error(`A ${variant} build needs the owner's ${missing.join(', ')}. Set them in the EAS environment for this profile.`);
+  }
+  const ios = optionalEnv('PLAN_PAL_IOS_BUNDLE_ID') as string;
+  const android = optionalEnv('PLAN_PAL_ANDROID_PACKAGE') as string;
+  if (ios === DEV_IOS_BUNDLE_ID || android === DEV_ANDROID_PACKAGE) {
+    throw new Error(`A ${variant} build cannot use the development identifier ${DEV_IOS_BUNDLE_ID}.`);
+  }
+  if (!IOS_BUNDLE_ID.test(ios)) throw new Error('PLAN_PAL_IOS_BUNDLE_ID must be a reverse-DNS bundle ID, such as com.example.planpal.');
+  if (!ANDROID_PACKAGE.test(android)) throw new Error('PLAN_PAL_ANDROID_PACKAGE must be a Java package name, such as com.example.planpal.');
+  const commit = optionalEnv('EAS_BUILD_GIT_COMMIT_HASH') ?? optionalEnv('PLAN_PAL_GIT_COMMIT') ?? null;
+  if (commit && !/^[0-9a-f]{40}$/.test(commit)) throw new Error('The build commit must be a full 40-character git hash.');
+  return { variant: variant as ReleaseVariant, commit };
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => {
+  const release = releaseSettings();
   const easProjectId = optionalEnv('PLAN_PAL_EAS_PROJECT_ID');
   const domain = linkDomain();
   const identity = identityExtra(domain);
@@ -140,6 +175,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     extra: {
       ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
       ...(identity ? { identity } : {}),
+      ...(release ? { release } : {}),
     },
   };
 };
