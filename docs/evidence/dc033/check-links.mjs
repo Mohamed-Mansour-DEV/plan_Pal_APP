@@ -11,7 +11,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const files = ['docs/report/final-report.md', 'docs/report/presentation.md', 'docs/report/evidence-index.md'];
+const defaults = ['docs/report/final-report.md', 'docs/report/presentation.md', 'docs/report/evidence-index.md'];
+const files = process.argv.length > 2 ? process.argv.slice(2) : defaults; // other files may be passed as arguments
 const repoUrl = 'https://github.com/Project-SENG/plan_Pal_APP/';
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 const allLog = git('log', '--all', '--format=%s%n%b');
@@ -58,7 +59,7 @@ for (const file of files) {
 // [E…] references must be defined in the index
 const index = readFileSync('docs/report/evidence-index.md', 'utf8');
 const defined = new Set([...index.matchAll(/^\| (E\d+\.\d+) \|/gm)].map((m) => m[1]).concat(['E2', 'E5']));
-for (const file of files.slice(0, 2)) {
+for (const file of files === defaults ? files.slice(0, 2) : []) {
   for (const [, id] of readFileSync(file, 'utf8').matchAll(/\[?(E\d+(?:\.\d+)?)\]/g)) {
     checked++;
     if (!defined.has(id)) failures.push(`${file}: evidence ${id} not defined in the index`);
