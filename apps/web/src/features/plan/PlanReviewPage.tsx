@@ -223,6 +223,7 @@ export function PlanReviewPage() {
   return (
     <div className="sh-page plan-page">
       {head}
+      {planId != null && !incoming && <Banner kind="info">This plan preview is no longer available. Generate it again.</Banner>}
       <form className="sh-card plan-options" onSubmit={submit} aria-label="Plan options">
         <h2>Build a plan</h2>
         <p className="plan-empty">Plan Pal proposes times for your open tasks inside your availability. You review every change before anything is saved.</p>

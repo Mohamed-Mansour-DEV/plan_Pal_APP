@@ -22,7 +22,7 @@ type Step =
 function Page({ children }: { children: ReactNode }) {
   return (
     <div className="sh-page vc-page">
-      <div className="sh-page-head"><h1 tabIndex={-1}>Voice capture</h1></div>
+      <div className="sh-page-head"><h1 tabIndex={-1}>Type or speak a command</h1></div>
       {children}
     </div>
   );

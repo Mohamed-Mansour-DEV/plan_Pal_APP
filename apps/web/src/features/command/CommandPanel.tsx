@@ -75,6 +75,7 @@ export function CommandPanel({ text, setText, spoken, focusInput, reset, recorde
       if (operation === 'confirm') {
         const result = answer as { kind: string; value?: { title?: string } };
         if (result.kind === 'plan' && isProposal(result.value)) {
+          cache.setQueryDefaults([owner, 'command-plan'], { gcTime: Infinity });
           cache.setQueryData([owner, 'command-plan', result.value.id], { proposal: result.value, payload: draft?.payload });
           setProposal(result.value.id);
           setDone('Plan ready for review');
@@ -113,8 +114,12 @@ export function CommandPanel({ text, setText, spoken, focusInput, reset, recorde
       if (signal.aborted) return;
       const rejected = reason instanceof ApiError && reason.status < 500;
       if (operation === 'confirm') setUncertain(!rejected);
+      if (operation === 'patch' && rejected && reason.status === 409 && reason.code === 'VERSION_CONFLICT') {
+        setError('This preview changed or expired. Copy your edits, then choose Edit command to start a new preview.');
+        return;
+      }
       setError(rejected && reason.detail ? reason.detail : operation === 'confirm'
-        ? 'Could not verify the result. Retry confirmation to check the same action.'
+        ? 'The action may already be saved. Retry confirmation to check the same action.'
         : reason instanceof ApiError && reason.detail || 'Could not load the preview. Check your connection and try again.');
     } finally {
       if (pending.current === controller) { pending.current = null; setBusy(''); }
@@ -164,7 +169,7 @@ export function CommandPanel({ text, setText, spoken, focusInput, reset, recorde
         <p className="vc-hint" data-testid="voice-next-step">Nothing has been saved. Paid command preview sends your text, time zone and reference time to OpenAI. Abuse monitoring logs may be kept for up to 30 days.</p>
       </> : <>
         <p className="vc-hint">Command · {text}</p><p>Times shown in {review.zone}</p>
-        <fieldset className="cmd-options" key={draft.version} disabled={!!busy || uncertain} onChange={() => setDirty(true)}>
+        <fieldset className="cmd-options" key={draft.version} disabled={!!busy || uncertain} onChange={() => { setDirty(true); setError(''); }}>
           <ReviewFields review={review} selected={selected} choose={choose} />
         </fieldset>
       </>}
@@ -172,6 +177,7 @@ export function CommandPanel({ text, setText, spoken, focusInput, reset, recorde
         <button type="submit" className="pp-btn pp-btn--primary" disabled={!!busy || !text.trim()}>
           {editing ? 'Preview command' : needsPatch ? 'Review changes' : uncertain && !busy ? 'Retry confirmation' : 'Confirm'}
         </button>
+        {uncertain && !busy && <button type="button" className="pp-btn" onClick={cancel}>Leave without checking</button>}
         {!editing && !busy && !uncertain && <button type="button" className="pp-btn" onClick={() => {
           clear(); requestAnimationFrame(() => input.current?.focus());
         }}>Edit command</button>}

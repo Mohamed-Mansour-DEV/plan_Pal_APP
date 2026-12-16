@@ -21,12 +21,17 @@ test.beforeAll(async () => {
     });
   });
   await new Promise<void>(resolve => provider.listen(0, '127.0.0.1', resolve));
-  stack = await startLiveStack('dc023', { env: owner => ({
+  stack = await commandStack();
+});
+
+function commandStack() {
+  return startLiveStack('dc023', { env: owner => ({
     COMMANDS_ENABLED: 'true', COMMANDS_ALLOWED_OWNERS: owner, TRANSCRIPTION_ENABLED: 'true', TRANSCRIPTION_ALLOWED_OWNERS: owner,
     OPENAI_BASE_URL: 'http://127.0.0.1:' + (provider.address() as AddressInfo).port + '/v1',
     OPENAI_MODEL_ID: 'fixture', OPENAI_TRANSCRIPTION_MODEL_ID: 'gpt-transcribe', OPENAI_API_KEY: 'local-fixture',
   }) });
-});
+}
+
 test.afterAll(async () => {
   await stack?.stop();
   await new Promise(resolve => provider.close(resolve));
@@ -88,8 +93,8 @@ test('390px schedule saves edited profile-local times', async ({ page }) => {
   const day = addDays(localDate(Date.now(), TIMEZONE), 1);
   await stack.call('POST', '/tasks', { title: 'Prepare slides', duration_minutes: 30 });
   await stack.call('POST', '/availability', { start_at: instant(day, '09:00'), end_at: instant(day, '12:00') });
-  model = interpretation({ intent: 'schedule', target: { title_phrase: 'Prepare slides' }, when: 'tomorrow at 09:00' });
-  await preview(page, 'Schedule Prepare slides tomorrow at 09:00');
+  model = interpretation({ intent: 'schedule', target: { title_phrase: 'Prepare slides' }, when: day + ' at 09:00' });
+  await preview(page, 'Schedule Prepare slides ' + day + ' at 09:00');
   await expect(page.getByLabel('Start', { exact: true })).toHaveValue(day + 'T09:00');
   await page.getByLabel('Start', { exact: true }).fill(day + 'T10:00');
   await page.getByLabel('End', { exact: true }).fill(day + 'T10:30');
@@ -135,6 +140,7 @@ test('keyboard selects one duplicate and confirms only that task', async ({ page
   await page.keyboard.type('Complete Proofread');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('radio')).toHaveCount(2);
+  await expect(page.getByRole('radio').first()).toHaveCSS('border-radius', '50%');
   await shots(page, 'clarification');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Space');
@@ -184,13 +190,28 @@ test('spoken transcript can be corrected before preview and discarded', async ({
 });
 
 test('plan opens the generated proposal with no automatic apply', async ({ page }) => {
+  await page.clock.install();
+  model = interpretation({ intent: 'generate_plan', plan: { range: 'next_week' } });
+  await preview(page, 'Plan next week');
+  await button(page, 'Confirm').click();
+  const link = page.getByRole('link', { name: 'Review plan' });
+  await expect(link).toBeVisible();
+  await page.clock.fastForward('06:00');
+  await link.click();
+  await expect(page.getByRole('heading', { name: /Proposed changes/ })).toBeVisible();
+  expect(await stack.query('SELECT id FROM plan_proposals')).toHaveLength(1);
+  expect(await stack.query("SELECT id FROM schedule_blocks WHERE source='auto'")).toEqual([]);
+});
+
+test('reload explains the missing command plan and offers generation', async ({ page }) => {
   model = interpretation({ intent: 'generate_plan', plan: { range: 'next_week' } });
   await preview(page, 'Plan next week');
   await button(page, 'Confirm').click();
   await page.getByRole('link', { name: 'Review plan' }).click();
   await expect(page.getByRole('heading', { name: /Proposed changes/ })).toBeVisible();
-  expect(await stack.query('SELECT id FROM plan_proposals')).toHaveLength(1);
-  expect(await stack.query("SELECT id FROM schedule_blocks WHERE source='auto'")).toEqual([]);
+  await page.reload();
+  await expect(page.getByText('This plan preview is no longer available. Generate it again.')).toBeVisible();
+  await expect(button(page, 'Generate plan')).toBeEnabled();
 });
 
 test('cancel aborts a pending interpretation and ignores the late answer', async ({ page }) => {
@@ -219,4 +240,102 @@ test('unresolved intent keeps editable text and requires another preview', async
   model = interpretation({ intent: 'create_task', changes: { title: 'Review agenda' } });
   await preview(page, 'Add Review agenda');
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Review agenda');
+});
+
+test.describe('command recovery', () => {
+  // Use a fresh owner and API instance to stay within the rolling interpretation limit.
+  test.beforeAll(async () => {
+    await stack.stop();
+    stack = await commandStack();
+  });
+
+  test('a valid interpretation delivered after cancel leaves the command editor empty', async ({ page }) => {
+    model = interpretation({ intent: 'create_task', changes: { title: 'Late draft' } });
+    const confirms: string[] = [];
+    page.on('request', r => { if (r.url().endsWith('/confirm')) confirms.push(r.url()); });
+    // Delay delivery after the real response is parsed, beyond the reach of transport abort.
+    await page.evaluate(() => {
+      const json = Response.prototype.json;
+      Response.prototype.json = async function () {
+        const data = await json.call(this);
+        if (this.url.endsWith('/commands/interpret')) {
+          document.body.dataset.draft = data.payload.title;
+          await new Promise(resolve => window.addEventListener('release-draft', resolve, { once: true }));
+        }
+        return data;
+      };
+    });
+    await preview(page, 'Add Late draft');
+    await expect(page.locator('body')).toHaveAttribute('data-draft', 'Late draft');
+    await button(page, 'Cancel').click();
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('release-draft'));
+      return new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+    await expect(command(page)).toHaveValue('');
+    await expect(page.getByRole('heading', { name: 'Create task' })).toHaveCount(0);
+    await expect(button(page, 'Confirm')).toHaveCount(0);
+    expect(confirms).toEqual([]);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Type or speak a command');
+  });
+
+  test('rejected late schedule confirms with a fresh key after acknowledgment and PATCH', async ({ page }) => {
+    const day = addDays(localDate(Date.now(), TIMEZONE), 3);
+    await stack.call('POST', '/tasks', { title: 'Pack samples', duration_minutes: 30, due_at: instant(day, '09:15') });
+    await stack.call('POST', '/availability', { start_at: instant(day, '09:00'), end_at: instant(day, '12:00') });
+    model = interpretation({ intent: 'schedule', target: { title_phrase: 'Pack samples' }, when: day + ' at 09:00' });
+    const keys: string[] = [];
+    page.on('request', r => { if (r.url().endsWith('/confirm')) keys.push(r.postDataJSON().idempotency_key); });
+    await preview(page, 'Schedule Pack samples ' + day + ' at 09:00');
+    await button(page, 'Review changes').click();
+    await button(page, 'Confirm').click();
+    await expect(page.getByRole('alert')).toContainText('deadline');
+    await page.getByRole('checkbox', { name: /Allow finishing/ }).check();
+    await expect.soft(page.getByRole('alert')).toHaveCount(0, { timeout: 1000 });
+    const patch = page.waitForRequest(r => r.method() === 'PATCH' && r.url().includes('/commands/'));
+    await button(page, 'Review changes').click();
+    expect((await patch).postDataJSON().edited_payload.late_acknowledged).toBe(true);
+    await button(page, 'Confirm').click();
+    await expect(page.getByText('Schedule updated')).toBeVisible();
+    expect(keys).toEqual([expect.any(String), expect.any(String)]);
+    expect(keys[1]).not.toBe(keys[0]);
+    expect(await stack.query('SELECT id FROM schedule_blocks WHERE start_at = $1', [instant(day, '09:00')])).toHaveLength(1);
+  });
+
+  test('a competing PATCH keeps edits and explains how to recover from a stale version', async ({ page }) => {
+    model = interpretation({ intent: 'create_task', changes: { title: 'Weekly report' } });
+    await preview(page, 'Add Weekly report');
+    const title = page.getByLabel('Title', { exact: true });
+    await title.fill('My edited report');
+    await page.route('**/commands/*', async route => {
+      const request = route.request();
+      const body = request.postDataJSON();
+      body.edited_payload.title = 'Concurrent edit';
+      await stack.call('PATCH', new URL(request.url()).pathname.slice(7), body);
+      await route.fallback();
+    }, { times: 1 });
+    const response = page.waitForResponse(r => r.request().method() === 'PATCH');
+    await button(page, 'Review changes').click();
+    expect((await response).status()).toBe(409);
+    await expect(title).toHaveValue('My edited report');
+    await expect(page.getByRole('alert')).toContainText('Edit command');
+    await button(page, 'Edit command').click();
+    await expect(command(page)).toHaveValue('Add Weekly report');
+    await preview(page, 'Add Weekly report');
+    await expect(button(page, 'Confirm')).toBeEnabled();
+  });
+
+  test('leave without checking clears uncertainty without another confirm', async ({ page }) => {
+    model = interpretation({ intent: 'create_task', changes: { title: 'Check invoice' } });
+    let attempts = 0;
+    await page.route('**/commands/*/confirm', route => { attempts++; return route.abort(); });
+    await preview(page, 'Add Check invoice');
+    await button(page, 'Confirm').click();
+    await expect(page.getByRole('alert')).toContainText('may already be saved');
+    await button(page, 'Leave without checking').click();
+    await expect(command(page)).toBeFocused();
+    await expect(command(page)).toHaveValue('');
+    await expect(button(page, 'Retry confirmation')).toHaveCount(0);
+    expect(attempts).toBe(1);
+  });
 });
