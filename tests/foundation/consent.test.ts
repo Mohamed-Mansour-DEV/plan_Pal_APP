@@ -3,6 +3,7 @@
  * happens before anything is read or sent, that a failing consent lookup sends nothing, and that the
  * web, native and API notices share one version and one text.
  */
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../apps/api/src/app.js';
 import type { DatabaseDependency } from '../../apps/api/src/database.js';
@@ -13,7 +14,6 @@ import type { InterpreterProvider } from '../../apps/api/src/modules/commands/pr
 import type { TranscriptionProvider } from '../../apps/api/src/modules/transcription/provider.js';
 import { MAX_UPLOAD_BYTES } from '../../apps/api/src/modules/transcription/wav.js';
 import * as web from '../../apps/web/src/features/consent/disclosure.js';
-import * as native from '../../apps/mobile/src/features/consent/disclosure.js';
 import { multipart, wav } from '../fixtures/security/audio.js';
 
 const PAID = '11111111-1111-4111-8111-111111111111';
@@ -113,8 +113,10 @@ describe('DC-041 consent enforcement before provider transmission', () => {
 describe('DC-041 one notice', () => {
   it('web, native and API use the same notice version and text', () => {
     expect(web.AI_SHARING_DOCUMENT_VERSION).toBe(AI_SHARING_DOCUMENT_VERSION);
-    expect(native.AI_SHARING_DOCUMENT_VERSION).toBe(AI_SHARING_DOCUMENT_VERSION);
-    expect(native.AI_DISCLOSURE).toEqual(web.AI_DISCLOSURE);
+    // The native file is compared as text: importing it here would load the Expo tsconfig, which the
+    // root CI job does not install. Only the header comment may differ between the two files.
+    const body = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/^\/\*\*[\s\S]*?\*\/\r?\n/, '');
+    expect(body('../../apps/mobile/src/features/consent/disclosure.ts')).toBe(body('../../apps/web/src/features/consent/disclosure.ts'));
   });
 
   it('names every transmission the server makes and keeps the microphone separate', () => {
