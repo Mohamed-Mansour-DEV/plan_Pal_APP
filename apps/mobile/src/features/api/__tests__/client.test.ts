@@ -119,13 +119,50 @@ describe('planner calls', () => {
   });
 });
 
+describe('command calls', () => {
+  const draft = { id: 'c1', version: 1, intent: 'create_task', payload: { title: 'Pay rent' }, candidates: [], clarification_questions: [], expires_at: '2026-12-17T00:00:00Z' };
+
+  it('interprets text with the device timezone', async () => {
+    const { calls, api } = recorder(draft);
+    const got = await api.interpretCommand('Add pay rent', 'Europe/Istanbul');
+    expect(got.intent).toBe('create_task');
+    expect(calls[0]?.path).toBe('/api/v1/commands/interpret');
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ text: 'Add pay rent', timezone_hint: 'Europe/Istanbul' });
+  });
+
+  it('patches with the draft version and confirms with a key', async () => {
+    const patch = recorder({ ...draft, version: 2 });
+    const patched = await patch.api.patchCommand(draft as never, { selected_task_id: 'x' });
+    expect(patched.version).toBe(2);
+    expect(JSON.parse(String(patch.calls[0]?.init?.body))).toEqual({ expected_version: 1, selected_task_id: 'x' });
+
+    const confirm = recorder({ kind: 'unscheduled', task_id: 't' });
+    const result = await confirm.api.confirmCommand(draft as never, 'key-123456789012');
+    expect(result.kind).toBe('unscheduled');
+    expect(confirm.calls[0]?.path).toBe('/api/v1/commands/c1/confirm');
+    expect(JSON.parse(String(confirm.calls[0]?.init?.body))).toEqual({ expected_version: 1, idempotency_key: 'key-123456789012' });
+  });
+
+  it('treats a draft with no payload as needing clarification', async () => {
+    const { api } = recorder({ ...draft, intent: null, payload: null, clarification_questions: [{ id: 'q', question: 'What?' }] });
+    const got = await api.interpretCommand('hmm', 'UTC');
+    expect(got.payload).toBeNull();
+    expect(got.clarification_questions).toHaveLength(1);
+  });
+
+  it('rejects a response that is not a draft', async () => {
+    const { api } = recorder({ ok: true });
+    await expect(api.interpretCommand('x', 'UTC')).rejects.toBeInstanceOf(UnexpectedResponseError);
+  });
+});
+
 describe('error text', () => {
   it('explains a version conflict in plain words', () => {
     expect(describeError(new ApiError('conflict', 409, 'VERSION_CONFLICT', null))).toMatch(/changed somewhere else/);
   });
 
-  it('tells the user to make a new plan when it is stale', () => {
-    expect(describeError(new ApiError('stale', 409, 'STALE_PROPOSAL', null))).toMatch(/Create a new plan/);
+  it('tells the user to start again when a suggestion is stale', () => {
+    expect(describeError(new ApiError('stale', 409, 'STALE_PROPOSAL', null))).toMatch(/Start again/);
   });
 
   it('explains a missing connection', () => {
