@@ -1,7 +1,7 @@
 name: planpal-staging
 
 x-app: &app
-  image: planpal-api:${IMAGE_TAG:-local}
+  image: planpal-api:${IMAGE_TAG:?}
   environment:
     NODE_ENV: production
     API_HOST: 0.0.0.0
@@ -57,7 +57,7 @@ services:
       retries: 6
 
   web:
-    image: planpal-web:${IMAGE_TAG:-local}
+    image: planpal-web:${IMAGE_TAG:?}
     build:
       context: .
       target: web

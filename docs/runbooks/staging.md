@@ -19,13 +19,15 @@ Status: NOT DEPLOYED. No staging URL exists yet. Production promotion is done by
 
 ## 3. Deploy
     git fetch --tags && git checkout <tag>
-    export IMAGE_TAG=$(git rev-parse --short HEAD)
+    sed -i '/^IMAGE_TAG=/d' .env.staging
+    printf '\nIMAGE_TAG=%s\n' "$(git rev-parse --short HEAD)" >> .env.staging
     dc() { docker compose -f compose.staging.yaml --env-file .env.staging "$@"; }
     dc build
     dc up -d
     dc ps
     infra/scripts/smoke.sh https://<domain>
 
+The tag is saved in `.env.staging`, so a new terminal starts the same version. Define `dc` again there.
 `up` applies migrations before the API starts. If it fails: `dc logs migrate api web`.
 Tag candidates first: `git tag -a staging-YYYYMMDD-N -m "staging candidate" && git push origin <tag>`.
 Back up before every upgrade (section 5).
@@ -41,15 +43,22 @@ Add to the server's crontab:
     0 3 * * * cd /path/to/plan_Pal_APP && docker compose -f compose.staging.yaml --env-file .env.staging exec -T api node apps/api/dist/jobs/classification-refresh.js
 
 ## 5. Backup
-    dc run --rm ops /scripts/backup.sh /backups/$(date +%Y%m%d-%H%M%S)
+Run the tools as your own user, so the backup files belong to you:
+
+    mkdir -p -m 700 backups
+    ops() { dc run --rm --user "$(id -u):$(id -g)" ops "$@"; }
+    ops /scripts/backup.sh /backups/$(date +%Y%m%d-%H%M%S)
+
 Backups land in `./backups` (ignored by git). They contain user data: copy them off the server
 to encrypted, restricted storage.
 Not covered: Supabase Auth users (provider backup) and database roles.
 
 ## 6. Restore rehearsal
-    dc run --rm ops /scripts/restore-verify.sh /backups/<folder>
+    ops /scripts/restore-verify.sh /backups/<folder>
     dc --profile ops stop restore-db
 Restores into a throwaway in-memory server, compares row counts and contents per table in `public`.
+It does not compare other schemas, sequence values, roles or permissions. After a real recovery,
+create a test record to confirm new IDs do not collide.
 
 ## 7. Rollback
 Application fault, same database schema: check out the previous tag and repeat section 3.
@@ -59,7 +68,7 @@ Bad migration or data damage (writes after the backup are lost; record the windo
 2. Back up the damaged database (section 5).
 3. Restore into a new database:
 
-       dc run --rm ops -c 'psql "$DATABASE_URL" -c "CREATE DATABASE planpal_restored TEMPLATE template0" &&
+       ops -c 'psql "$DATABASE_URL" -c "CREATE DATABASE planpal_restored TEMPLATE template0" &&
          pg_restore --exit-on-error --no-owner -d "${DATABASE_URL%/*}/planpal_restored" /backups/<folder>/db.dump'
 
 4. Set `POSTGRES_DB=planpal_restored` in `.env.staging`, check out the matching tag, deploy, smoke test.
