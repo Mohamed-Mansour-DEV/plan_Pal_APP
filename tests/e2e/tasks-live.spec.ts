@@ -67,7 +67,7 @@ test('Free manual title-only capture by keyboard never asks for AI', async ({ pa
   await page.keyboard.press('Enter');
   await expect(title).toHaveValue('Library books');
   await title.press('Enter');
-  await expect(row(page, 'Library books')).toContainText('Manual priority');
+  await expect(row(page, 'Library books')).toContainText('Needs clarification');
   const results = page.waitForResponse(r => new URL(r.url()).searchParams.get('q') === 'Library' && r.ok());
   await page.getByPlaceholder('Search tasks').fill('Library');
   await results;

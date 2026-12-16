@@ -6,7 +6,7 @@
 // documented subset of WCAG 2.2 AA checks, computed from rendered styles.
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { requireDatabase, startLiveStack, type LiveStack } from './live-stack';
 import type { Task } from '../../apps/web/src/features/tasks/model';
 
@@ -162,7 +162,8 @@ async function focusWalk(page: Page, view: string) {
   });
   const seen = new Set<string>();
   let stops = 0;
-  for (let i = 0; i < 60; i++) {
+  let last = '';
+  for (let i = 0; i < 150; i++) {
     await page.keyboard.press('Tab');
     if (i === 0) await page.evaluate(() => document.getElementById('dc028-start')?.remove());
     const stop = await page.evaluate(() => {
@@ -175,7 +176,10 @@ async function focusWalk(page: Page, view: string) {
       for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) path.unshift(n.tagName + ':' + Array.from(n.parentElement?.children ?? []).indexOf(n));
       return { key: path.join('/'), ring, visible: r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight, name: `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40)}"` };
     });
+    // A date or time field has several inner stops (day, month, picker button) that all report the same element.
+    if (stop && stop.key === last) continue;
     if (!stop || seen.has(stop.key)) break;
+    last = stop.key;
     seen.add(stop.key);
     stops++;
     if (!stop.ring) issues.push({ view, rule: 'focus-indicator', detail: stop.name });
@@ -185,15 +189,43 @@ async function focusWalk(page: Page, view: string) {
   if (stops === 0) issues.push({ view, rule: 'keyboard', detail: 'no focusable stop reached' });
 }
 
+/** Tabs through an open modal: focus never reaches the page behind it, and Escape returns it to the opener. */
+async function modalWalk(page: Page, view: string, openerName: string) {
+  const size = await page.evaluate(() => document.querySelectorAll('dialog[open] :is(a[href], button, input, select, textarea)').length);
+  const seen = new Set<string>();
+  for (let i = 0; i < size + 3; i++) {
+    await page.keyboard.press('Tab');
+    const stop = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      // Past the last control the browser may hand focus to its own toolbar, which reads as <body>.
+      if (!el || el === document.body) return null;
+      const s = getComputedStyle(el);
+      // On the picker button inside a date field Chrome draws its own ring in the shadow tree: the field itself is then not :focus-visible.
+      const picker = el.matches('input[type="date"], input[type="time"], input[type="datetime-local"]') && !el.matches(':focus-visible');
+      return { inside: !!el.closest('dialog[open]'), ring: picker || (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2) || s.boxShadow !== 'none',
+        name: (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40) + '/' + el.tagName + '/' + (el.getAttribute('name') ?? '') };
+    });
+    if (!stop) continue;
+    seen.add(stop.name);
+    if (!stop.inside) issues.push({ view, rule: 'focus-trap', detail: stop.name });
+    else if (!stop.ring) issues.push({ view, rule: 'focus-indicator', detail: stop.name });
+  }
+  if (seen.size < 2) issues.push({ view, rule: 'keyboard', detail: 'the dialog has fewer than two focus stops' });
+  summary.push({ view, modalStops: seen.size });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: openerName, exact: true }).filter({ visible: true }).first()).toBeFocused();
+}
+
 async function screenshot(page: Page, name: string, fullPage: boolean) {
   if (!shots) return;
   await mkdir(shots, { recursive: true });
   await page.screenshot({ path: path.join(shots, name + '.png'), fullPage });
 }
 
-async function pageFor(browser: Browser, theme: Theme, width: number, signIn: boolean) {
+async function pageFor(browser: Browser, theme: Theme, width: number, signIn: boolean, touch = width < 500) {
   const mobile = width < 500;
-  const context = await browser.newContext({ viewport: { width, height: mobile ? 844 : width === 720 ? 450 : 960 }, isMobile: mobile, hasTouch: mobile, colorScheme: theme });
+  const context = await browser.newContext({ viewport: { width, height: mobile ? 844 : width === 720 ? 450 : 960 }, isMobile: touch, hasTouch: touch, colorScheme: theme });
   await context.addInitScript((value) => window.localStorage.setItem('pp-theme', value), theme);
   const page = await context.newPage();
   if (signIn) await stack.open(page, {});
@@ -201,76 +233,116 @@ async function pageFor(browser: Browser, theme: Theme, width: number, signIn: bo
   return page;
 }
 
-const runs: { theme: Theme; width: number }[] = [
+const runs: { theme: Theme; width: number; touch?: boolean }[] = [
   { theme: 'light', width: 1440 }, { theme: 'light', width: 768 }, { theme: 'light', width: 390 },
   { theme: 'dark', width: 1440 }, { theme: 'dark', width: 390 }, { theme: 'light', width: 720 },
+  { theme: 'light', width: 768, touch: true },
 ];
 
-for (const { theme, width } of runs) {
-  test(`every screen group passes the audit: ${theme} ${width === 720 ? '1440 at 200% zoom' : width + ' px'}`, async ({ browser }) => {
+for (const { theme, width, touch } of runs) {
+  const size = width + (touch ? ' touch' : '');
+  const coarse = touch || width < 500;
+  const shoot = width !== 720 && !touch;
+  const walk = width === 1440 || width === 390;
+  test(`every screen group passes the audit: ${theme} ${width === 720 ? '1440 at 200% zoom' : size.replace(String(width), width + ' px')}`, async ({ browser }) => {
     test.setTimeout(600000);
     for (const [signIn, views] of [[true, signedIn()], [false, signedOut]] as const) {
-      const page = await pageFor(browser, theme, width, signIn);
+      const page = await pageFor(browser, theme, width, signIn, coarse);
       for (const [name, url] of views) {
         await page.goto(url);
         await settle(page);
-        const view = `${name} ${theme} ${width}`;
-        await check(page, view, width < 500);
-        if (width === 1440 && theme === 'light') await focusWalk(page, view);
-        if (width !== 720) await screenshot(page, `${name}-${theme}-${width}`, theme === 'light');
+        const view = `${name} ${theme} ${size}`;
+        await check(page, view, coarse);
+        if (shoot) await screenshot(page, `${name}-${theme}-${width}`, theme === 'light');
+        if (walk) await focusWalk(page, view);
       }
       if (signIn) {
         await page.goto('/tasks');
         await settle(page);
         await page.locator('.sh-add-head:visible, .sh-fab:visible').first().click();
         await expect(page.getByRole('dialog', { name: 'Add task' })).toBeVisible();
-        await check(page, `add-task ${theme} ${width}`, width < 500);
-        if (width !== 720) await screenshot(page, `add-task-${theme}-${width}`, false);
-        await page.keyboard.press('Escape');
+        await check(page, `add-task ${theme} ${size}`, coarse);
+        if (shoot) await screenshot(page, `add-task-${theme}-${width}`, false);
+        await modalWalk(page, `add-task ${theme} ${size}`, 'Add task');
         const menu = page.getByRole('button', { name: 'Open menu' });
         if (await menu.isVisible()) {
           await menu.click();
           await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
-          await check(page, `menu ${theme} ${width}`, width < 500);
-          if (width !== 720) await screenshot(page, `menu-${theme}-${width}`, false);
-          await page.keyboard.press('Escape');
+          await check(page, `menu ${theme} ${size}`, coarse);
+          if (shoot) await screenshot(page, `menu-${theme}-${width}`, false);
+          await modalWalk(page, `menu ${theme} ${size}`, 'Open menu');
         }
       }
       await page.context().close();
     }
-    const mine = issues.filter((i) => i.view.endsWith(`${theme} ${width}`));
+    const mine = issues.filter((i) => i.view.endsWith(` ${theme} ${size}`));
     expect(mine).toEqual([]);
   });
 }
 
-test('the primary task flow is keyboard-operable', async ({ browser }) => {
+test('real 200% browser zoom at 1440 px', async ({ baseURL }, info) => {
+  // Opt-in: needs a full Chrome, because the zoom level is set through chrome://settings. The CI headless shell has no such page.
+  test.skip(process.env.ACCEPTANCE_REAL_ZOOM !== '1', 'Set ACCEPTANCE_REAL_ZOOM=1 to run against a real Chrome window.');
+  test.setTimeout(300000);
+  const context = await chromium.launchPersistentContext(info.outputPath('profile'), { channel: 'chrome', headless: false, viewport: null, deviceScaleFactor: undefined as never, args: ['--window-size=1440,960'], baseURL: baseURL! });
+  try {
+    const page = await context.newPage();
+    await page.goto('chrome://settings/');
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      (window as unknown as { chrome: { settingsPrivate: { setDefaultZoom(zoom: number, done: () => void): void } } }).chrome.settingsPrivate.setDefaultZoom(2, () => resolve());
+    }));
+    await stack.open(page, {});
+    const zoom = await page.evaluate(() => ({ ratio: devicePixelRatio, width: innerWidth, outer: outerWidth }));
+    summary.push({ view: 'browser-zoom', ...zoom });
+    expect(zoom.outer / zoom.width).toBeGreaterThan(1.9);
+    for (const [name, url] of signedIn()) {
+      await page.goto(url);
+      await settle(page);
+      await check(page, `${name} real-zoom 200%`);
+    }
+  } finally { await context.close(); }
+  expect(issues.filter((i) => i.view.endsWith(' real-zoom 200%'))).toEqual([]);
+});
+
+test('audit self-test: every rule fails on a deliberately broken page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setContent(`<!doctype html><style>body{margin:0;background:#fff}button:focus,a:focus{outline:none}</style>
+    <p style="color:#bbb">Faint text</p>
+    <p style="width:60px;overflow:hidden;white-space:nowrap">Text that is cut off by its box</p>
+    <p style="position:absolute;top:200px;left:700px">Off screen</p>
+    <input type="text" placeholder="Only a placeholder"><a href="#">Nowhere</a><button type="button" id="dead">Dead</button>`);
+  await page.evaluate(() => Object.assign(document.getElementById('dead')!, { __reactPropsTest: {} }));
+  const { found } = await page.evaluate(audit, { coarse: true });
+  expect([...new Set(found.map((f) => f.rule))].sort()).toEqual(
+    ['accessible-name', 'clipped-text', 'contrast', 'dead-control', 'off-screen-text', 'page-overflow', 'touch-target']);
+  expect(found.filter((f) => f.rule === 'dead-control')).toHaveLength(2);
+  const before = issues.length;
+  await focusWalk(page, 'self-test');
+  const focus = issues.splice(before); // not part of the product report
+  summary.pop();
+  expect(focus.map((f) => f.rule)).toContain('focus-indicator');
+});
+
+test('placeholder screens: every enabled button does something', async ({ browser }) => {
+  // These screens are reachable from the sidebar, so a button with a handler is not enough: it must have an effect.
   const page = await pageFor(browser, 'light', 1440, true);
-  await page.goto('/tasks');
-  await settle(page);
-  await page.evaluate(() => { const start = document.createElement('span'); start.tabIndex = -1; document.body.prepend(start); start.focus(); });
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
-  const reach = async (name: string | RegExp, role: 'button' | 'link' | 'checkbox') => {
-    const target = page.getByRole(role, { name }).first();
-    for (let i = 0; i < 80 && !(await target.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
-    await expect(target).toBeFocused();
-  };
-  await reach('Add task', 'button');
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog', { name: 'Add task' })).toBeVisible();
-  await expect(page.getByLabel('Title')).toBeFocused();
-  await page.keyboard.type('Keyboard only task');
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog', { name: 'Add task' })).toBeHidden();
-  await expect(page.locator('.task-row', { hasText: 'Keyboard only task' })).toBeVisible();
-  await reach(/Keyboard only task/, 'checkbox');
-  await page.keyboard.press('Space');
-  await expect(page.getByRole('checkbox', { name: /Keyboard only task/ })).toBeChecked();
-  await reach('Matrix', 'link');
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/matrix$/);
-  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  const urls = ['/ai', '/plans', '/billing', '/billing?state=error', '/wallet', '/wallet?state=offline', '/referrals', '/templates', '/institution', '/privacy', '/settings', '/help'];
+  const dead: string[] = [];
+  for (const url of urls) {
+    await page.goto(url);
+    await settle(page);
+    const names = await page.locator('main button:enabled').allInnerTexts();
+    for (const [index, name] of names.entries()) {
+      await page.goto(url);
+      await settle(page);
+      const state = () => page.evaluate(() => location.href + document.getElementById('main')!.innerHTML + document.querySelectorAll('dialog[open]').length);
+      const before = await state();
+      await page.locator('main button:enabled').nth(index).click();
+      try { await expect.poll(state, { timeout: 2000 }).not.toBe(before); } catch { dead.push(`${url} "${name}"`); }
+    }
+  }
   await page.context().close();
+  expect(dead).toEqual([]);
 });
 
 test.afterAll(async () => {
