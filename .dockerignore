@@ -6,3 +6,5 @@
 backups
 plan_Pal_APP
 *.zip
+# Terraform plans and state hold secrets; they must never enter an image.
+infra/terraform
