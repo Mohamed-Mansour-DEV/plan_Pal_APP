@@ -202,16 +202,19 @@ describe('adversarial schedules', () => {
     due_at: null, ...patch });
   const block = (task_id, start, end, patch = {}) => ({ id: 'b-' + task_id, owner_id: 'o', version: 1, task_id,
     source: 'auto', locked: false, start_at: at(start), end_at: at(end), ...patch });
+  const withDefaults = patch => ({ from: at('08:00'), to: at('18:00'), now: at('07:00'), gapMinutes: 10, tasks: [],
+    availability: [{ start_at: at('08:00'), end_at: at('18:00') }], blocks: [], replan_task_ids: [], ...patch });
   const run = (patch) => {
-    const input = { from: at('08:00'), to: at('18:00'), now: at('07:00'), gapMinutes: 10, tasks: [],
-      availability: [{ start_at: at('08:00'), end_at: at('18:00') }], blocks: [], replan_task_ids: [], ...patch };
+    const input = withDefaults(patch);
     const output = plan(input);
     assertInvariants(input, output);
     expect(summary(output)).toEqual(reference(input));
     return output;
   };
 
-  it('uses the full window when the gap would only be needed at its boundary', () => {
+  // CURRENT BEHAVIOUR, SHARED DECISION PENDING (handoff, "Shared decisions"): the gap is applied
+  // inside one window only, so tasks in two touching windows can run back to back with no break.
+  it('current behaviour, decision pending: no gap between tasks in two touching windows', () => {
     const output = run({ availability: [{ start_at: at('08:00'), end_at: at('08:30') },
       { start_at: at('08:30'), end_at: at('09:00') }], tasks: [task('a'), task('b')] });
     expect(output.placements.map(p => [p.start_at, p.end_at])).toEqual([
@@ -273,8 +276,11 @@ describe('adversarial schedules', () => {
     expect(output.unplaced).toMatchObject([{ reason: 'no_availability' }]);
   });
 
+  // Fixture format: tests/fixtures/planner/README.md. Microsecond times are BigInt in
+  // memory and decimal strings in JSON, so both sides are compared in JSON form.
+  const jsonSafe = value => JSON.parse(JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? v.toString() : v)));
   it.each(regressions.map(r => [r.name, r]))('regression fixture: %s', (_, fixture) => {
     const output = run(fixture.input);
-    expect(summary(output)).toEqual(fixture.expected === 'reference' ? reference(fixture.input) : fixture.expected);
+    expect(jsonSafe(summary(output))).toEqual(fixture.expected === 'reference' ? jsonSafe(reference(withDefaults(fixture.input))) : fixture.expected);
   });
 });

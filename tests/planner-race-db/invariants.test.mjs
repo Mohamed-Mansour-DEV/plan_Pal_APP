@@ -131,29 +131,45 @@ async function assertSchedule(owner = a, applied = []) {
       AND o.end_at > b.start_at - p.planning_gap_minutes * interval '1 minute'`);
 }
 
-// Hold the owner's profile row lock from a separate connection until `n`
-// requests are queued on it, then release them all at once.
-async function race(n, start) {
+// Hold the owner's profile row lock from a separate connection and queue the
+// requests on it in a FIXED order: each request starts only once the previous one
+// is waiting. PostgreSQL then grants the row lock first-in, first-out, so the
+// requests run in exactly this order after the release. Calling it with each
+// order in turn covers every interleaving deterministically, and lets a test
+// assert the exact outcome of each order instead of "either A or B".
+async function lockWaiters() {
+  const { rows } = await admin.query(`SELECT count(*)::int AS waiting FROM pg_stat_activity
+    WHERE datname=$1 AND wait_event_type='Lock' AND query LIKE '%user_profiles%FOR UPDATE%'`, [databaseName]);
+  return rows[0].waiting;
+}
+async function race(starters) {
   await holder.query('BEGIN');
-  let pending;
+  const pending = [];
   try {
     await holder.query('SELECT 1 FROM user_profiles WHERE owner_id=$1 FOR UPDATE', [a]);
-    pending = Promise.all(start());
-    const deadline = Date.now() + 8000;
-    for (;;) {
-      const { rows } = await admin.query(`SELECT count(*)::int AS waiting FROM pg_stat_activity
-        WHERE datname=$1 AND wait_event_type='Lock' AND query LIKE '%user_profiles%FOR UPDATE%'`, [databaseName]);
-      if (rows[0].waiting === n) break;
-      if (Date.now() > deadline) throw new Error('Expected ' + n + ' owner lock waiters, saw ' + rows[0].waiting);
-      await new Promise(resolve => setTimeout(resolve, 20));
+    for (const start of starters) {
+      pending.push(start());
+      const deadline = Date.now() + 8000;
+      for (;;) {
+        const waiting = await lockWaiters();
+        if (waiting === pending.length) break;
+        if (waiting > pending.length || Date.now() > deadline) {
+          throw new Error('Expected ' + pending.length + ' owner lock waiters in order, saw ' + waiting);
+        }
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
     }
   } finally {
     await holder.query('COMMIT');
   }
-  const responses = await pending;
+  const responses = await Promise.all(pending);
   for (const r of responses) expect(r.statusCode, r.body).toBeLessThan(500);
   return responses;
 }
+// Run a race test once per order: `first` is the request queued first.
+const ORDERS = [['apply first', 'apply'], ['other first', 'other']];
+const ordered = (first, applyStart, otherStart) =>
+  (first === 'apply' ? [applyStart, otherStart] : [otherStart, applyStart]);
 
 // --- generated schedules ---------------------------------------------------------------------
 describe('generated schedules through PostgreSQL', () => {
@@ -250,7 +266,7 @@ describe('race harness across two API instances', () => {
     expect((await sql('SELECT count(*)::int AS n FROM execution_records WHERE owner_id=$1', [a])).rows[0].n).toBe(1);
   }
 
-  it('apply vs manual move into a placement slot: exactly one commits', async () => {
+  it.each(ORDERS)('apply vs manual move into a placement slot (%s): exactly the first commits', async (_, first) => {
     let m, block;
     const { p } = await twoPlacements(async () => {
       m = await task(null);
@@ -258,24 +274,24 @@ describe('race harness across two API instances', () => {
     });
     const version = await scheduleVersion();
     const before = await dump();
-    const [auto, move] = await race(2, () => [apply(p, {}, 0), send(a, 'PATCH', '/schedule/' + block.id, {
+    const [auto, move] = await race(ordered(first, () => apply(p, {}, 0), () => send(a, 'PATCH', '/schedule/' + block.id, {
       expected_version: block.version, expected_schedule_version: version, expected_task_version: m.version,
-      ...slot('08:10', '08:40') }, 1)]);
-    if (auto.statusCode === 200) {
-      expect([move.statusCode, code(move)]).toEqual([409, 'VERSION_CONFLICT']);
+      ...slot('08:10', '08:40') }, 1))).then(r => (first === 'apply' ? r : [r[1], r[0]]));
+    if (first === 'apply') {
+      expect([auto.statusCode, move.statusCode, code(move)]).toEqual([200, 409, 'VERSION_CONFLICT']);
       await expectApplied(p, version);
       expect((await blocks()).find(b => b.id === block.id)).toMatchObject({ start: '12:00', end: '12:30' });
     } else {
-      expect([auto.statusCode, code(auto), move.statusCode]).toEqual([409, 'STALE_PROPOSAL', 200]);
+      expect([move.statusCode, auto.statusCode, code(auto)]).toEqual([200, 409, 'STALE_PROPOSAL']);
       expect((await blocks()).map(b => [b.id, b.start])).toEqual([[block.id, '08:10']]);
       const after = await dump();
       expect(after.execution_records).toEqual(before.execution_records);
       expect(await scheduleVersion()).toBe(version + 1);
     }
-    await assertSchedule(a, auto.statusCode === 200 ? auto.json().blocks.map(b => b.id) : []);
+    await assertSchedule(a, first === 'apply' ? auto.json().blocks.map(b => b.id) : []);
   });
 
-  it('apply vs duration growth of a scheduled task: the loser keeps both original values', async () => {
+  it.each(ORDERS)('apply vs duration growth of a scheduled task (%s): the loser keeps both original values', async (_, first) => {
     await window('08:00', '14:00');
     const m = await task(null);
     const block = await manual(m, '08:00', '08:30');
@@ -283,17 +299,18 @@ describe('race harness across two API instances', () => {
     const p = await propose();
     expect(p.placements.map(x => x.start_at)).toEqual([at('08:40')]);
     const version = await scheduleVersion();
-    const [auto, grow] = await race(2, () => [apply(p, {}, 0),
-      send(a, 'PATCH', '/tasks/' + m.id, { expected_version: m.version, duration_minutes: 60 }, 1)]);
+    const [auto, grow] = await race(ordered(first, () => apply(p, {}, 0),
+      () => send(a, 'PATCH', '/tasks/' + m.id, { expected_version: m.version, duration_minutes: 60 }, 1)))
+      .then(r => (first === 'apply' ? r : [r[1], r[0]]));
     const durations = async () => (await sql('SELECT duration_minutes,version::int AS version FROM tasks WHERE id=$1', [m.id])).rows[0];
-    if (auto.statusCode === 200) {
+    if (first === 'apply') {
       // 08:00-09:00 would overlap the applied 08:40 block: 409 and nothing changes.
-      expect([grow.statusCode, code(grow)]).toEqual([409, 'TIME_CONFLICT']);
+      expect([auto.statusCode, grow.statusCode, code(grow)]).toEqual([200, 409, 'TIME_CONFLICT']);
       expect(await durations()).toEqual({ duration_minutes: 30, version: m.version });
       expect((await blocks()).find(b => b.id === block.id)).toMatchObject({ start: '08:00', end: '08:30', version: 1 });
       await expectApplied(p, version);
     } else {
-      expect([auto.statusCode, code(auto), grow.statusCode]).toEqual([409, 'STALE_PROPOSAL', 200]);
+      expect([grow.statusCode, auto.statusCode, code(auto)]).toEqual([200, 409, 'STALE_PROPOSAL']);
       expect(await durations()).toEqual({ duration_minutes: 60, version: m.version + 1 });
       expect(await blocks()).toMatchObject([{ id: block.id, start: '08:00', end: '09:00', version: 2 }]);
       expect(await scheduleVersion()).toBe(version + 1);
@@ -301,66 +318,77 @@ describe('race harness across two API instances', () => {
     await assertSchedule(a);
   });
 
-  it('apply vs removing the availability window it uses', async () => {
+  it.each(ORDERS)('apply vs removing the availability window it uses (%s)', async (_, first) => {
     const { p } = await twoPlacements();
     const w = (await sql('SELECT id,version::int AS version FROM availability WHERE owner_id=$1', [a])).rows[0];
     const version = await scheduleVersion();
-    const [auto, remove] = await race(2, () => [apply(p, {}, 0),
-      send(a, 'DELETE', '/availability/' + w.id + '?expected_version=' + w.version, undefined, 1)]);
-    if (auto.statusCode === 200) {
-      expect([remove.statusCode, code(remove)]).toEqual([409, 'TIME_CONFLICT']);
+    const [auto, remove] = await race(ordered(first, () => apply(p, {}, 0),
+      () => send(a, 'DELETE', '/availability/' + w.id + '?expected_version=' + w.version, undefined, 1)))
+      .then(r => (first === 'apply' ? r : [r[1], r[0]]));
+    if (first === 'apply') {
+      expect([auto.statusCode, remove.statusCode, code(remove)]).toEqual([200, 409, 'TIME_CONFLICT']);
       await expectApplied(p, version);
     } else {
-      expect([auto.statusCode, code(auto), remove.statusCode]).toEqual([409, 'STALE_PROPOSAL', 204]);
+      expect([remove.statusCode, auto.statusCode, code(auto)]).toEqual([204, 409, 'STALE_PROPOSAL']);
       expect(await blocks()).toEqual([]);
     }
     await assertSchedule(a);
   });
 
-  it('two independently generated proposals: only one batch commits', async () => {
+  it.each(ORDERS)('two independently generated proposals (%s): only the first batch commits', async (_, first) => {
     const { p } = await twoPlacements();
     const q = await propose();
     expect(q.placements).toEqual(p.placements);
     const version = await scheduleVersion();
-    const results = await race(2, () => [apply(p, {}, 0), apply(q, {}, 1)]);
-    expect(results.map(r => r.statusCode).sort()).toEqual([200, 409]);
-    expect(code(results.find(r => r.statusCode === 409))).toBe('STALE_PROPOSAL');
-    await expectApplied(p, version);
+    // "apply" = proposal p queued first; "other" = proposal q queued first.
+    const [rp, rq] = await race(ordered(first, () => apply(p, {}, 0), () => apply(q, {}, 1)))
+      .then(r => (first === 'apply' ? r : [r[1], r[0]]));
+    const [winner, loser, won] = first === 'apply' ? [rp, rq, p] : [rq, rp, q];
+    expect([winner.statusCode, loser.statusCode, code(loser)]).toEqual([200, 409, 'STALE_PROPOSAL']);
+    expect(winner.json().proposal_id).toBe(won.id);
+    await expectApplied(won, version);
     expect(await blocks()).toHaveLength(2);
-    await assertSchedule(a, results.find(r => r.statusCode === 200).json().blocks.map(b => b.id));
+    await assertSchedule(a, winner.json().blocks.map(b => b.id));
   });
 
-  it('apply vs a confirmed schedule command for the same slot', async () => {
+  it.each(ORDERS)('apply vs a confirmed schedule command for the same slot (%s)', async (_, first) => {
     const m = await task(null);
     const { p } = await twoPlacements();
     const version = await scheduleVersion();
     const d = await dbs[1].transaction(client => insertDraft(client, a, { intent: 'schedule', candidates: [],
       clarification_questions: [], payload: { task_id: m.id, expected_task_version: m.version,
         expected_schedule_version: version, ...slot('08:20', '08:50') } }));
-    const [auto, confirm] = await race(2, () => [apply(p, {}, 0),
-      send(a, 'POST', '/commands/' + d.id + '/confirm', { expected_version: d.version, idempotency_key: 'cmd-' + d.id }, 1)]);
-    if (auto.statusCode === 200) {
-      expect([confirm.statusCode, code(confirm)]).toEqual([409, 'VERSION_CONFLICT']);
+    const [auto, confirm] = await race(ordered(first, () => apply(p, {}, 0),
+      () => send(a, 'POST', '/commands/' + d.id + '/confirm', { expected_version: d.version, idempotency_key: 'cmd-' + d.id }, 1)))
+      .then(r => (first === 'apply' ? r : [r[1], r[0]]));
+    if (first === 'apply') {
+      expect([auto.statusCode, confirm.statusCode, code(confirm)]).toEqual([200, 409, 'VERSION_CONFLICT']);
       await expectApplied(p, version);
       // The failed confirmation left its draft for review and wrote no record.
       expect((await sql('SELECT count(*)::int AS n FROM command_drafts WHERE id=$1', [d.id])).rows[0].n).toBe(1);
     } else {
-      expect([auto.statusCode, code(auto), confirm.statusCode]).toEqual([409, 'STALE_PROPOSAL', 200]);
+      expect([confirm.statusCode, auto.statusCode, code(auto)]).toEqual([200, 409, 'STALE_PROPOSAL']);
       expect((await blocks()).map(b => [b.task_id, b.start, b.source])).toEqual([[m.id, '08:20', 'manual']]);
       expect(await scheduleVersion()).toBe(version + 1);
     }
     await assertSchedule(a);
   });
 
-  it('eight-way fan-out of retries and competing keys commits one batch', async () => {
+  it.each(ORDERS)('eight-way fan-out of retries and competing keys (%s) commits one batch', async (_, first) => {
     const { p } = await twoPlacements();
     const version = await scheduleVersion();
-    const results = await race(8, () => Array.from({ length: 8 }, (_, i) =>
-      apply(p, i % 2 ? { idempotency_key: 'other-' + i } : {}, i % 2)));
+    // Four requests share key k-<id> (instance 0); four use their own key (instance 1).
+    const shared = Array.from({ length: 4 }, () => () => apply(p, {}, 0));
+    const competing = Array.from({ length: 4 }, (_, i) => () => apply(p, { idempotency_key: 'other-' + i }, 1));
+    const starters = first === 'apply'
+      ? shared.flatMap((s, i) => [s, competing[i]])
+      : competing.flatMap((c, i) => [c, shared[i]]);
+    const results = await race(starters);
     const ok = results.filter(r => r.statusCode === 200);
     for (const r of results.filter(r => r.statusCode !== 200)) expect([r.statusCode, code(r)]).toEqual([409, 'STALE_PROPOSAL']);
-    // Either the shared key won (its four retries replay one result) or one competing key won alone.
-    expect([1, 4]).toContain(ok.length);
+    // Shared key first: its four requests replay one result. A competing key first: it alone commits.
+    expect(ok.length).toBe(first === 'apply' ? 4 : 1);
+    expect(results[0].statusCode).toBe(200);
     for (const r of ok) expect(r.json()).toEqual(ok[0].json());
     await expectApplied(p, version);
     await assertSchedule(a, ok[0].json().blocks.map(b => b.id));
@@ -556,11 +584,12 @@ describe('expiry, duration changes and retries', () => {
     await assertSchedule(a, result.blocks.map(b => b.id));
   });
 
-  it('a sequential retry after a lost response replays without duplicates on either instance', async () => {
+  it('retries after a lost response, sent concurrently to both instances, replay without duplicates', async () => {
     await window('08:00', '14:00');
     await task(); await task();
     const p = await propose();
     const first = await apply(p, {}, 0);
+    // The three retries run concurrently, which is stricter than one after another.
     const replays = await Promise.all([apply(p, {}, 1), apply(p, {}, 0), apply(p, {}, 1)]);
     for (const r of replays) expect(r.json()).toEqual(first.json());
     expect(await blocks()).toHaveLength(2);
