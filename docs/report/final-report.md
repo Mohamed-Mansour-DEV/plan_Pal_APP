@@ -5,7 +5,9 @@
 **Evidence baseline:**
 - `main` at `72649c3`, 16 December 2026
 - open branches where marked
-- a Jira snapshot taken 16 Dec 2026 22:55 (+03:00): [jira-snapshot.json](../evidence/dc033/jira-snapshot.json)
+- a Jira snapshot taken 17 Dec 2026 00:55 (+03:00): [jira-snapshot.json](../evidence/dc033/jira-snapshot.json)
+- a GitHub pull-request list read 17 Dec 2026 01:00 (+03:00): [pr-list.json](../evidence/dc033/pr-list.json)
+- branch tips at the same time: [baseline-refs.txt](../evidence/dc033/baseline-refs.txt) (this ticket's own branches excluded)
 
 Every claim cites the [evidence index](evidence-index.md) as `[E…]`.
 
@@ -121,34 +123,37 @@ No other sprint plan is recorded. The blueprint asks for each internal sprint to
 
 ### 4.2 Actual progress from repository history [E4.5]
 
+Counts are at snapshot time (17 Dec 2026, 01:00 +03:00) and change as the team pushes.
+
 These figures count commits and merges, not effort.
 
 | ISO week | Dates | Commits, all branches | Changes merged to `main` | Reached `main` | Jira comments |
 |---|---|---:|---:|---|---:|
 | W43 | 19–25 Oct | 1 | 1 | Repository created | 0 |
 | W44 | 26 Oct–1 Nov | 0 | 0 | — | 2 |
-| W45 | 2–8 Nov | 19 | 1 | DC-001 (PR #2) | 8 |
-| W46 | 9–15 Nov | 3 | 0 | DC-003 PR #5 merged to its branch | 3 |
+| W45 | 2–8 Nov | 19 | 1 | DC-001 (PR [#2](https://github.com/Project-SENG/plan_Pal_APP/pull/2)) | 8 |
+| W46 | 9–15 Nov | 3 | 0 | DC-003 PR [#5](https://github.com/Project-SENG/plan_Pal_APP/pull/5) merged to its branch | 3 |
 | W47 | 16–22 Nov | 0 | 0 | — | 0 |
 | W48 | 23–29 Nov | 6 | 0 | — | 3 |
 | W49 | 30 Nov–6 Dec | 27 | 7 | DC-004 to DC-009 | 8 |
 | W50 | 7–13 Dec | 56 | 6 | DC-010, 011, 013 to 016 | 22 |
-| W51 | 14–16 Dec | 155 | 9 | DC-017 to DC-028, DC-030 | 28 |
+| W51 | 14–17 Dec | 167 | 9 | DC-017 to DC-028, DC-030 | 29 |
 
 Observations from these figures only:
 
-- 155 of 267 commits (58%) fall in the last three days.
-- On 16 Dec, nine ticket branches are still open: DC-029, DC-031, DC-032, DC-035 to DC-038, DC-040 and DC-041.
+- At snapshot time (17 Dec, 01:00), 167 of 279 commits (60%) fall in W51, the last four days.
+- At snapshot time, ten ticket branches are still open: DC-029, DC-031, DC-032, DC-035 to DC-038, DC-040, DC-041 and DC-044. DC-033 and DC-034 (this work) are in review.
 
 ### 4.3 Forecast vs actual
 
 | Item | Forecast | Actual | Source |
 |---|---|---|---|
-| Delivery window | 4 weeks | 23 Oct to 16 Dec 2026 in the repository, about 8 weeks | [E1.1], [E4.5] |
+| Delivery window | 4 weeks | 23 Oct to 17 Dec 2026 in the repository (at snapshot time), about 8 weeks | [E1.1], [E4.5] |
 | Capacity | 210 practical hours | **Not recorded** (no worklogs in Jira) | [E1.1], [E6.1] |
 | Effort on merged tickets (29) | 332 h by Jira estimates | **Not recorded** | [E6.2] |
-| Effort on open-branch tickets (9) | 142 h | **Not recorded** | [E6.2] |
-| Tickets not started (15: DC-034, DC-039, DC-042 to DC-054) | 258 h | 0 | [E6.2], [E2] |
+| Effort on open-branch tickets (10) | 166 h | **Not recorded** | [E6.2] |
+| DC-033 and DC-034 (in review) | 22 h | **Not recorded** | [E6.2] |
+| Tickets with no repository trace (13: DC-039, DC-042, DC-043, DC-045 to DC-054) | 222 h | 0 | [E6.2], [E2] |
 | Merged forecast by owner group | A 114 h, B 114 h, C 104 h | **Not recorded** | [E6.2] |
 
 ### 4.4 Jira status vs repository state [E6.2], [E2]
@@ -167,7 +172,7 @@ Jira was not kept in step with the code:
 
 **TEAM INPUT REQUIRED (M5):** attach any daily logs kept elsewhere.
 
-What does exist are asynchronous progress and review notes in Jira: **74 comments on 32 issues**, 30 Oct to 16 Dec 2026, and 60 of them concern reviews [E6.3]. They are dated records of work, not meetings.
+What does exist are asynchronous progress and review notes in Jira: **75 comments on 32 issues**, 30 Oct to 16 Dec 2026, and 61 of them concern reviews [E6.3]. They are dated records of work, not meetings.
 
 Adaptations recorded in those notes and in handoffs:
 
@@ -176,7 +181,7 @@ Adaptations recorded in those notes and in handoffs:
 | 7 Nov | Feasibility study presented; full blueprint judged not feasible in 4 weeks | [E1.1] |
 | 7 Dec | C started DC-010 before DC-014 merged, using a mock availability format agreed with B. The real integration test was deferred to after DC-014. | [E6.3] SCRUM-17, [E2] DC-010 |
 | 14–15 Dec | DC-018/DC-019 reviewed by C, who asked for proof against the real API. A added live e2e specs and screenshots before approval. | [E6.3] SCRUM-24, SCRUM-25, [E4.2] |
-| 15 Dec | PR #23 (DC-019) was merged into the DC-018 branch instead of `main`, then corrected | [E6.3] SCRUM-25 |
+| 15 Dec | PR [#23](https://github.com/Project-SENG/plan_Pal_APP/pull/23) (DC-019) was merged into the DC-018 branch instead of `main`, then corrected | [E6.3] SCRUM-25 |
 | 16 Dec | Stacked branches used to keep dependent work moving. This left work off `main` (release defect I-01). | [E3.3] |
 
 ---
@@ -259,7 +264,7 @@ Adaptations recorded in those notes and in handoffs:
 
 What is recorded are **ticket-level code reviews between groups** [E6.3]. Examples:
 
-- DC-001: review and re-review of PR #3 by B
+- DC-001: review and re-review of PR [#3](https://github.com/Project-SENG/plan_Pal_APP/pull/3) by B
 - DC-009: changes requested, then re-reviewed by B
 - DC-010: three rounds by B
 - DC-013, DC-018, DC-019: reviewed by C
@@ -311,7 +316,8 @@ What is recorded are **ticket-level code reviews between groups** [E6.3]. Exampl
 | Privacy, erasure, AI consent | DC-029, 040, 041 | Open branches |
 | Native iOS and Android | DC-035 to 038 | Open branches; no device test |
 | Staging and operations | DC-030, 031 | Scripts and runbook delivered; **no deployment** |
-| Store, scale, billing, ads, licensing | DC-039, DC-042 to DC-054 | Not started |
+| Infrastructure as code | DC-044 | Open branch (PR [#49](https://github.com/Project-SENG/plan_Pal_APP/pull/49)); nothing created in AWS |
+| Store, scale, billing, ads, licensing | DC-039, DC-042, DC-043, DC-045 to DC-054 | Not started |
 
 ### 11.3 Quality results (actual)
 
@@ -321,7 +327,7 @@ These come from DC-031 at `7a1d7db` on an open branch [E3.1, E3.2]:
 - 319 integration tests passed
 - 182 database-suite tests passed
 - 39 contract database checks passed
-- 90 e2e tests passed
+- 90 e2e tests passed, 2 skipped (final run with one worker). Earlier runs on the same commit with 11 parallel workers had failures that moved between specs: 87 passed and 3 failed (keyboard focus timing, fake-microphone transcript) in one run, 68 passed and 7 failed in another. DC-031 records all runs.
 
 On the local machine, the slowest API operation had a p95 of 27.2 ms against a target of 800 ms, and the slowest UI interaction a p95 of 73.7 ms against 200 ms. Neither was measured on staging.
 

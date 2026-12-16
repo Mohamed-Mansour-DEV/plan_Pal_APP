@@ -31,7 +31,7 @@
 **Speaker notes:** Be accurate about the Scrum events:
 - Jira has **one sprint** (Sprint 0, 29 Oct to 12 Nov) with no goal and no tickets. It was never closed.
 - No daily scrum, sprint review or retrospective is recorded.
-- What is recorded is 74 progress and review comments in Jira.
+- What is recorded is 75 progress and review comments in Jira.
 
 If any of those events did happen, show the notes. Otherwise say they were not held.
 
@@ -70,17 +70,18 @@ Chart: commits per ISO week (actual).
 
 | Week | W43 | W44 | W45 | W46 | W47 | W48 | W49 | W50 | W51* |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Commits | 1 | 0 | 19 | 3 | 0 | 6 | 27 | 56 | 155 |
+| Commits | 1 | 0 | 19 | 3 | 0 | 6 | 27 | 56 | 167 |
 
-\*W51 covers 14–16 Dec only.
+\*W51 covers 14–17 Dec, counted at 01:00 on 17 Dec (snapshot time).
 
 | | Forecast (Jira estimates) | Actual |
 |---|---:|---|
 | 29 tickets merged to `main` | 332 h | hours not logged |
-| 9 tickets on open branches | 142 h | hours not logged |
-| 15 tickets not started | 258 h | 0 |
+| 10 tickets on open branches | 166 h | hours not logged |
+| 2 tickets in review (DC-033, DC-034) | 22 h | hours not logged |
+| 13 tickets with no repository trace | 222 h | 0 |
 
-- Forecast window: 4 weeks. Actual: about 8 weeks (23 Oct to 16 Dec).
+- Forecast window: 4 weeks. Actual: about 8 weeks (23 Oct to 17 Dec, at snapshot time).
 - Jira status lags behind the code: 19 merged tickets are not marked Done.
 
 **Evidence:** report §4.2–§4.4, [E4.5], [E6.2]
@@ -116,7 +117,7 @@ Chart: commits per ISO week (actual).
 | Integration | 319 |
 | Database suites | 182 |
 | Contract DB checks | 39 |
-| End-to-end (browser) | 90 |
+| End-to-end (browser) | 90 (2 skipped) |
 
 - Another account's data is refused on every route (identity 35, security 5, e2e isolation)
 - Concurrent planner writes can't both commit (planner-race 40); apply is atomic (21)
@@ -142,7 +143,7 @@ Chart: commits per ISO week (actual).
 | Visual and usability | NOT ACCEPTED (PO feedback and 3 observed users missing) |
 | Operations | PARTIAL (no staging) |
 
-- Native apps, privacy, erasure, consent and help: on open branches
+- Native apps, privacy, erasure, consent, help and infrastructure code: on open branches
 - Store, scale, billing and ads: not started
 
 **Speaker notes:** No Customer Representative is named in the records (**M10**). Present a NOT RUN gate as not run, never as nearly passed.

@@ -26,9 +26,12 @@ ea77414577cc origin/arda-dc-029
 9840839d338b origin/arda-dc-031
 39e1887d5e2e origin/arda-dc-035
 cc10925b02cd origin/arda-dc-036
-b488424962da origin/arda-dc-040
-6b43289cf6c8 origin/arda-dc-041
+7e5ff51f3ec3 origin/arda-dc-040
+adf49f8cec6e origin/arda-dc-041
 09ce25c9596a origin/c-dc-038
+d373bfcad7f3 origin/c-dc-040-fix
+d99dcb57427f origin/c-dc-040-fix2
+ab0549c15b02 origin/c-dc-044
 d62968c24b3b origin/erny-dc-001-completion
 13a5c47fa3cb origin/feature/DC-013-live-priority-matrix
 227b5189e2c1 origin/feature/dc-009-classification-adapter
@@ -38,7 +41,7 @@ c9fe06cce91a origin/feature/dc-020-voice-capture
 4e62f9f676bc origin/feature/dc-025-evaluation
 0c97474ff576 origin/feature/user
 6201cdae13a5 origin/m-dc-027
-38169cd731e8 origin/m-dc-037
+3129073894d1 origin/m-dc-037
 72649c3f7803 origin/main
 7512ffdb3c90 origin/marie-dc-026-review-fixes
 1c21619486b0 origin/marie-dc-028-fixes

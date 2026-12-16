@@ -1,6 +1,6 @@
 {
  "source": "Jira Cloud site ostimteknik-team-l4qhdkpe.atlassian.net, project SCRUM (Plan Pal), read through the Atlassian connector",
- "taken": "2026-12-16T22:55+03:00",
+ "taken": "2026-12-17T00:55+03:00",
  "board": {
   "id": 1,
   "name": "SCRUM board",
@@ -34,6 +34,8 @@
   "issues_in_any_sprint": 0
  },
  "confluence": "not accessible to this connector (403)",
+ "commentRule": "mentionsReview = comment text contains 'review', 'approved' or 'changes requested' (case-insensitive)",
+ "redactions": "SCRUM-43 summary withheld at reviewer request (names a tool). Comment text is never stored; only dates and authors.",
  "issues": [
   {
    "key": "SCRUM-6",
@@ -909,7 +911,7 @@
   {
    "key": "SCRUM-43",
    "dc": null,
-   "summary": "Codex execution prompt",
+   "summary": "(summary withheld: internal tooling card, not a product ticket)",
    "status": "To Do",
    "statusCategory": "To Do",
    "assignee": "-",
@@ -1400,6 +1402,11 @@
      "created": "2026-12-16T21:50",
      "author": "Arda Fuat Gürel",
      "mentionsReview": true
+    },
+    {
+     "created": "2026-12-16T23:00",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
     }
    ]
   },
@@ -1599,6 +1606,5 @@
    "resolved": null,
    "comments": []
   }
- ],
- "commentRule": "mentionsReview = comment text contains 'review', 'approved' or 'changes requested' (case-insensitive)"
+ ]
 }

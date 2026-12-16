@@ -3,7 +3,7 @@
 // Checks every markdown link in the DC-033 report files:
 // - relative links: the file exists in the working tree (anchors are checked for report files)
 // - github.com/Project-SENG/plan_Pal_APP/blob/<branch>/<path>: the path exists on origin/<branch>
-// - github.com/Project-SENG/plan_Pal_APP/pull/<n>: n appears in a merge commit or ticket record
+// - github.com/Project-SENG/plan_Pal_APP/pull/<n>: n is in pr-list.json (read from GitHub); a merged PR's merge commit is in git
 // - Jira browse links: the key exists in docs/evidence/dc033/jira-snapshot.json
 // Also checks that every [E…] reference in the report and slides is defined in the evidence index.
 // Usage: node docs/evidence/dc033/check-links.mjs   (run from the repository root after git fetch)
@@ -15,7 +15,7 @@ const files = ['docs/report/final-report.md', 'docs/report/presentation.md', 'do
 const repoUrl = 'https://github.com/Project-SENG/plan_Pal_APP/';
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 const allLog = git('log', '--all', '--format=%s%n%b');
-const evidenceText = (() => { try { return git('grep', '-h', '-o', 'PR #[0-9]*', 'origin/main', '--', 'docs'); } catch { return ''; } })();
+const prList = new Map(JSON.parse(readFileSync('docs/evidence/dc033/pr-list.json', 'utf8')).pullRequests.map((p) => [p.number, p]));
 
 const slug = (h) => h.trim().toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').replace(/ /g, '-');
 const anchors = (path) => new Set(readFileSync(path, 'utf8').split('\n').filter((l) => /^#{1,6} /.test(l)).map((l) => slug(l.replace(/^#+ /, ''))));
@@ -30,9 +30,12 @@ for (const file of files) {
       const rest = target.slice(repoUrl.length);
       let m;
       if ((m = rest.match(/^pull\/(\d+)$/))) {
-        const n = m[1];
-        const ok = allLog.includes(`pull request #${n} `) || allLog.includes(`(#${n})`) || evidenceText.includes(`PR #${n}`);
-        if (!ok) failures.push(`${file}: PR #${n} not found in history or records`);
+        // A PR link must name a PR recorded in pr-list.json (read from GitHub). A merged PR must also have its
+        // merge commit in git, unless GitHub showed it merged without one (squash).
+        const pr = prList.get(+m[1]);
+        if (!pr) failures.push(`${file}: PR #${m[1]} is not in docs/evidence/dc033/pr-list.json`);
+        else if (pr.state === 'merged' && pr.headSource === 'git merge commit' && !allLog.includes(`Merge pull request #${m[1]} from Project-SENG/${pr.head}`))
+          failures.push(`${file}: PR #${m[1]} merge commit from ${pr.head} not found in git`);
       } else if ((m = rest.match(/^blob\/(.+?)\/(docs\/.+)$/))) {
         // branch names may contain '/', so try each split
         const parts = rest.slice(5).split('/');
