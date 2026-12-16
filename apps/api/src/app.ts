@@ -15,6 +15,12 @@ import { type DatabaseDependency, unavailableDatabase } from './database.js';
 import { LIMITS } from './security/limits.js';
 import { noteError, registerAccessLog, type AccessLogSink } from './security/access-log.js';
 
+/** A request-time content-type parser error with a 4xx status (Fastify `FST_ERR_CTP_*`). */
+function isClientBodyError(error: unknown, code: unknown) {
+  const status = typeof error === 'object' && error !== null && 'statusCode' in error ? Number(error.statusCode) : 0;
+  return String(code).startsWith('FST_ERR_CTP_') && status >= 400 && status < 500;
+}
+
 export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; accessLog?: AccessLogSink } = {}) {
   const database = dependencies.database ?? unavailableDatabase;
   // DC-029: no framework logger (it would record URLs with search text); the
@@ -46,6 +52,9 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
     const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
     const domain = error instanceof DomainError ? error
       : code === 'FST_ERR_CTP_BODY_TOO_LARGE' ? new DomainError(422, 'VALIDATION_ERROR', 'The upload is too large.') // DC-020: bounded uploads
+      // DC-031: malformed JSON, an empty JSON body or an unsupported content type is the
+      // client's error (Fastify gives it a 4xx); it was reported as 500 INTERNAL_ERROR.
+      : isClientBodyError(error, code) ? invalid()
       : ['23514','22003','22007','22008'].includes(String(code)) ? invalid() : undefined;
     if (domain) {
       noteError(request, domain.code, error);
