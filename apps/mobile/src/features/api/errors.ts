@@ -18,6 +18,11 @@ export function describeError(error: unknown): string {
         return 'This task no longer exists.';
       case 'VALIDATION_ERROR':
         return error.detail ?? 'Some details need fixing.';
+      case 'STALE_PROPOSAL':
+      case 'EXPIRED_PROPOSAL':
+        return 'This plan is out of date. Create a new plan.';
+      case 'TIME_CONFLICT':
+        return 'Part of this plan overlaps something already scheduled. Create a new plan.';
       case 'RATE_LIMITED':
       case 'QUOTA_EXHAUSTED':
         return 'Too many requests. Try again in a moment.';
