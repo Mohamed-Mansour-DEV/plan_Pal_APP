@@ -15,7 +15,7 @@ psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -v schemas="$SCHEMAS" <<SQL
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT pg_export_snapshot() AS snap \gset
 \setenv SNAP :snap
-\! args=""; for s in \$(echo "\$SCHEMAS" | tr ',' ' '); do args="\$args --schema=\$s"; done; pg_dump "\$DATABASE_URL" -Fc --snapshot="\$SNAP" \$args -f "\$OUT/db.dump" && touch "\$OUT/.dumped"
+\! pg_dump "\$DATABASE_URL" -Fc --snapshot="\$SNAP" -f "\$OUT/db.dump" && touch "\$OUT/.dumped"
 \o $out/fingerprint.txt
 \i $here/fingerprint.sql
 \o

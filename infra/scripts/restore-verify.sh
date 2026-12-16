@@ -7,7 +7,7 @@ dir=$(cd "${1:?backup directory required}" && pwd)
 SCHEMAS=${SCHEMAS:-public}
 here=$(cd "$(dirname "$0")" && pwd)
 
-( cd "$dir" && sha256sum --quiet -c SHA256SUMS )
+( cd "$dir" && sha256sum -c SHA256SUMS )
 
 db="restore_check_$(date +%s)_$$"
 query=""; [[ $RESTORE_ADMIN_URL == *\?* ]] && query="?${RESTORE_ADMIN_URL#*\?}"
@@ -23,8 +23,6 @@ trap cleanup EXIT
 
 psql "$RESTORE_ADMIN_URL" -X -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $db TEMPLATE template0"
 created=1
-# A new database already has "public"; drop the empty one so the dump can create it.
-[[ ",$SCHEMAS," == *,public,* ]] && psql "$target" -X -q -v ON_ERROR_STOP=1 -c "DROP SCHEMA public"
 pg_restore --exit-on-error --no-owner --no-privileges -d "$target" "$dir/db.dump"
 psql "$target" -X -q -At -v ON_ERROR_STOP=1 -v schemas="$SCHEMAS" -f "$here/fingerprint.sql" > "$tmp/restored.txt"
 

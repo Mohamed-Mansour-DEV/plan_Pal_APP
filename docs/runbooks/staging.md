@@ -1,60 +1,74 @@
 # Staging deployment and recovery (DC-030)
 
-Status: DRAFT. Items marked TODO need the repository or a hosting decision. Nothing has been deployed.
-Production promotion is done by the owner only.
+Status: NOT DEPLOYED. No staging URL exists yet. Production promotion is done by the owner only.
 
 ## 1. Prerequisites
-- TODO: hosting provider, staging domain, who holds the accounts.
-- PostgreSQL client tools (`psql`, `pg_dump`, `pg_restore`), same major version as the server or newer.
-- Bash (on Windows use WSL).
+- A Linux server with Docker and Compose, ports 80 and 443 open.
+- A domain whose DNS record points to the server (Caddy gets the HTTPS certificate itself).
+- A staging Supabase project (not production).
 
-## 2. Secrets
-Keep values in the host's secret store. Never commit them or paste them into evidence.
-- `DATABASE_URL` (staging only)
-- TODO: Supabase Auth settings, OpenAI key (server side only), allowed web origins; take exact names from the code.
+## 2. One-time setup
+1. In the Supabase SQL editor, run `infra/supabase/dc003-session-check.sql`. Without it sign-in fails.
+2. In Supabase Auth URL settings, set the site and redirect URL to `https://<domain>`.
+3. On the server:
+
+       git clone https://github.com/Project-SENG/plan_Pal_APP.git && cd plan_Pal_APP
+       cp infra/staging.env.example .env.staging && chmod 600 .env.staging
+
+   Fill in `.env.staging`. Never commit it.
 
 ## 3. Deploy
-1. Tag the candidate: `git tag -a staging-YYYYMMDD-N -m "staging candidate" && git push origin staging-YYYYMMDD-N`
-2. Back up first (section 5).
-3. TODO: build command / image.
-4. TODO: migration command. Record the last applied migration.
-5. TODO: start / restart command.
-6. `infra/scripts/smoke.sh https://<staging-domain>` (set HEALTH_PATH and READY_PATH to the real routes).
-7. By hand, over HTTPS: sign in, create a task, record a voice command, restart the service, confirm the task is still there.
+    git fetch --tags && git checkout <tag>
+    export IMAGE_TAG=$(git rev-parse --short HEAD)
+    dc() { docker compose -f compose.staging.yaml --env-file .env.staging "$@"; }
+    dc build
+    dc up -d
+    dc ps
+    infra/scripts/smoke.sh https://<domain>
 
-## 4. Clean setup check
-On an empty environment, follow sections 2-3 from a fresh clone. Record every step that was missing here.
+`up` applies migrations before the API starts. If it fails: `dc logs migrate api web`.
+Tag candidates first: `git tag -a staging-YYYYMMDD-N -m "staging candidate" && git push origin <tag>`.
+Back up before every upgrade (section 5).
+
+Then by hand: sign in, create a task, `dc restart api`, confirm the task is still there.
+
+Microphone: set `TRANSCRIPTION_ENABLED=true`, the OpenAI key and the test account UUIDs
+(this costs money), run `dc up -d`, then record a voice command over HTTPS.
+
+## 4. Daily maintenance job
+Add to the server's crontab:
+
+    0 3 * * * cd /path/to/plan_Pal_APP && docker compose -f compose.staging.yaml --env-file .env.staging exec -T api node apps/api/dist/jobs/classification-refresh.js
 
 ## 5. Backup
-    DATABASE_URL=... infra/scripts/backup.sh backups/<new-empty-folder>
-The dump contains user data: store it encrypted with restricted access, outside git.
-`SCHEMAS` defaults to `public`. Set e.g. `SCHEMAS=public,app` if the app uses more.
-
-Not covered: Supabase Auth users (separate provider backup), roles and grants, extensions
-installed outside the listed schemas, file storage.
+    dc run --rm ops /scripts/backup.sh /backups/$(date +%Y%m%d-%H%M%S)
+Backups land in `./backups` (ignored by git). They contain user data: copy them off the server
+to encrypted, restricted storage.
+Not covered: Supabase Auth users (provider backup) and database roles.
 
 ## 6. Restore rehearsal
-Use a disposable PostgreSQL server, never production or live staging.
-    RESTORE_ADMIN_URL=postgres://user@localhost:5432/postgres infra/scripts/restore-verify.sh backups/<folder>
-It restores into a new database, compares row counts and row contents (including keys) per table,
-then drops that database. Constraints are recreated by the restore, so a broken relation fails it.
+    dc run --rm ops /scripts/restore-verify.sh /backups/<folder>
+    dc --profile ops stop restore-db
+Restores into a throwaway in-memory server, compares row counts and contents per table in `public`.
 
-## 7. Rollback and recovery
-Application fault, schema unchanged: redeploy the previous tag, run smoke checks.
-Bad migration or data damage:
-1. Stop writes to the app.
-2. Back up the damaged database (keep it for investigation).
-3. Restore the last good backup into a NEW database (`createdb`, then `pg_restore --exit-on-error --no-owner`).
-   For a `public` dump, first run `DROP SCHEMA public` in that new empty database.
-4. Reapply grants and required extensions.
-5. Point `DATABASE_URL` to it, deploy the matching tag, run smoke checks.
-Writes made after the backup are lost; record the window.
+## 7. Rollback
+Application fault, same database schema: check out the previous tag and repeat section 3.
+
+Bad migration or data damage (writes after the backup are lost; record the window):
+1. `dc stop web api`
+2. Back up the damaged database (section 5).
+3. Restore into a new database:
+
+       dc run --rm ops -c 'psql "$DATABASE_URL" -c "CREATE DATABASE planpal_restored TEMPLATE template0" &&
+         pg_restore --exit-on-error --no-owner -d "${DATABASE_URL%/*}/planpal_restored" /backups/<folder>/db.dump'
+
+4. Set `POSTGRES_DB=planpal_restored` in `.env.staging`, check out the matching tag, deploy, smoke test.
 Once account deletion exists (DC-040), reapply deletion records before reopening.
 
 ## 8. Evidence to record in docs/evidence/dc030
 - [ ] Real staging URL, tag and commit
 - [ ] Smoke output
-- [ ] Clean setup result
+- [ ] Clean setup from a fresh clone
 - [ ] Restore rehearsal output
 - [ ] Microphone test on the deployed origin (device, browser)
 - [ ] Rollback rehearsal: date, steps, result

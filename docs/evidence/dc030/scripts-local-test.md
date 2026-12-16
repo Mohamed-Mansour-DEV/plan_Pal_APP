@@ -1,9 +1,14 @@
-# Local script test, 2026-12-16
-PostgreSQL 16, throwaway two-table fixture (not the app schema).
-- backup + restore-verify: PASS, 2 tables match
-- altered fingerprint: FAIL as expected (exit 1)
-- corrupted dump: FAIL as expected (exit 1)
-- unreachable database: backup exits non-zero
-- no leftover restore databases
-- smoke.sh: rejects non-https URL; NOT tested against a live service
-The rollback steps in the runbook have NOT been rehearsed.
+# Local test, 2026-12-16 (base 98861b9)
+Run without containers: Node 24.21.0, PostgreSQL 16, a local Caddy, placeholder Supabase values.
+- npm ci, build, prune to production dependencies: pass
+- migrations 001-003, then a second run: pass
+- API in production mode behind Caddy HTTPS (localhost certificate): live 200, ready 200,
+  web routes 200, unauthenticated API 401, foreign origin 403
+- smoke.sh: pass
+- classification refresh from built output: pass
+- backup + restore-verify on the migrated schema: pass, 19 tables
+- compose.staging.yaml: `config` valid
+- earlier, two-table fixture: altered fingerprint and corrupted dump both fail as expected
+
+NOT tested: Docker image builds, the Compose stack, PostgreSQL 18, real Supabase sign-in,
+microphone, any deployed server, rollback rehearsal.
