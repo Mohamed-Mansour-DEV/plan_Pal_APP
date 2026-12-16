@@ -130,8 +130,16 @@ jobs:
       - name: Compile the development and smoke-test APKs
         working-directory: apps/mobile/android
         run: |
+          set -o pipefail
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          ./gradlew assembleDebug assembleRelease --no-daemon
+          # arm64 only: it covers current Android phones and avoids compiling native code four times.
+          if ! ./gradlew assembleDebug assembleRelease --no-daemon \
+            -PreactNativeArchitectures=arm64-v8a \
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" 2>&1 | tee gradle.log; then
+            echo "===== Why the build failed ====="
+            grep -A30 "What went wrong" gradle.log | head -80 || true
+            exit 1
+          fi
       - name: Publish the APKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
