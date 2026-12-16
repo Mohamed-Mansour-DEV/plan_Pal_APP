@@ -70,6 +70,7 @@ Web pages: `/delete-account`, `/delete-account/confirm#token=…`, `/delete-acco
 | `SUPABASE_SECRET_KEY` | The project's secret (service-role) key. The API uses it only for the admin user API and the lookup function. It is never sent to a browser, and it is never used for request authentication (DC-003 keeps the publishable key). |
 | `DELETION_MAIL_URL`, `DELETION_MAIL_TOKEN`, `DELETION_MAIL_FROM` | An HTTPS mail relay that accepts `POST {from,to,subject,text}` with a bearer token. |
 | `PUBLIC_WEB_ORIGIN` | The origin used in emailed links. It must use HTTPS, except on loopback. |
+| `TRUSTED_PROXIES` | Reverse proxies in front of the API: IPs, CIDR ranges, `loopback` or `uniquelocal`. Unset trusts nothing, so rate limits use the connecting address. Behind a proxy that is not listed, every visitor shares one limit. A hop count or `/0` range is refused at startup. |
 
 Every group is optional. A group that is only partly set fails startup and names the variables, never their values. If the admin key is missing, in-app deletion answers `503`. If admin, mail or origin is missing, the public paths answer `503`. Nothing is faked.
 
@@ -100,6 +101,18 @@ The project administrator must apply `infra/supabase/dc040-account-lookup.sql` t
 - **Supabase Auth restore gap.** Not automated. The replay would need to list every `auth.users` id through the admin API, hash each, match the tombstones and delete matches. That needs the live admin key and a verified list endpoint, so it stays in the owner's restore runbook. `npm run db:erasure:export` provides the digests to match.
 - **Flaky e2e.** `voice.spec.ts:122` (fake microphone: "The recording could not be used") passes on rerun and has no DC-040 code on its path. It is a DC-020 follow-up; no issue has been created.
 
+## Scheduling `jobs:account:erasure`
+
+Nothing in the repository runs the job; the deployment must.
+
+- Command, from the repository root with the API environment loaded: `npm run jobs:account:erasure`. It builds `@plan-pal/domain` first, then runs the job.
+- Needs: `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Without the admin key it exits with code 1 and names the missing variables. It needs no mail settings.
+- Interval: every 15 minutes. It is safe to run more than once and at any time, and it prints counts only. A failed run (exit code 1) must alert the owner, because accounts stay `processing` until a run succeeds.
+- Does: finishes `processing` receipts (provider delete, then purge) and removes public requests never verified within the retention window.
+- Only one copy needs to run. A second concurrent copy is harmless: each purge locks the profile row.
+- Example crontab entry (placeholder path): `*/15 * * * * cd /srv/plan-pal && npm run jobs:account:erasure`.
+- The repository has no staging compose file yet (`compose.yaml` is local PostgreSQL only). When DC-030/DC-044 add one, add this job as a scheduled service there and set `TRUSTED_PROXIES=uniquelocal` on the API service if the reverse proxy runs in the same Docker network.
+
 ## Owner-blocked
 
 - Supabase: only the email provider enabled; other sign-in providers and anonymous sign-ins disabled.
@@ -109,9 +122,10 @@ The project administrator must apply `infra/supabase/dc040-account-lookup.sql` t
 - A real mail provider and sender domain (`DELETION_MAIL_*`).
 - The public domain (`PUBLIC_WEB_ORIGIN`) and publication of the public page in the store listings.
 - The backup schedule and retention period, and the receipt retention period.
-- A schedule for `npm run jobs:account:erasure`.
+- A schedule for `npm run jobs:account:erasure` (see "Scheduling" above) and the matching alert.
+- `TRUSTED_PROXIES` for the real proxy (`uniquelocal` for a proxy in the same Docker network), set in the staging and production compose files.
 
 ## Limitations
 
-- After a provider outage, a receipt stays `processing` until the job runs. The API answers 401 for that account meanwhile, on every route except the in-app deletion retry. The public path has no user session to revoke, so the provider itself still accepts a sign-in until the job deletes the account.
+- After a provider outage, a receipt stays `processing` until the job runs. The API answers 401 for that account meanwhile, on every route except the in-app deletion retry. The public path has no user session to revoke, so the provider itself still accepts a sign-in until the job deletes the account. Residual risk: someone who holds that person's password can obtain a provider session in that window, but the API refuses it, so no data is readable or writable. The window ends when the job runs (15 minutes). Mitigation: if the job is down, the owner disables or deletes the provider user in the Supabase dashboard. No automatic disable step is built: it needs a verified admin call against the live project, which cannot be tested locally.
 - Data is erased only after the provider account is confirmed deleted. A tombstoned owner with a live provider account can therefore only appear if the Supabase Auth project itself is restored from a backup. The API then answers that account with `401`, and a public request for it is acknowledged without action. The owner's restore runbook must delete such accounts again. The erasure log gives the digests to match.
