@@ -62,7 +62,9 @@ test('stubbed speech becomes a saved task that is then prioritised and scheduled
   const rows = await stack.query<{ id: string; version: number }>("SELECT id, version FROM tasks WHERE title = 'Buy oat milk at five'");
   expect(rows).toHaveLength(1);
   const task = rows[0]!;
-  await stack.call('PATCH', `/tasks/${task.id}/priority`, { expected_version: Number(task.version), quadrant: 'Q1' });
+  // A spoken task has no duration yet; a block needs one that matches it (the same plain fix as in the manual flow).
+  const sized = await stack.call<{ version: number }>('PATCH', `/tasks/${task.id}`, { expected_version: Number(task.version), duration_minutes: 30 });
+  await stack.call('PATCH', `/tasks/${task.id}/priority`, { expected_version: Number(sized.version), quadrant: 'Q1' });
   await stack.call('POST', '/availability', { start_at: instant(week.iso, '09:00'), end_at: instant(week.iso, '12:00') });
   const [versions] = await stack.query<{ task_version: string | number; schedule_version: string | number }>('SELECT (SELECT version FROM tasks WHERE id = $1) AS task_version, (SELECT schedule_version FROM user_profiles LIMIT 1) AS schedule_version', [task.id]);
   await stack.call('POST', '/schedule', { task_id: task.id, start_at: instant(week.iso, '09:30'), end_at: instant(week.iso, '10:00'), expected_task_version: Number(versions!.task_version), expected_schedule_version: Number(versions!.schedule_version) });
