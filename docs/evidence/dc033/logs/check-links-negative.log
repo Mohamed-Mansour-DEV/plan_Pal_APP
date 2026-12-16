@@ -1,9 +1,0 @@
-$ node docs/evidence/dc033/check-links.mjs   (with 5 deliberately broken references appended to presentation.md, then reverted)
-checked 182 links and evidence references
-docs/report/presentation.md: missing ../nope.md
-docs/report/presentation.md: anchor #no-such not in docs/report/final-report.md
-docs/report/presentation.md: PR #999 not found in history or records
-docs/report/presentation.md: https://github.com/Project-SENG/plan_Pal_APP/blob/arda-dc-031/docs/nope.md not found on its branch
-docs/report/presentation.md: evidence E9.9 not defined in the index
-FAIL: 5
-exit 1
