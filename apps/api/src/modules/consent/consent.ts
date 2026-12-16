@@ -39,6 +39,8 @@ export const consentRequired = (message: string) => new DomainError(422, 'CONSEN
 export const REVOKED_DURING_REQUEST = 'AI processing was turned off while this request was in progress. '
   + 'It had already been sent, so its result was discarded and nothing was saved.';
 
+export const REVOKED_BEFORE_SEND = 'AI processing was turned off before this request could be sent. Nothing was sent and nothing was saved.';
+
 /** Reads the stored consent. Any database failure refuses the transmission (fail closed). */
 export function databaseConsentGate(database: DatabaseDependency): ConsentGate {
   return {

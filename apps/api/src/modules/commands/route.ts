@@ -32,7 +32,7 @@ import type { InterpreterProvider } from './provider.js';
 import { resolveDraft, type DraftCore } from './resolve.js';
 import { insertDraft, loadCommandContext } from './store.js';
 import { LIMITS, OwnerThrottle, withBoundedRetry } from '../../security/limits.js';
-import { requireAiConsent, REVOKED_DURING_REQUEST, type ConsentGate } from '../consent/consent.js';
+import { requireAiConsent, REVOKED_BEFORE_SEND, REVOKED_DURING_REQUEST, type ConsentGate } from '../consent/consent.js';
 
 export const INTERPRET_TIMEOUT_MS = 20_000;
 /** At most this many interpretations per owner per rolling minute (per API instance, in memory). */
@@ -89,13 +89,17 @@ export function registerCommands(app: FastifyInstance, database: DatabaseDepende
     try {
       const context = await database.transaction((client) => loadCommandContext(client, owner));
       const now = options.now?.() ?? Date.now();
-      const outcome = await withBoundedRetry((timeoutMs) => options.provider.interpret({
+      const outcome = await withBoundedRetry(async (timeoutMs) => {
+        // Consent is read right before EVERY provider attempt, a retry after a 503 included.
+        await requireAiConsent(consent, owner, REVOKED_BEFORE_SEND);
+        return options.provider.interpret({
         model: options.model,
         instructions: buildInstructions(), // no date or time: the model copies date words, the server resolves them
         input: text,
         maxOutputTokens: MAX_OUTPUT_TOKENS,
         timeoutMs,
-      }), { timeoutMs: options.timeoutMs ?? INTERPRET_TIMEOUT_MS });
+        });
+      }, { timeoutMs: options.timeoutMs ?? INTERPRET_TIMEOUT_MS });
       if (outcome.kind === 'timeout') throw unavailable('Interpreting the command took too long. Nothing was changed. Try again.');
       if (outcome.kind === 'error') throw unavailable('Commands are unavailable right now. Nothing was changed. Try again.');
       await requireAiConsent(consent, owner, REVOKED_DURING_REQUEST); // revoked during the call -> no draft is saved

@@ -76,6 +76,8 @@ jobs:
         run: npm run test:identity:db
       - name: Verify DC-029 privacy, provider limits and access hardening on isolated PostgreSQL
         run: npm run test:security:db
+      - name: Verify DC-041 AI-sharing consent endpoints and server enforcement on isolated PostgreSQL
+        run: npm run test:consent:db
       - name: Verify DC-002 migrations and invariants on an isolated database
         run: npm run test:contracts:db
       - name: Install the pinned Playwright Chromium build

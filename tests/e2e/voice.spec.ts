@@ -98,6 +98,9 @@ async function setUp(page: Page, mode: Mode = 'paid', options: { clock?: boolean
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Buy milk tomorrow' }) });
   });
+  await page.route('**/api/v1/commands/interpret', (route) => route.fulfill(consent.ai_sharing
+    ? error(503, 'PROVIDER_UNAVAILABLE', 'Commands are unavailable right now. Nothing was changed. Try again.')
+    : error(422, 'CONSENT_REQUIRED', 'Command preview sends your command text to our AI provider. Turn on AI processing to use it, or add tasks by typing.')));
   await page.route('**/api/v1/consents', async (route) => {
     if (route.request().method() === 'PATCH') {
       const patch = route.request().postDataJSON() as { expected_version: number; ai_sharing: boolean; document_version: string };
@@ -379,6 +382,27 @@ test('AI processing off (DC-041): the notice comes first, the microphone is not 
   expect(api.consentPatches).toEqual([{ expected_version: 1, ai_sharing: true, document_version: 'ai-sharing-2026-12-v1' }]);
   expect((await audioState(page)).micRequests).toBe(0); // agreeing to AI sharing is not microphone permission
   expect(api.uploads).toEqual([]);
+});
+
+test('AI off (DC-041 review): Preview then Cancel shows the consent notice once', async ({ page }) => {
+  await setUp(page, 'no-consent');
+  await page.locator('#cmd-text').fill('Add buy milk tomorrow');
+  await page.getByRole('button', { name: 'Preview command' }).click();
+  await expect(page.getByTestId('ai-consent')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByTestId('ai-consent')).toHaveCount(1);
+});
+
+test('AI off (DC-041 review): agreeing from the command panel, then clearing the text, offers Start recording', async ({ page }) => {
+  await setUp(page, 'no-consent');
+  await page.locator('#cmd-text').fill('Add buy milk tomorrow');
+  await page.getByRole('button', { name: 'Preview command' }).click();
+  await expect(page.getByTestId('ai-consent')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Agree and turn on AI processing' }).click();
+  await expect(page.getByTestId('ai-consent')).toHaveCount(0); // agreed: the command panel's notice is gone
+  await page.locator('#cmd-text').fill('');
+  await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible();
+  await expect(page.getByTestId('ai-consent')).toHaveCount(0);
 });
 
 test('the voice page fits phone, tablet and desktop widths', async ({ page }) => {

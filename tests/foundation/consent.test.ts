@@ -115,7 +115,7 @@ describe('DC-041 one notice', () => {
     expect(web.AI_SHARING_DOCUMENT_VERSION).toBe(AI_SHARING_DOCUMENT_VERSION);
     // The native file is compared as text: importing it here would load the Expo tsconfig, which the
     // root CI job does not install. Only the header comment may differ between the two files.
-    const body = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/^\/\*\*[\s\S]*?\*\/\r?\n/, '');
+    const body = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n').replace(/^\/\*\*[\s\S]*?\*\/\r?\n/, '');
     expect(body('../../apps/mobile/src/features/consent/disclosure.ts')).toBe(body('../../apps/web/src/features/consent/disclosure.ts'));
   });
 

@@ -166,7 +166,7 @@ function VoiceCapture() {
   const typing = <button type="button" className="pp-btn" onClick={openAddTask}>Add task by typing</button>;
 
   const panel = (recorder: ReactNode) => <Page>
-    <CommandPanel text={text} setText={setText} spoken={step.kind === 'text'}
+    <CommandPanel text={text} setText={setText} spoken={step.kind === 'text'} onConsentGranted={probe}
       focusInput={step.kind === 'capture_problem'} reset={() => { setLimitReached(false); setStep({ kind: 'idle' }); }}
       recorder={recorder} extras={step.kind === 'text' && <>
         <button type="button" className="pp-btn" disabled={!text.trim()} onClick={() => void copy()}>Copy text</button>

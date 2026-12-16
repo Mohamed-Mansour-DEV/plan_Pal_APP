@@ -95,6 +95,7 @@ export function registerTranscription(app: FastifyInstance, options: Transcripti
         inFlight.add(owner);
         try {
           const audio = form.audio;
+          // One attempt only (LIMITS.transcriptionMaxAttempts = 1), so the check above is the one just before the only provider request.
           const outcome = await withBoundedRetry((timeoutMs) => options.provider.transcribe({ audio: audio.bytes(), model: options.model, timeoutMs }),
             { timeoutMs: options.timeoutMs ?? PROVIDER_TIMEOUT_MS, maxAttempts: LIMITS.transcriptionMaxAttempts });
           if (outcome.kind === 'timeout') throw unavailable('Transcription took too long. Nothing was saved. Try again or type the task.');
