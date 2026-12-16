@@ -3,13 +3,13 @@ import { useIdentity } from '../identity/IdentityContext';
 import type { MatrixTaskDetail } from '../matrix/model';
 import type { List, Profile } from './model';
 
-function useResource<T>(path: string, enabled = true) {
+function useResource<T>(path: string) {
   const { account, session } = useIdentity();
-  return useQuery({ queryKey: ['tasks', session?.user.id, path], enabled: !!session && enabled, retry: false,
+  return useQuery({ queryKey: ['tasks', session?.user.id, path], enabled: !!session, retry: false,
     staleTime: path === 'lists' ? 30000 : 0,
     queryFn: ({ signal }) => account.request('/api/v1/' + path, { signal }) as Promise<T> });
 }
-export const useLists = (enabled = true) => useResource<{ items: List[] }>('lists', enabled);
+export const useLists = () => useResource<{ items: List[] }>('lists');
 export const useProfile = () => useResource<Profile>('me');
 export function useDetail(id?: string) {
   const { account, session } = useIdentity();

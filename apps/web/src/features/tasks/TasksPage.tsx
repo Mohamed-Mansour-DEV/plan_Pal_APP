@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Modal } from '../../components/Modal';
 import { useShell } from '../../shell/ShellContext';
 import { useIdentity } from '../identity/IdentityContext';
 import { json, useLists } from './data';
-import type { List, Task } from './model';
+import { ApiError } from '../identity/session';
+import { scheduleSearch, type List, type Task } from './model';
 import { TaskEditor } from './TaskEditor';
 
 function ListTools({ list, items }: { list?: List | undefined; items: List[] }) {
@@ -35,7 +36,15 @@ function ListTools({ list, items }: { list?: List | undefined; items: List[] }) 
           if (fields.archived_at) navigate('/tasks');
         }
       }
-    } catch { setError('Could not update lists. Check the name and try again.'); }
+    } catch (cause) {
+      const status = cause instanceof ApiError ? cause.status : undefined;
+      if (status === 409) setError('List changed. Review the latest list and try again.');
+      else if (status === 404) setError('List no longer available. Refresh and choose another list.');
+      else if (status === 400 || status === 422) setError(method === 'DELETE'
+        ? 'Choose a different active destination list.' : 'Check the list name and sort order.');
+      else if (status === 403) setError('You do not have permission to change this list.');
+      else setError('Could not update lists. Please try again later.');
+    }
     finally { setBusy(false); void cache.invalidateQueries({ queryKey: ['tasks'] }); }
   }
   return <details className="task-tools"><summary>{list ? 'Manage list' : 'New list'}</summary>
@@ -74,7 +83,9 @@ export function TasksPage({ listId }: { listId?: string | undefined }) {
   const lists = useLists();
   const list = lists.data?.items?.find(l => l.id === listId);
   const [selected, select] = useState<string>();
+  const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
+  useEffect(() => scheduleSearch(input, setSearch), [input]);
   const tasks = useInfiniteQuery({
     queryKey: ['tasks', session?.user.id, 'page', listId, search],
     initialPageParam: '', enabled: !listId || !!list,
@@ -82,7 +93,7 @@ export function TasksPage({ listId }: { listId?: string | undefined }) {
       const params = new URLSearchParams();
       if (listId) params.set('list_id', listId);
       if (pageParam) params.set('cursor', pageParam);
-      if (search.trim()) params.set('q', search.trim());
+      if (search) params.set('q', search);
       return account.request('/api/v1/tasks?' + params, { signal }) as Promise<{ items: Task[]; nextCursor: string | null }>;
     },
     getNextPageParam: page => page.nextCursor,
@@ -95,7 +106,7 @@ export function TasksPage({ listId }: { listId?: string | undefined }) {
     {lists.data && (!listId || list) && <ListTools key={listId} items={lists.data.items} list={list} />}
     {listId && !list && !lists.isPending && <p role="alert">List unavailable.</p>}
     <input className="pp-input" type="search" aria-label="Search tasks" placeholder="Search tasks" maxLength={200}
-      value={search} onChange={e => setSearch(e.target.value)} />
+      value={input} onChange={e => setInput(e.target.value)} />
     {tasks.isError && <p role="alert">Could not load tasks. <button className="pp-btn" onClick={() => void tasks.refetch()}>Try again</button></p>}
     {rows?.length === 0 && <p>{search ? 'No matching tasks.' : 'No tasks yet. Add a task to get started.'}</p>}
     <div>{rows?.map(task => <button className="task-row" key={task.id} onClick={() => select(task.id)}>

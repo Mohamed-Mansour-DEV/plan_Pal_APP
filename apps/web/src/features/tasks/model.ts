@@ -13,6 +13,11 @@ export function fields(task: Task | undefined, zone: string): Values {
     deadline: wall(task?.due_at, zone), consequence: task?.consequence ?? '', goal_id: task?.goal_id ?? '', list_id: task?.list_id ?? '' };
 }
 
+export function scheduleSearch(value: string, submit: (query: string) => void) {
+  const timer = setTimeout(() => submit(value.trim()), 250);
+  return () => clearTimeout(timer);
+}
+
 export function prepare(values: Values, base: Values, zone?: string) {
   const errors: Values = {};
   const body: Record<string, unknown> = {};
@@ -31,7 +36,9 @@ export function prepare(values: Values, base: Values, zone?: string) {
   }
   if (values.deadline !== base.deadline) {
     const time = values.deadline && zone ? localToUtc(values.deadline, zone) : null;
-    if (values.deadline && !time?.ok) errors.deadline = 'Choose an unambiguous local time in your profile timezone.';
+    if (values.deadline && !zone) errors.deadline = 'Profile not loaded. Try again before setting a deadline.';
+    else if (time && !time.ok && time.error === 'ambiguous') errors.deadline = 'This time occurs twice in your profile timezone. Choose another time.';
+    else if (values.deadline && !time?.ok) errors.deadline = 'Choose an unambiguous local time in your profile timezone.';
     body.due_at = time?.ok ? time.value : null;
   }
   for (const key of dimensions) {

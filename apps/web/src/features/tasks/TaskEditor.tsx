@@ -5,6 +5,7 @@ import { useIdentity } from '../identity/IdentityContext';
 import { ApiError } from '../identity/session';
 import type { MatrixTaskDetail } from '../matrix/model';
 import { useShell } from '../../shell/ShellContext';
+import { draftPrefix } from './drafts';
 import { TaskFields, type Values } from './TaskFields';
 import { fields, prepare, questions, type Task, type Profile } from './model';
 import { json, useDetail, useLists, useProfile } from './data';
@@ -19,7 +20,7 @@ export function TaskEditor(props: Props) {
   if (!session) return <Link to="/sign-in" onClick={props.close}>Sign in to save tasks</Link>;
   if (props.id && detail.isError && !detail.data) return <p role="alert">Could not load this task.</p>;
   if ((props.id && (!detail.data || (!detail.isFetchedAfterMount && detail.isFetching))) || profile.isPending) return <p role="status">Loading task…</p>;
-  const storage = 'task-draft:' + session.user.id + ':' + (props.id ?? 'new:' + (props.listId ?? ''));
+  const storage = draftPrefix + session.user.id + ':' + (props.id ?? 'new:' + (props.listId ?? ''));
   return <Editor key={storage} {...props} storage={storage} detail={detail.data} profile={profile.data} />;
 }
 
@@ -51,12 +52,13 @@ function Editor({ storage, close, listId, profile, detail }: Props & {
     setErrors({ ...errors, [key]: '' });
   };
   useEffect(() => {
-    if (Object.keys(values).every(k => values[k] === base[k])) {
+    const initial = draft.task ? base : { ...base, list_id: listId ?? '' };
+    if (Object.keys(values).every(k => values[k] === (initial[k] ?? ''))) {
       try { sessionStorage.removeItem(storage); } catch { /* Optional storage. */ }
       return;
     }
     try { sessionStorage.setItem(storage, JSON.stringify(draft)); } catch { /* Keep the in-memory copy. */ }
-  }, [storage, draft, values, base]);
+  }, [storage, draft, values, base, listId]);
   function clear() {
     try { sessionStorage.removeItem(storage); } catch { /* Optional storage. */ }
     close();
@@ -152,7 +154,9 @@ function Editor({ storage, close, listId, profile, detail }: Props & {
         <dl>{Object.entries(fields(conflict.task, zone ?? 'UTC')).map(([name, value]) =>
           <div key={name}><dt>{name === 'goal_id' ? 'Goal' : name === 'list_id' ? 'List' : name}</dt>
             <dd>{(name === 'goal_id' ? profile?.goals.find(g => g.id === value)?.title :
-              name === 'list_id' ? lists.data?.items.find(l => l.id === value)?.name : value) || '—'}</dd></div>)}</dl>
+              name === 'list_id' ? lists.data?.items.find(l => l.id === value)?.name :
+              name === 'deadline' && value ? value.replace('T', ' ') + ' (' + (zone ?? 'UTC') + ')' :
+              name === 'duration' && value ? value + ' min' : value) || '—'}</dd></div>)}</dl>
         <p>Important: {String(conflict.classification.important ?? 'Unset')} · Urgent: {String(conflict.classification.urgent ?? 'Unset')}</p>
         <Status c={conflict.classification} />
       </section>}

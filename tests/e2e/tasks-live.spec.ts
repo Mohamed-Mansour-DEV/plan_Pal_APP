@@ -47,9 +47,14 @@ async function shots(page: Page, state: string) {
 
 test('Free manual title-only capture by keyboard never asks for AI', async ({ page }) => {
   const ai: string[] = [];
-  page.on('request', req => { if (/interpret|classify|openai/i.test(req.url())) ai.push(req.url()); });
+  page.on('request', req => { if (/interpret|classif|openai/i.test(req.url())) ai.push(req.url()); });
+  const profile = page.waitForResponse(r => r.url().endsWith('/api/v1/me') && r.ok());
   await create(page).focus();
   await page.keyboard.press('Enter');
+  await expect(drawer(page)).toBeVisible();
+  await profile;
+  await expect(drawer(page).getByText('Times in Europe/Istanbul')).toBeVisible();
+  await expect(drawer(page).getByRole('button', { name: /interpret|classif|suggest|\bAI\b/i })).toHaveCount(0);
   const title = drawer(page).getByLabel('Title');
   await expect(title).toBeFocused();
   await expect(drawer(page).getByText('Manual priority')).toBeVisible();
@@ -63,6 +68,10 @@ test('Free manual title-only capture by keyboard never asks for AI', async ({ pa
   await expect(title).toHaveValue('Library books');
   await title.press('Enter');
   await expect(row(page, 'Library books')).toContainText('Manual priority');
+  const results = page.waitForResponse(r => new URL(r.url()).searchParams.get('q') === 'Library' && r.ok());
+  await page.getByPlaceholder('Search tasks').fill('Library');
+  await results;
+  await expect(row(page, 'Library books')).toBeVisible();
   expect(ai).toEqual([]);
 });
 
@@ -121,10 +130,12 @@ test('409 shows current data and reapplies only edited fields', async ({ page })
   await page.reload();
   await row(page, item.title).click();
   await drawer(page).getByLabel('Notes').fill('Keep the receipts');
-  await stack.call('PATCH', '/tasks/' + item.id, { expected_version: item.version, title: 'Updated trip tickets' });
+  await stack.call('PATCH', '/tasks/' + item.id, { expected_version: item.version, title: 'Updated trip tickets', duration_minutes: 45, due_at: '2030-05-01T09:00:00Z' });
   await save(page).click();
   await expect(drawer(page)).toContainText('Updated trip tickets');
   await expect(drawer(page).getByLabel('Notes')).toHaveValue('Keep the receipts');
+  await expect(drawer(page).locator('dl')).toContainText('45 min');
+  await expect(drawer(page).locator('dl')).toContainText('2030-05-01 12:00 (Europe/Istanbul)');
   await shots(page, 'conflict');
   await save(page).click();
   await expect(drawer(page)).toBeHidden();
@@ -183,6 +194,22 @@ test('list capture and explicit destination preserve the task', async ({ page })
   await save(page).click();
   await expect(row(page, 'Read abstracts')).toBeVisible();
   await page.getByText('Manage list').click();
+  await page.getByLabel('List name').fill('Papers');
+  await page.getByLabel('Sort order').fill('17');
+  await page.route('**/api/v1/lists/*', route => route.fulfill({ status: 409, json: {} }), { times: 1 });
+  const submit = page.getByRole('button', { name: 'Save list' });
+  await submit.click();
+  await expect(page.getByRole('alert')).toContainText('List changed');
+  await submit.click();
+  await expect(page.getByRole('heading', { name: 'Papers' })).toBeVisible();
+  await page.reload();
+  await page.getByText('Manage list').click();
+  await expect(page.getByLabel('Sort order')).toHaveValue('17');
+  await page.getByRole('button', { name: 'Archive list' }).click();
+  await page.getByRole('link', { name: 'Papers (archived)' }).click();
+  await page.getByText('Manage list').click();
+  await page.getByRole('button', { name: 'Restore list' }).click();
+  await expect(create(page)).toBeVisible();
   await page.getByLabel('Move tasks to').selectOption({ label: 'Inbox' });
   await page.getByRole('button', { name: 'Move tasks and delete list' }).click();
   await expect(page).toHaveURL(/\/tasks$/);
@@ -202,4 +229,37 @@ test('a failed priority write can be retried without duplicate capture', async (
   expect(items).toHaveLength(1);
   expect((await stack.call<MatrixTaskDetail>('GET', '/tasks/' + items[0]!.id)).classification)
     .toMatchObject({ important_lock: true, urgent_lock: false });
+});
+
+const draftKeys = (page: Page) => page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith('task-draft:')));
+
+test('sign out removes all drafts before signing back in', async ({ page }) => {
+  await create(page).click();
+  await drawer(page).getByLabel('Title').fill('Private notes');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => draftKeys(page)).toHaveLength(1);
+  await page.evaluate(() => sessionStorage.setItem('task-draft:other:123', 'private'));
+  await page.goto('/sign-in');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  expect(await draftKeys(page)).toEqual([]);
+  await page.getByLabel('Email address').fill('dc012-live@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('live-test-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /signed in/ })).toBeVisible();
+  await page.goto('/tasks');
+  await create(page).click();
+  await expect(drawer(page).getByLabel('Title')).toHaveValue('');
+});
+
+test('editor retains a priority change only until reverted', async ({ page }) => {
+  await create(page).click();
+  const important = drawer(page).getByLabel('Important');
+  await important.selectOption('yes');
+  await page.keyboard.press('Escape');
+  await create(page).click();
+  await expect(important).toHaveValue('yes');
+  await important.selectOption('');
+  await page.keyboard.press('Escape');
+  expect(await draftKeys(page)).toEqual([]);
 });

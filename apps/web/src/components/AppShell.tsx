@@ -1,6 +1,6 @@
 import { useIdentity } from '../features/identity/IdentityContext';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation, useMatch } from 'react-router-dom';
 import { TaskEditor } from '../features/tasks/TaskEditor';
 import { useLists } from '../features/tasks/data';
 import { APP_ROUTES, SAMPLE_LISTS, activeNavTarget, mobileTabs, navByGroup, pageTitle } from '../shell/routes';
@@ -11,7 +11,7 @@ import { Modal } from './Modal';
 function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const { pathname } = useLocation();
   const { session } = useIdentity();
-  const lists = useLists(pathname === '/tasks' || pathname.startsWith('/lists/'));
+  const lists = useLists();
   const target = activeNavTarget(pathname);
   const current = (kind: 'route' | 'list', key: string) =>
     target && target.kind === kind && (target.kind === 'route' ? target.path === key : target.id === key) ? ('page' as const) : undefined;
@@ -47,7 +47,7 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
 export function AppShell() {
   const { session } = useIdentity();
   const { pathname } = useLocation();
-  const lists = useLists(pathname.startsWith('/lists/'));
+  const listRoute = useMatch('/lists/:listId');
   const [addOpen, setAddOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'warning' | 'error' } | null>(null);
@@ -115,7 +115,7 @@ export function AppShell() {
           {toast && <div className={`pp-toast pp-toast--${toast.tone}`}>{toast.message}<button type="button" className="pp-btn pp-btn--ghost" onClick={() => setToast(null)}>Dismiss</button></div>}
         </div>
         <Modal open={addOpen} title="Add task" variant="drawer" onClose={() => setAddOpen(false)}>
-          <TaskEditor listId={lists.data?.items?.find(l => !l.archived_at && pathname === "/lists/" + l.id)?.id} close={() => setAddOpen(false)} />
+          <TaskEditor listId={listRoute?.params.listId} close={() => setAddOpen(false)} />
         </Modal>
         <Modal open={menuOpen} title="Menu" variant="drawer" onClose={() => setMenuOpen(false)} shouldReturnFocus={() => !leftViaMenu.current}>
           <nav aria-label="All sections"><SideNav onNavigate={() => { leftViaMenu.current = true; setMenuOpen(false); }} /></nav>
