@@ -17,7 +17,7 @@ Voice gate: NOT RUN (no 24 real spoken commands, no live voice evidence). BLOCKS
 Planner gate: PASS on automated suites: planner-db 7, planner-race-db 40, apply-db 21, schedule-db 7, plus the DC-026 properties in npm test.
 Visual/usability gate: NOT ACCEPTED (DC-028: PO feedback and observed users missing). BLOCKS.
 Reliability/operations gate: PARTIAL. See the table below. The staging items are NOT MEASURABLE. BLOCKS.
-Unresolved noncritical issues and accepted impact: defect-register.md (D31-03 to D31-06, I-07 to I-11).
+Unresolved noncritical issues and accepted impact: defect-register.md (D31-03 to D31-06, I-07 to I-11). D31-07 (Matrix keyboard focus, owner A) was added after review and blocks release until fixed.
 Actual PO/CR review outcome: none yet. Reviewer A has not reviewed this ticket.
 Release decision and date: BLOCKED, 2026-12-16.
 ```
