@@ -113,7 +113,7 @@ describe('plan screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Plan my week' }));
     await screen.findByText('Proposed plan');
     await fireEvent.press(screen.getByRole('button', { name: 'Apply selected' }));
-    expect(await screen.findByText('This plan is out of date. Create a new plan.')).toBeTruthy();
+    expect(await screen.findByText('This suggestion is out of date. Start again.')).toBeTruthy();
   });
 
   it('cannot apply with nothing selected', async () => {
