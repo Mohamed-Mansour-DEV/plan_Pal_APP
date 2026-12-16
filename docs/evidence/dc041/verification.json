@@ -3,11 +3,12 @@
   "date": "2026-12-16",
   "branch": "arda-dc-041",
   "base": "3306e0f73ddb53de4650d666a69a2e36929b79f0",
-  "tested": "2e086e6578dae4cc7807d4d2a9b0ea1de8d5588b",
+  "tested": "46a39ed0d20d58dfaf890f710646dc69d5f23b86",
   "codeCommits": [
     "bde57b4 DC-041 AI consent and SDK privacy manifest",
     "15ad071 DC-041 Keep the classification adapter free of non-local imports",
-    "2e086e6 DC-041 Agree to AI processing in the live command and voice e2e stacks"
+    "2e086e6 DC-041 Agree to AI processing in the live command and voice e2e stacks",
+    "46a39ed DC-041 review round 1: consent before every provider attempt, voice page fixes, consent DB suite in CI"
   ],
   "runtime": {
     "node": "v24.21.0",
@@ -217,5 +218,81 @@
   "mutationChecks": [
     "requireAiConsent made a no-op: consent-db suite failed 4 of 9 (both revoke-during-call tests, adapter, built-process network test); source restored",
     "one required reason (FileTimestamp 0A2A.1) removed from app.config.ts: privacy-manifest test failed; restored"
-  ]
+  ],
+  "reviewRound1": {
+    "fixes": [
+      "commands route reads consent right before every provider attempt (retry after 503 included)",
+      "voice page: consent granted from the command panel re-checks availability, Start recording appears",
+      "command panel: Cancel clears its consent notice, never two notices",
+      "ci.yml runs npm run test:consent:db after test:security:db"
+    ],
+    "failsOnOldCode": [
+      "tests/foundation/consent-retry.test.ts: 2 of 4 fail without the commands/route.ts change",
+      "tests/e2e/voice.spec.ts \"Preview then Cancel shows the consent notice once\": fails without the web change (2 notices)",
+      "tests/e2e/voice.spec.ts \"agreeing from the command panel, then clearing the text, offers Start recording\": fails without the web change"
+    ],
+    "commands": [
+      {
+        "command": "npm run lint",
+        "log": "logs/round1-lint.log",
+        "exit": 0,
+        "result": "passed"
+      },
+      {
+        "command": "npm run typecheck",
+        "log": "logs/round1-typecheck.log",
+        "exit": 0,
+        "result": "passed"
+      },
+      {
+        "command": "npm run build",
+        "log": "logs/round1-build.log",
+        "exit": 0,
+        "result": "passed"
+      },
+      {
+        "command": "npm test",
+        "log": "logs/round1-test.log",
+        "exit": 0,
+        "result": "Test Files 38 passed | 1 skipped (39); Tests 682 passed | 3 skipped (685)"
+      },
+      {
+        "command": "npm run test:consent:db (DATABASE_URL from the local DB config, not printed)",
+        "log": "logs/round1-consent-db.log",
+        "exit": 0,
+        "result": "Tests 9 passed (9)"
+      },
+      {
+        "command": "npm run test:integration (same)",
+        "log": "logs/round1-integration.log",
+        "exit": 0,
+        "result": "Tests 319 passed (319)"
+      },
+      {
+        "command": "npm run test:commands:db (same)",
+        "log": "logs/round1-commands-db.log",
+        "exit": 0,
+        "result": "Tests 17 passed (17)"
+      },
+      {
+        "command": "npm run test:classification:db (same)",
+        "log": "logs/round1-classification-db.log",
+        "exit": 0,
+        "result": "Tests 23 passed (23)"
+      },
+      {
+        "command": "npm run test:security:db (same)",
+        "log": "logs/round1-security-db.log",
+        "exit": 0,
+        "result": "Tests 5 passed (5)"
+      },
+      {
+        "command": "npm run test:e2e",
+        "log": "logs/round1-e2e.log",
+        "exit": 0,
+        "result": "63 passed (includes the consent, command and voice specs)"
+      }
+    ],
+    "notes": "The other suites ran before one test-only change in the code commit (consent.test.ts compares the notice files after CRLF normalisation; a Windows checkout had CRLF in the mobile file). npm test was re-run after it and is the logged result."
+  }
 }

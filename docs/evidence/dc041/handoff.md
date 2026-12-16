@@ -80,3 +80,16 @@ Nothing was submitted or declared in any console.
 - No real OpenAI or Supabase traffic. All provider traffic used loopback stand-ins.
 - There is no consent history table; only the current row is kept.
 - The native app has no AI feature yet. When native tasks, voice or AI ship, update the manifest, the inventory and the privacy test together.
+
+## Review round 1
+
+Code commit `46a39ed`. Four reviewer findings, all fixed:
+
+1. **Consent before every provider attempt.** `commands/route.ts` now reads consent inside the retry loop, right before each provider call. A revoked choice sends nothing further and answers `CONSENT_REQUIRED`. The voice route makes one attempt only and checks right before it. The classification adapter checks on every call, so a job-runner retry is checked too. Tests: `tests/foundation/consent-retry.test.ts` (4; 2 fail without the fix).
+2. **/voice after agreeing in the command panel.** `CommandPanel` has `onConsentGranted`; `VoicePage` passes its availability check, so "Start recording" appears once the text is cleared. E2E test fails without the fix.
+3. **Notice shown twice.** Cancel clears the command panel's own notice, so only the page's notice remains. E2E test fails without the fix.
+4. **CI.** `.github/workflows/ci.yml` runs `npm run test:consent:db` after `test:security:db`, with the job's existing `DATABASE_URL`.
+
+Also: `tests/foundation/consent.test.ts` compares the web and native notice text after CRLF normalisation (no effect on Linux CI; a Windows checkout failed it). It still imports no mobile code.
+
+Results: `npm test` 682 passed, consent DB 9, integration 319, commands DB 17, classification DB 23, security DB 5, e2e 63 passed. Logs: `logs/round1-*.log`; details in `verification.json` under `reviewRound1`.
