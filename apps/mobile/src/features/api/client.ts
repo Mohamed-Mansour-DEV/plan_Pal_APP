@@ -1,5 +1,19 @@
 import { UnexpectedResponseError } from './errors';
-import type { Classification, Quadrant, Task, TaskDetail, TaskInput, TaskPage, TaskPatchFields, TaskQuery } from './types';
+import type {
+  Classification,
+  PlanProposal,
+  PlanRequest,
+  Quadrant,
+  ScheduleBlock,
+  SchedulePage,
+  ScheduleRange,
+  Task,
+  TaskDetail,
+  TaskInput,
+  TaskPage,
+  TaskPatchFields,
+  TaskQuery,
+} from './types';
 
 /** `AccountSession.request`: attaches the bearer token and signs out on 401. */
 export type Requester = (path: string, init?: RequestInit) => Promise<unknown>;
@@ -70,6 +84,36 @@ export function createApi(request: Requester) {
 
     async setPriority(id: string, expectedVersion: number, quadrant: Quadrant): Promise<Classification> {
       return expectClassification(await send('PATCH', `/tasks/${encodeURIComponent(id)}/priority`, { expected_version: expectedVersion, quadrant }));
+    },
+
+    async listSchedule(range: ScheduleRange): Promise<SchedulePage> {
+      const data = await read(`/schedule${queryString({ from: range.from, to: range.to })}`);
+      if (!isRecord(data) || !Array.isArray(data['items'])) throw new UnexpectedResponseError();
+      const version = data['schedule_version'];
+      return { items: data['items'] as ScheduleBlock[], schedule_version: typeof version === 'number' ? version : 0 };
+    },
+
+    /** Builds a proposal. Nothing is saved until applyPlan. */
+    async proposePlan(request: PlanRequest): Promise<PlanProposal> {
+      const data = await send('POST', '/plans', { ...request, replan_task_ids: [] });
+      if (!isRecord(data) || typeof data['id'] !== 'string' || !Array.isArray(data['placements'])) throw new UnexpectedResponseError();
+      return {
+        id: data['id'],
+        version: typeof data['version'] === 'number' ? data['version'] : 1,
+        placements: data['placements'] as PlanProposal['placements'],
+        unplaced: Array.isArray(data['unplaced']) ? (data['unplaced'] as PlanProposal['unplaced']) : [],
+        warnings: Array.isArray(data['warnings']) ? (data['warnings'] as string[]) : [],
+        expires_at: typeof data['expires_at'] === 'string' ? data['expires_at'] : '',
+      };
+    },
+
+    /** Saves the chosen placements. The key makes a retry safe: the same key never applies twice. */
+    async applyPlan(proposal: PlanProposal, selectedPlacementIds: string[], idempotencyKey: string): Promise<void> {
+      await send('POST', `/plans/${encodeURIComponent(proposal.id)}/apply`, {
+        expected_version: proposal.version,
+        selected_placement_ids: selectedPlacementIds,
+        idempotency_key: idempotencyKey,
+      });
     },
 
     async deleteTask(id: string, expectedVersion: number): Promise<void> {
