@@ -1,0 +1,42 @@
+[
+ {
+  "name": "DC-025 harness tests",
+  "command": "node node_modules\\vitest\\vitest.mjs run tests/foundation/evaluation-harness.test.ts",
+  "result": "passed (Tests  32 passed (32))"
+ },
+ {
+  "name": "DC-025 typecheck",
+  "command": "node node_modules\\typescript\\bin\\tsc -p tests/evaluation/tsconfig.json --noEmit",
+  "result": "passed"
+ },
+ {
+  "name": "DC-025 lint",
+  "command": "node node_modules\\eslint\\bin\\eslint.js tests/evaluation tests/foundation/evaluation-harness.test.ts",
+  "result": "passed"
+ },
+ {
+  "name": "DC-025 evidence scripts syntax",
+  "command": "node --check docs/evidence/dc025/mutation-check.mjs",
+  "result": "passed"
+ },
+ {
+  "name": "DC-025 mutation check",
+  "command": "node docs/evidence/dc025/mutation-check.mjs",
+  "result": "passed (25/25 mutations caught)"
+ },
+ {
+  "name": "Offline wiring run (60 cases, never counts as live)",
+  "command": "node --import tsx tests/evaluation/run-classification.ts --mode offline --split all",
+  "result": "passed (CLASSIFICATION GATE: NOT_RUN)"
+ },
+ {
+  "name": "Full unit suite",
+  "command": "npm test",
+  "result": "passed (Tests  586 passed | 3 skipped (589))"
+ },
+ {
+  "name": "DC-011 locks, approaching deadlines and context refresh (PostgreSQL)",
+  "command": "npm run test:classification:db",
+  "result": "not run here (no DATABASE_URL)"
+ }
+]
