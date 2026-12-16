@@ -1,6 +1,6 @@
 # Voice capture and transcription (DC-020)
 
-**Outcome:** a person on a supported desktop or mobile browser records up to 30 seconds of speech, the server turns it into text once, and the person edits the text and adds it as a task.
+**Outcome:** a person on a supported desktop or mobile browser records up to 30 seconds of speech, the server turns it into text once, and the person can edit the text. The page stops there: acting on the text (interpret → preview → confirm, Section 6) is the command panel's job (DC-021, DC-022, DC-023).
 
 ## Flow
 
@@ -28,15 +28,13 @@
    | 4 | Body ≤ 1 MiB + 16 KiB (checked while streaming) | 422 `VALIDATION_ERROR` |
    | 5 | Exactly one `audio` part, `audio/wav` | 422 |
    | 6 | Valid WAV: RIFF/WAVE, PCM, mono, 16 kHz, 16-bit, consistent chunk sizes, **real duration 0.25–30 s measured from the bytes** | 422 |
-   | 7 | One transcription in flight per owner | 429 `RATE_LIMITED` |
+   | 7 | One transcription in flight per owner; DC-029: at most 6 a minute and 300 a day per owner (`TRANSCRIPTIONS_PER_MINUTE`/`_PER_DAY`) | 429 `RATE_LIMITED` (+ `Retry-After` for the rolling limits) |
    | 8 | Provider call: 20-second timeout, no retries | 503 `PROVIDER_UNAVAILABLE` |
    | 9 | Text ≤ 2000 characters (DC-002), never truncated silently | 503 |
 
    - Checks 2 and 3 run in `preParsing`, **before the body is read**, so the server never buffers audio for Free accounts or while voice is off.
    - The response is validated against the DC-002 `transcribe` operation.
-6. **Text.** The transcript is shown in an editable box. "Add as task" sends `POST /api/v1/tasks`:
-   - text of 120 characters or fewer becomes the title;
-   - longer text gets a shortened title, and the full text goes into the notes.
+6. **Text.** The transcript is shown in an editable box with **Copy text** and **Add task by typing** (the manual form). Nothing is saved and no task is created from this page; a unit test checks that the voice code never calls `/api/v1/tasks`.
 
 ## Where it lives
 
@@ -56,7 +54,7 @@
 | Rule | How |
 |---|---|
 | No raw audio in storage | Samples live in JS memory only and are zeroed on stop, cancel or error. The server overwrites the request buffer (`fill(0)`) after the provider call. Nothing is written to a database, file, cache, localStorage, sessionStorage or IndexedDB. The text is returned once and not stored either. |
-| No raw audio in logs | The API runs with `logger: false`. The upload object has no enumerable fields and serialises as `"[audio form]"`, so neither error handlers nor the DC-003 body walkers can print it. A unit test bans `console.*`, logger calls and storage APIs in the voice code. |
+| No raw audio in logs | The API runs with `logger: false`; DC-029's access log writes only allow-listed fields (request id, method, route template, status, duration, error code/class). The upload object has no enumerable fields and serialises as `"[audio form]"`, so neither error handlers nor the DC-003 body walkers can print it. A unit test bans `console.*`, logger calls and storage APIs in the voice code. |
 | Key absent from frontend | `OPENAI_API_KEY` is read by the API only. The browser talks to Plan Pal's API, never to the provider. A unit test scans `apps/web/src` (and `apps/web/dist` when built) for the key name, the provider host and `sk-` strings. An e2e test asserts the page makes no request to any other host. |
 | Free never triggers provider calls | Off by default, plus an allowlist checked before the body is read. A test asserts the provider is never called for a Free account. |
 
@@ -98,7 +96,7 @@ If the provider or its terms change, update the page text (`VoicePage.tsx`, `dat
 5. **The in-flight limit is per API instance, in memory.** A shared limit belongs with the rate-limit and quota work.
 6. **The entry point to `/voice`** (a sidebar link or a microphone button in Add task) is left to the shell owner, so DC-020 doesn't change `AppShell.tsx` or `routes.ts`.
 7. **`live-stack.ts` gets an optional `env` option and a `logs()` reader** (additive; existing specs are unchanged). The live voice spec uses them to switch voice on for the test owner only, and to point the real adapter at a local stand-in with `OPENAI_BASE_URL`, a standard OpenAI SDK setting. Production never sets it.
-8. **"Add as task" and DC-021 commands.** The voice page's **Add as task** saves the person's own edited text as a new task title, through the normal `POST /api/v1/tasks`. That is manual entry (the person reads and confirms the exact text), not an AI interpretation, so it doesn't go through DC-021 drafts. Spoken *commands* ("complete X", "move Y to Friday") go through DC-021's interpret endpoint, which only creates drafts. Whether the voice page also offers "Send as command" (handing the transcript to the DC-023 command panel) is DC-023's decision.
+8. **The voice page stops at the editable transcript** (review: Section 6 voice pipeline). The first version had an **Add as task** button that posted the transcript straight to `POST /api/v1/tasks`, which skipped the agreed *interpret → structured preview → explicit confirmation* steps. It is removed. DC-020's outcome is editable text; DC-023 connects the transcript to DC-021 (drafts) and DC-022 (confirm). Until then the person can copy the text or use **Add task by typing** (the manual fallback Section 6 requires).
 
 ## Limitations
 
