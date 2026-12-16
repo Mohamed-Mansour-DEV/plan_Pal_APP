@@ -18,12 +18,19 @@ The panel sends the text for interpretation, reads the profile timezone, and dis
 | --- | --- | --- |
 | Review a recording | Fake microphone, corrected transcript sent to interpretation, preview discarded | Listening, transcript |
 | Real create and correction | Edit title and duration, PATCH, confirm, SQL checks one row with the edited duration | Preview, done |
-| Real scheduling and mobile | Edit both times at 390 px, verify UTC instants in SQL, page width and 48 px confirm target | Schedule |
-| Cancel before execution | Escape restores input focus, zero confirmations or tasks. Pending interpretation aborts and late response is ignored | Preview before cancellation |
+| Real scheduling and mobile | Use an explicit Istanbul date, edit both times at 390 px, verify UTC instants in SQL, page width and 48 px confirm target | Schedule |
+| Cancel before execution | Escape restores input focus, zero confirmations or tasks. Pending interpretation aborts. A valid response released after cancellation leaves the editor empty with no confirm | Preview before cancellation |
 | Denied microphone and recovery | Denial focuses typing. Failed interpretation retains text and focus | Transcript shows the shared editor |
 | Repeated confirmation | Two immediate clicks, lost response after commit, retry with identical key, one task | Done |
-| Keyboard and clarification | Keyboard selects one duplicate and completes only that row. Unresolved input stays editable until another preview | Clarification |
-| Plan | One proposal, existing review screen, zero automatic blocks | Browser assertions |
+| Rejected confirmation and late finish | Real deadline rejection, check the acknowledgement, PATCH, confirm with a new key and verify one saved block | Browser and SQL assertions |
+| Conflicting edit | A competing PATCH triggers 409. The edited title remains visible and Edit command starts another preview | Browser assertions |
+| Uncertain result | Leave without checking warns about a possible save and resets the editor with one confirmation attempt | Browser assertions |
+| Keyboard and clarification | Keyboard selects one round radio and completes only that row. Unresolved input stays editable until another preview | Clarification |
+| Plan | Advance the browser clock six minutes, open the same proposal and verify zero automatic blocks. Reload shows a missing-preview notice and generation options | Browser assertions |
+
+### Regression check
+
+With the application files temporarily restored to `80a6040`, all seven selected browser cases failed. The old app lost the cached plan after six simulated minutes, omitted the reload notice, rendered square radios, lacked conflict recovery guidance and omitted the uncertain-result warning. Two cases also cover behavior that already worked. The valid late draft was ignored, but the editor returned to the voice-only heading. The real late confirmation used a fresh key after PATCH, but checking the box left the rejection alert visible. The original application files were then replaced with the fixes.
 
 ## Screenshots
 
@@ -39,11 +46,13 @@ The panel sends the text for interpretation, reads the profile timezone, and dis
 - DC-012 is missing. Task fields stay inside command review. The existing manual Add task entry remains in the shell. This ticket supplies no general task editor.
 - DC-020 hands its editable transcript to the same panel as typing. The recorder ignores a timeout result if cancellation occurred during cleanup. Existing audio handling and copy remain available.
 - A null action without candidates requires corrected text and reinterpretation. Duplicate candidates use owned details for selection. Missing edits or times must be supplied before a replacement can be reviewed. Block-only targets use the planner's task lookup.
-- Cancel or Escape abandons capture, interpretation or draft editing before confirmation. The server may retain a temporary draft until expiry. Once Confirm sends a write, aborting the browser request cannot guarantee rollback. The panel locks the action during confirmation and offers same-key retry after an uncertain result. The key lives in this mounted panel. Reloading loses the retry context.
-- The plan link passes an opaque ID. The proposal is held in the account's in-memory query cache. A reload can return to plan generation because the contract has no proposal read endpoint.
+- Cancel or Escape abandons capture, interpretation or draft editing before confirmation. The server may retain a temporary draft until expiry. Once Confirm sends a write, aborting the browser request cannot guarantee rollback. The panel locks the action during confirmation and offers same-key retry after an uncertain result. Leave without checking clears the panel without another request. The action may already be saved. A rejected confirmation can be edited and a successful PATCH starts a new revision with a fresh key. The key lives in this mounted panel. Reloading loses the retry context.
+- The plan link passes an opaque ID. The account-scoped query cache keeps command proposals for the session without idle eviction. Server expiry still governs Apply. A reload loses the in-memory proposal. With no proposal read endpoint, the review page explains the loss and offers generation options.
+- When a target must be selected, DC-021/DC-022 return `payload: null` alongside the candidates. Interpreted times are lost and the user must enter them again.
+- Classifier startup for command-created tasks is deferred upstream. The team still needs to agree on when and how classification starts.
 
 ## Limits and reproduction
 
 No physical phone, live speech service, paid interpretation, screen reader or owner review was exercised. Chrome used synthetic microphone input and resized viewports. DC-041 consent, paid eligibility and funded automatic classification remain upstream work. Existing server allowlists still apply. No classification dispatch is added here.
 
-Use Node and npm versions from the manifest, build before E2E and provide a loopback PostgreSQL DATABASE_URL. Set COMMAND_SCREENSHOT_DIR to this screenshots directory to regenerate images during the browser suite. The live stack uses disposable databases and a loopback provider. The three optional live classification cases remain disabled. Reviewer C should check the manual fallback boundary and the transition from confirmation to proposal review.
+Use Node and npm versions from the manifest, build before E2E and provide a loopback PostgreSQL DATABASE_URL. Set COMMAND_SCREENSHOT_DIR to this screenshots directory to regenerate images during the browser suite. The live stack uses disposable databases and a loopback provider. Recovery cases start a fresh API instance and owner to stay within the ten-interpretations-per-minute limit. The three optional live classification cases remain disabled. Reviewer C should check the manual fallback boundary and the transition from confirmation to proposal review.
