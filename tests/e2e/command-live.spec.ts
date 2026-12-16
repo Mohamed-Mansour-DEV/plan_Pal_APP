@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { interpretation } from '../fixtures/commands/intent-fixtures';
 import { instant, requireDatabase, startLiveStack, TIMEZONE, type LiveStack } from './live-stack';
-import { addDays, localDate } from '../../apps/web/src/features/planner/time';
+import { addDays, localDate, mondayOf } from '../../apps/web/src/features/planner/time';
 
 requireDatabase();
 test.use({ permissions: ['microphone'], launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
@@ -60,6 +60,13 @@ async function preview(page: Page, text: string) {
   await command(page).fill(text);
   await command(page).press('Enter');
 }
+
+test('disclosure names only the command text as sent to OpenAI', async ({ page }) => {
+  // The interpreter receives only the command text and fixed rules (route.ts: input = text).
+  await expect(page.getByTestId('command-disclosure')).toHaveText('Paid command preview sends only the text of your command'
+    + ' to OpenAI (no task names, IDs or dates). OpenAI may keep abuse-monitoring logs for up to 30 days.');
+  await expect(page.getByTestId('voice-next-step')).toHaveText('Nothing has been saved.');
+});
 
 test('typed create reviews the patch and replays a lost response with one key', async ({ page }) => {
   model = interpretation({ intent: 'create_task', changes: { title: 'Write draft' } });
@@ -134,12 +141,21 @@ test('permission denial focuses typed input and a failed preview preserves text'
 });
 
 test('keyboard selects one duplicate and confirms only that task', async ({ page }) => {
-  for (const notes of ['First edition', 'Second edition']) await stack.call('POST', '/tasks', { title: 'Proofread', notes });
+  const list = await stack.call<{ id: string }>('POST', '/lists', { name: 'Editing desk' });
+  const ids: string[] = [];
+  for (const [notes, extra] of [['First edition', {}], ['Second edition', { list_id: list.id }]] as const) {
+    ids.push((await stack.call<{ id: string }>('POST', '/tasks', { title: 'Proofread', notes, ...extra })).id);
+  }
   model = interpretation({ intent: 'complete_task', target: { title_phrase: 'Proofread' } });
   await command(page).focus();
   await page.keyboard.type('Complete Proofread');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('radio')).toHaveCount(2);
+  // Duplicates are told apart by list name, never by internal task IDs.
+  await expect(page.locator('.cmd-choice', { hasText: 'Second edition' })).toContainText('List: Editing desk');
+  for (const label of await page.locator('.cmd-choice').allInnerTexts()) {
+    for (const id of ids) expect(label).not.toContain(id.slice(-6));
+  }
   await expect(page.getByRole('radio').first()).toHaveCSS('border-radius', '50%');
   await shots(page, 'clarification');
   await page.keyboard.press('Tab');
@@ -200,6 +216,34 @@ test('plan opens the generated proposal with no automatic apply', async ({ page 
   await link.click();
   await expect(page.getByRole('heading', { name: /Proposed changes/ })).toBeVisible();
   expect(await stack.query('SELECT id FROM plan_proposals')).toHaveLength(1);
+  expect(await stack.query("SELECT id FROM schedule_blocks WHERE source='auto'")).toEqual([]);
+});
+
+test('"Plan my week" plans this week from now on, with no automatic apply', async ({ page }) => {
+  // This week starts on Monday 00:00, which is already past (just past on Monday 00:xx).
+  // The planner must place nothing before now, whatever the weekday. Free time covers the whole
+  // week, so a planner that started at Monday 00:00 would place the Q1 task in the past.
+  const monday = mondayOf(localDate(Date.now(), TIMEZONE));
+  await stack.query('DELETE FROM availability'); // earlier windows would overlap the whole-week window
+  await stack.call('POST', '/availability', { start_at: instant(monday, '00:00'), end_at: instant(addDays(monday, 7), '00:00') });
+  const task = await stack.call<{ id: string; version: number }>('POST', '/tasks', { title: 'Week review', duration_minutes: 30 });
+  await stack.call('PATCH', `/tasks/${task.id}/priority`, { expected_version: task.version, quadrant: 'Q1' });
+  const before = await stack.query<{ count: string }>('SELECT count(*) FROM plan_proposals');
+  const blocks = await stack.query<{ count: string }>('SELECT count(*) FROM schedule_blocks');
+  model = interpretation({ intent: 'generate_plan', plan: { range: 'this_week' } });
+  await preview(page, 'Plan my week');
+  const now = Date.now();
+  const confirmed = page.waitForResponse('**/commands/*/confirm');
+  await button(page, 'Confirm').click();
+  const answer = await (await confirmed).json() as { kind: string; value: { id: string } };
+  expect(answer.kind).toBe('plan');
+  await expect(page.getByRole('link', { name: 'Review plan' })).toBeVisible();
+  expect((await stack.query<{ count: string }>('SELECT count(*) FROM plan_proposals'))[0]!.count).toBe(String(Number(before[0]!.count) + 1));
+  const [row] = await stack.query<{ placements: { task_id: string; start_at: string }[]; unplaced: { task_id: string }[] }>(
+    'SELECT placements, unplaced FROM plan_proposals WHERE id = $1', [answer.value.id]);
+  expect([...row!.placements, ...row!.unplaced].map(p => p.task_id)).toContain(task.id);
+  for (const placement of row!.placements) expect(Date.parse(placement.start_at)).toBeGreaterThanOrEqual(now);
+  expect(await stack.query('SELECT count(*) FROM schedule_blocks')).toEqual(blocks);
   expect(await stack.query("SELECT id FROM schedule_blocks WHERE source='auto'")).toEqual([]);
 });
 

@@ -103,6 +103,11 @@ export function CommandPanel({ text, setText, spoken, focusInput, reset, recorde
         if (!task || !block) throw new Error();
         data.details = [{ task, block }];
       }
+      if (next.candidates.length) {
+        // Tell duplicates apart by list name, never by internal task IDs.
+        const { items } = await get('lists') as { items: { id: string; name: string }[] };
+        data.lists = Object.fromEntries(items.map(l => [l.id, l.name]));
+      }
       if (next.candidates.length && (next.intent === 'schedule' || next.intent === 'reschedule')) {
         const bounds = weekBounds(localDate(Date.now(), zone), zone);
         const schedule = await get('schedule?' + new URLSearchParams(bounds)) as { schedule_version: number };
@@ -166,7 +171,8 @@ export function CommandPanel({ text, setText, spoken, focusInput, reset, recorde
               event.preventDefault(); event.currentTarget.form?.requestSubmit();
             }
           }} />
-        <p className="vc-hint" data-testid="voice-next-step">Nothing has been saved. Paid command preview sends your text, time zone and reference time to OpenAI. Abuse monitoring logs may be kept for up to 30 days.</p>
+        <p className="vc-hint" data-testid="voice-next-step">Nothing has been saved.</p>
+        <p className="vc-hint" data-testid="command-disclosure">Paid command preview sends only the text of your command to OpenAI (no task names, IDs or dates). OpenAI may keep abuse-monitoring logs for up to 30 days.</p>
       </> : <>
         <p className="vc-hint">Command · {text}</p><p>Times shown in {review.zone}</p>
         <fieldset className="cmd-options" key={draft.version} disabled={!!busy || uncertain} onChange={() => { setDirty(true); setError(''); }}>

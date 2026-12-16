@@ -17,8 +17,9 @@ export type Draft = {
   candidates: { task_id: string; version: number; title: string }[];
   clarification_questions: { id: string; question: string }[];
 };
-export type Detail = { task: PlannerTask & { notes?: string }; block: Block | null };
-export type Review = { draft: Draft; zone: string; details: Detail[]; scheduleVersion?: number };
+export type Detail = { task: PlannerTask & { notes?: string; list_id?: string }; block: Block | null };
+/** `lists` maps list IDs to names, loaded only when duplicates must be told apart. */
+export type Review = { draft: Draft; zone: string; details: Detail[]; scheduleVersion?: number; lists?: Record<string, string> };
 
 export function stage(draft: Draft) {
   if (!draft.intent || (!draft.payload && !draft.candidates.length)) return 'rewrite';

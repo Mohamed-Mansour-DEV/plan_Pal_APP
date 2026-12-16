@@ -3,7 +3,7 @@ import { wall, type Detail, type Review } from './draft';
 export function ReviewFields({ review, selected, choose }: {
   review: Review; selected: string; choose: (id: string) => void;
 }) {
-  const { draft, zone, details } = review;
+  const { draft, zone, details, lists } = review;
   const { intent, payload, candidates } = draft;
   const detail = candidates.length ? details.find(d => d.task.id === selected) : details[0];
   const fields = { ...detail?.task, ...(intent === 'edit_task' ? payload?.changes : payload) };
@@ -12,7 +12,7 @@ export function ReviewFields({ review, selected, choose }: {
   }).format(new Date(value));
   const label = (d: Detail) => [
     d.task.title, d.task.notes?.slice(0, 96), d.task.duration_minutes && d.task.duration_minutes + ' min',
-    d.task.due_at && 'Due ' + stampLabel(d.task.due_at), candidates.length > 0 && d.task.id.slice(-6),
+    d.task.due_at && 'Due ' + stampLabel(d.task.due_at), candidates.length > 0 && d.task.list_id && lists?.[d.task.list_id] && 'List: ' + lists[d.task.list_id],
   ].filter(Boolean).join(' · ');
   return <>
     {draft.clarification_questions.map(q => <p key={q.id}>{q.question}</p>)}

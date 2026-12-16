@@ -63,13 +63,13 @@
 | What | Setting |
 |---|---|
 | Provider and endpoint | OpenAI Responses API (`OPENAI_MODEL_ID`), called from the API server only with the server-side key |
-| What is sent | The command text the person typed or spoke, the prompt version's instructions, the profile time zone and the reference date and time. **No** task ids, task titles, notes, account id or email. |
+| What is sent | The command text the person typed or spoke and the prompt version's fixed instructions (`instructions: buildInstructions()`, `input: text` in `route.ts`). **No** time zone, date or reference time, task ids, task titles, notes, account id or email. |
 | Output | Strict JSON schema only; no tools; no retries; 20 s timeout |
 | Plan Pal storage | The resulting **draft** (`command_drafts`, 10-minute expiry, owner-scoped). The command text itself is not stored or logged. |
 | Provider storage setting | `store: false`, so no Responses application state is kept |
 | OpenAI retention (published) | OpenAI's "Your data" page (developers.openai.com/api/docs/guides/your-data, read 2026-12-15): API data is not used for training; `/v1/responses` keeps abuse-monitoring logs for up to 30 days by default (none with Zero Data Retention or Modified Abuse Monitoring, which need OpenAI's approval). Re-check before release. |
 
-**Disclosure in the product** comes with the command panel (DC-023) and the AI-sharing consent step (DC-041). DC-021 has no screen of its own; the endpoint is off by default and allowlisted until then. The voice page (DC-020) already names OpenAI for audio.
+**Disclosure in the product** comes with the command panel (DC-023: "Paid command preview sends only the text of your command to OpenAI (no task names, IDs or dates). OpenAI may keep abuse-monitoring logs for up to 30 days.") and the AI-sharing consent step (DC-041). DC-021 has no screen of its own; the endpoint is off by default and allowlisted until then. The voice page (DC-020) already names OpenAI for audio.
 
 ## Shared decisions (to confirm with reviewer B)
 
