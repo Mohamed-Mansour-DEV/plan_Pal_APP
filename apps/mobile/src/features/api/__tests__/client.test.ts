@@ -88,9 +88,44 @@ describe('native API client', () => {
   });
 });
 
+describe('planner calls', () => {
+  it('reads the schedule for a range', async () => {
+    const { calls, api } = recorder({ items: [], schedule_version: 7 });
+    const page = await api.listSchedule({ from: '2026-12-16T00:00:00.000Z', to: '2026-12-22T23:59:59.999Z' });
+    expect(page.schedule_version).toBe(7);
+    expect(calls[0]?.path).toBe('/api/v1/schedule?from=2026-12-16T00%3A00%3A00.000Z&to=2026-12-22T23%3A59%3A59.999Z');
+  });
+
+  it('asks for a plan without saving it, then applies with a key', async () => {
+    const proposal = { id: 'p1', version: 2, placements: [], unplaced: [], warnings: [], expires_at: '2026-12-17T00:00:00Z' };
+    const plan = recorder(proposal);
+    const got = await plan.api.proposePlan({ from: 'a', to: 'b', include_Q3: false, include_Q4: true });
+    expect(got.id).toBe('p1');
+    expect(JSON.parse(String(plan.calls[0]?.init?.body))).toEqual({ from: 'a', to: 'b', include_Q3: false, include_Q4: true, replan_task_ids: [] });
+
+    const apply = recorder({});
+    await apply.api.applyPlan(got, ['x'], 'key-123456789012');
+    expect(apply.calls[0]?.path).toBe('/api/v1/plans/p1/apply');
+    expect(JSON.parse(String(apply.calls[0]?.init?.body))).toEqual({
+      expected_version: 2,
+      selected_placement_ids: ['x'],
+      idempotency_key: 'key-123456789012',
+    });
+  });
+
+  it('rejects a plan response with no placements list', async () => {
+    const { api } = recorder({ id: 'p1' });
+    await expect(api.proposePlan({ from: 'a', to: 'b', include_Q3: false, include_Q4: false })).rejects.toBeInstanceOf(UnexpectedResponseError);
+  });
+});
+
 describe('error text', () => {
   it('explains a version conflict in plain words', () => {
     expect(describeError(new ApiError('conflict', 409, 'VERSION_CONFLICT', null))).toMatch(/changed somewhere else/);
+  });
+
+  it('tells the user to make a new plan when it is stale', () => {
+    expect(describeError(new ApiError('stale', 409, 'STALE_PROPOSAL', null))).toMatch(/Create a new plan/);
   });
 
   it('explains a missing connection', () => {
