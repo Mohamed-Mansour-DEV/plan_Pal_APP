@@ -24,7 +24,7 @@ The routes are the DC-002 operations `getConsent` and `patchConsent`, which alre
 |---|---|---|
 | `POST /api/v1/transcriptions` (DC-020 voice) | 1. In `preParsing`, after identity, the feature switch and funding, and before any byte of the upload is read. 2. Again just before the provider call. 3. Again after the provider answers. | `422 CONSENT_REQUIRED`. The recording is neither read nor sent. If consent was revoked during the call, the text is discarded. |
 | `POST /api/v1/commands/interpret` (DC-021) | 1. After identity, the feature switch and funding, and before the body is checked. 2. Again after the interpreter answers. | `422 CONSENT_REQUIRED`. Nothing is sent. If consent was revoked during the call, no draft is saved. |
-| DC-009 classification adapter (`createAdapterFromEnv`) | Before every call, for `task.ownerId`. | Throws `422 CONSENT_REQUIRED` before any request. |
+| DC-009 classification adapter (`createAdapterFromEnv`) | Before every call, for `task.ownerId` (`classification/consent.ts`, import-free so the adapter keeps its no-I/O structure). | Throws `ConsentRequiredError` (status 422, code `CONSENT_REQUIRED`) before any request. |
 
 Funding is checked before consent, so a Free account still gets `429 QUOTA_EXHAUSTED` and causes no consent lookup. `createApp({ consent })` lets tests without a database inject a gate. `server.ts` does not pass one, so production always uses the database gate.
 
