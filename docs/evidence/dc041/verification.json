@@ -1,0 +1,221 @@
+{
+  "task": "DC-041",
+  "date": "2026-12-16",
+  "branch": "arda-dc-041",
+  "base": "3306e0f73ddb53de4650d666a69a2e36929b79f0",
+  "tested": "2e086e6578dae4cc7807d4d2a9b0ea1de8d5588b",
+  "codeCommits": [
+    "bde57b4 DC-041 AI consent and SDK privacy manifest",
+    "15ad071 DC-041 Keep the classification adapter free of non-local imports",
+    "2e086e6 DC-041 Agree to AI processing in the live command and voice e2e stacks"
+  ],
+  "runtime": {
+    "node": "v24.21.0",
+    "npm": "11.19.0",
+    "os": "Windows 11 (x64)",
+    "expoSdk": "58.1.3",
+    "reactNative": "0.88.2",
+    "supabaseJs": "2.119.0",
+    "database": "local PostgreSQL 18.6 (tools/environment/local-db.mjs); DB suites create and drop their own databases",
+    "providers": "OpenAI and Supabase replaced by loopback stand-ins; no real provider call",
+    "xcode": "not available (Windows)",
+    "androidSdk": "not used (no Gradle build)"
+  },
+  "changed": [
+    ".env.example",
+    "apps/api/src/app.ts",
+    "apps/api/src/modules/classification/consent.ts",
+    "apps/api/src/modules/classification/index.ts",
+    "apps/api/src/modules/commands/route.ts",
+    "apps/api/src/modules/consent/consent.ts",
+    "apps/api/src/modules/transcription/route.ts",
+    "apps/mobile/app.config.ts",
+    "apps/mobile/app/settings.tsx",
+    "apps/mobile/src/__tests__/privacy-manifest.test.ts",
+    "apps/mobile/src/features/consent/AiConsentSection.tsx",
+    "apps/mobile/src/features/consent/__tests__/consent.test.tsx",
+    "apps/mobile/src/features/consent/disclosure.ts",
+    "apps/web/src/features/command/CommandPanel.tsx",
+    "apps/web/src/features/consent/AiConsentPanel.tsx",
+    "apps/web/src/features/consent/api.ts",
+    "apps/web/src/features/consent/disclosure.ts",
+    "apps/web/src/features/identity/ProfilePage.tsx",
+    "apps/web/src/features/voice/VoicePage.tsx",
+    "apps/web/src/features/voice/api.ts",
+    "docs/architecture/ai-consent.md",
+    "docs/architecture/classification-policy.md",
+    "docs/architecture/command-interpretation.md",
+    "docs/architecture/sdk-privacy-inventory.md",
+    "docs/architecture/voice-transcription.md",
+    "package.json",
+    "tests/consent-db/consent.test.mjs",
+    "tests/e2e/command-live.spec.ts",
+    "tests/e2e/voice-live.spec.ts",
+    "tests/e2e/voice.spec.ts",
+    "tests/evaluation/classification/live.test.ts",
+    "tests/foundation/commands-route.test.ts",
+    "tests/foundation/consent.test.ts",
+    "tests/foundation/security-hardening.test.ts",
+    "tests/foundation/transcription.test.ts",
+    "tests/integration/commands/interpret.test.ts",
+    "tests/security-db/hardening.test.mjs",
+    "vitest.consent-db.config.ts"
+  ],
+  "endpoints": [
+    "GET /api/v1/consents (DC-002 getConsent)",
+    "PATCH /api/v1/consents (DC-002 patchConsent)"
+  ],
+  "migrations": "none: uses the DC-002 consents and jobs tables from 002_dc002_contract_baseline.sql; 005 stays free",
+  "contractChanges": "none",
+  "commands": [
+    {
+      "command": "npm run lint",
+      "log": "logs/lint.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run typecheck",
+      "log": "logs/typecheck.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm test",
+      "log": "logs/test.log",
+      "exit": 0,
+      "result": "Test Files 37 passed | 1 skipped (38); Tests 678 passed | 3 skipped (681); includes tests/foundation/consent.test.ts (8)"
+    },
+    {
+      "command": "npm run build",
+      "log": "logs/build.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run security:scan",
+      "log": "logs/security-scan.log",
+      "exit": 0,
+      "result": "Secret scan: 593 files (3 in the web bundle), 0 findings"
+    },
+    {
+      "command": "npm run contracts:check",
+      "log": "logs/contracts-check.log",
+      "exit": 0,
+      "result": "Checked 77 schemas and 35 HTTP operations (unchanged)"
+    },
+    {
+      "command": "npm run test:contracts",
+      "log": "logs/contracts-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 50 passed (50)"
+    },
+    {
+      "command": "npm run test:contracts:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/contracts-db-test.log",
+      "exit": 0,
+      "result": "DC-002 database: 39 checks passed"
+    },
+    {
+      "command": "npm run verify:contracts (DATABASE_URL from the local DB config, not printed); docs/evidence/dc002 restored afterwards",
+      "log": "logs/contracts-verify.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:integration (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/integration-test.log",
+      "exit": 0,
+      "result": "Test Files 13 passed (13); Tests 319 passed (319)"
+    },
+    {
+      "command": "npm run test:identity",
+      "log": "logs/identity-test.log",
+      "exit": 0,
+      "result": "Test Files 6 passed (6); Tests 72 passed (72)"
+    },
+    {
+      "command": "npm run test:identity:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/identity-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 35 passed (35)"
+    },
+    {
+      "command": "npm run test:security:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/security-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 5 passed (5)"
+    },
+    {
+      "command": "npm run test:commands:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/commands-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 17 passed (17)"
+    },
+    {
+      "command": "npm run test:classification:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/classification-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 23 passed (23)"
+    },
+    {
+      "command": "npm run test:consent:db (new) (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/consent-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 9 passed (9)"
+    },
+    {
+      "command": "npm run typecheck:mobile",
+      "log": "logs/mobile-typecheck.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "node node_modules/jest/bin/jest.js --ci --json --outputFile=../../docs/evidence/dc041/logs/mobile-test-results.json (cwd apps/mobile)",
+      "log": "logs/mobile-test.log",
+      "exit": 0,
+      "result": "Test Suites 20 passed (20); Tests 131 passed | 3 skipped (134); consent.test.tsx 4 and privacy-manifest.test.ts 4, each in both platform projects"
+    },
+    {
+      "command": "CI=1 npm run deps:check --prefix apps/mobile",
+      "log": "logs/mobile-deps-check.log",
+      "exit": 0,
+      "result": "Dependencies are up to date"
+    },
+    {
+      "command": "CI=1 npx -y expo-doctor@1.21.9 (cwd apps/mobile)",
+      "log": "logs/mobile-doctor.log",
+      "exit": 0,
+      "result": "20/20 checks passed"
+    },
+    {
+      "command": "npm run verify:mobile:native",
+      "log": "logs/mobile-verify-native.log",
+      "exit": 0,
+      "result": "Android prebuild twice: match true; fingerprint match true; iOS skipped (Windows)"
+    },
+    {
+      "command": "npm run test:e2e (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/e2e.log",
+      "exit": 0,
+      "result": "61 passed (61), no retries; includes the new voice.spec.ts DC-041 consent flow (logs/e2e-list.log)"
+    }
+  ],
+  "networkObservation": "consent-db-test: built API process with loopback OpenAI stand-in. Without consent: 0 requests while tasks, priority and plans work. After grant: exactly /v1/responses and /v1/audio/transcriptions. After revoke: still 2. Classification adapter: 0 requests without consent.",
+  "ownerBlocked": [
+    "App Store Connect App Privacy form (docs/architecture/sdk-privacy-inventory.md section 5)",
+    "Play Console Data safety form, with the account-deletion URL once DC-040 provides it",
+    "Privacy policy URL naming Supabase and OpenAI, entered in both consoles",
+    "Provider terms and data-processing agreements (Supabase, OpenAI)"
+  ],
+  "notRun": [
+    "iOS prebuild/archive: confirm generated PrivacyInfo.xcprivacy and Xcode privacy report (needs macOS or EAS)",
+    "Android APK/AAB build: confirm merged manifest permissions with aapt (no Android SDK; DC-035 CI unavailable: GitHub Actions billing)",
+    "Physical devices: native consent screen and dev menu without SYSTEM_ALERT_WINDOW",
+    "Real OpenAI or Supabase project: not authorized; all provider traffic used loopback stand-ins"
+  ],
+  "mutationChecks": [
+    "requireAiConsent made a no-op: consent-db suite failed 4 of 9 (both revoke-during-call tests, adapter, built-process network test); source restored",
+    "one required reason (FileTimestamp 0A2A.1) removed from app.config.ts: privacy-manifest test failed; restored"
+  ]
+}
