@@ -1,3 +1,5 @@
+import { useIdentity } from './identity/IdentityContext';
+import { TasksPage } from './tasks/TasksPage';
 import { ProfilePage } from './identity/ProfilePage';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Banner, EmptyState, LoadingRows } from '../components/Parts';
@@ -40,6 +42,8 @@ export function RoutePage({ route }: { route: RouteDef }) {
   const { listId, taskId } = useParams();
   const state = parsePageState(params.get('state'));
 
+  const { session } = useIdentity();
+  if (session && (route.id === 'tasks' || route.id === 'list')) return <TasksPage key={session.user.id + listId} listId={listId} />;
   if (route.id === 'account') return <ProfilePage />;
   if (route.id === 'matrix') return <MatrixPage />;
   if (route.id === 'schedule') return <PlannerPage />;

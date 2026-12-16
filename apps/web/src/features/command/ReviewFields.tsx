@@ -1,3 +1,4 @@
+import { TaskFields } from '../tasks/TaskFields';
 import { wall, type Detail, type Review } from './draft';
 
 export function ReviewFields({ review, selected, choose }: {
@@ -27,12 +28,8 @@ export function ReviewFields({ review, selected, choose }: {
     {detail?.block && <p>Currently scheduled for {stampLabel(detail.block.start_at)} – {stampLabel(detail.block.end_at)}</p>}
     {(!candidates.length || detail) && <div key={selected} className="cmd-fields">
       {(intent === 'create_task' || intent === 'edit_task') && <>
-        <label>Title<input className="pp-input" name="title" required maxLength={120} defaultValue={fields.title} /></label>
-        <label>Notes<textarea className="pp-input" name="notes" rows={2} maxLength={2000} defaultValue={fields.notes} /></label>
-        <div className="cmd-pair">
-          <label>Duration (minutes)<input className="pp-input" name="duration" type="number" min={15} max={480} defaultValue={fields.duration_minutes ?? ''} /></label>
-          <label>Deadline<input className="pp-input" name="deadline" type="datetime-local" defaultValue={wall(fields.due_at, zone)} /></label>
-        </div>
+        <TaskFields values={{ title: fields.title ?? '', notes: fields.notes ?? '',
+          duration: String(fields.duration_minutes ?? ''), deadline: wall(fields.due_at, zone) }} />
         {fields.due_at && <p>Draft deadline · {stampLabel(fields.due_at)}</p>}
       </>}
       {(intent === 'schedule' || intent === 'reschedule') && <>
