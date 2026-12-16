@@ -5,6 +5,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test } from '@playwright/test';
+import { interpretation } from '../fixtures/commands/intent-fixtures';
 import { instant, nextWeek, requireDatabase, startLiveStack, type LiveStack } from './live-stack';
 
 requireDatabase();
@@ -24,12 +25,13 @@ test.beforeAll(async () => {
     request.on('end', () => {
       if (request.url === '/v1/audio/transcriptions') transcriptions++;
       response.writeHead(200, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify({ text: SPOKEN }));
+      response.end(JSON.stringify(request.url === '/v1/audio/transcriptions' ? { text: SPOKEN } : { object: 'response', status: 'completed',
+        output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(interpretation({ intent: 'create_task', changes: { title: 'Buy oat milk at five' } })) }] }] }));
     });
   });
   await new Promise<void>((resolve) => provider.listen(0, '127.0.0.1', resolve));
   stack = await startLiveStack('dc027v', { env: (owner) => ({
-    TRANSCRIPTION_ENABLED: 'true', TRANSCRIPTION_ALLOWED_OWNERS: owner,
+    COMMANDS_ENABLED: 'true', COMMANDS_ALLOWED_OWNERS: owner, TRANSCRIPTION_ENABLED: 'true', TRANSCRIPTION_ALLOWED_OWNERS: owner, OPENAI_MODEL_ID: 'fixture',
     OPENAI_API_KEY: 'dc027-test-only-not-a-real-key', OPENAI_TRANSCRIPTION_MODEL_ID: 'gpt-transcribe',
     OPENAI_BASE_URL: 'http://127.0.0.1:' + (provider.address() as AddressInfo).port + '/v1',
   }) });
@@ -40,26 +42,29 @@ test.afterAll(async () => {
 });
 
 test('stubbed speech becomes a saved task that is then prioritised and scheduled; the stand-in is named in the test', async ({ page }) => {
-  await stack.open(page, { 'POST transcriptions': 'transcribe', 'POST tasks': 'createTask' });
+  await stack.open(page, { 'POST commands/interpret': 'interpretCommand', 'PATCH commands/{id}': 'patchCommand', 'POST commands/{id}/confirm': 'confirmCommand' });
   await page.goto('/voice');
-  await expect(page.getByRole('heading', { name: 'Voice capture', level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: 'Start recording' }).click();
-  await expect(page.getByText('Recording', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Type or speak a command', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Start recording', exact: true }).click();
   await page.waitForTimeout(1500);
-  await page.getByRole('button', { name: 'Stop and transcribe' }).click();
+  await page.getByRole('button', { name: 'Stop and transcribe', exact: true }).click();
   const box = page.getByLabel('Transcript (you can edit it)');
   await expect(box).toHaveValue(SPOKEN);
-  await box.fill('Buy oat milk at five');
-  await page.getByRole('button', { name: 'Add as task' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Task added.' })).toBeVisible();
+  await box.fill('Add Buy oat milk at five');
+  await page.getByRole('button', { name: 'Preview command', exact: true }).click();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Buy oat milk at five');
+  expect(await stack.query('SELECT id FROM tasks')).toEqual([]); // nothing is saved before confirm
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(page.getByText('Task saved · Buy oat milk at five')).toBeVisible();
   expect(transcriptions).toBe(1);
 
-  // The spoken task is an ordinary task: it is listed after a reload, and can be prioritised and scheduled.
-  const [task] = (await stack.call<{ items: { id: string; version: number; title: string }[] }>('GET', '/tasks?q=oat')).items;
-  expect(task?.title).toBe('Buy oat milk at five');
-  await stack.call('PATCH', `/tasks/${task!.id}/priority`, { expected_version: task!.version, quadrant: 'Q1' });
+  // The spoken task is an ordinary task: it can be prioritised and scheduled, and is listed after a reload.
+  const rows = await stack.query<{ id: string; version: number }>("SELECT id, version FROM tasks WHERE title = 'Buy oat milk at five'");
+  expect(rows).toHaveLength(1);
+  const task = rows[0]!;
+  await stack.call('PATCH', `/tasks/${task.id}/priority`, { expected_version: Number(task.version), quadrant: 'Q1' });
   await stack.call('POST', '/availability', { start_at: instant(week.iso, '09:00'), end_at: instant(week.iso, '12:00') });
-  await stack.call('POST', '/schedule', { task_id: task!.id, start_at: instant(week.iso, '09:30'), end_at: instant(week.iso, '10:00') });
+  await stack.call('POST', '/schedule', { task_id: task.id, start_at: instant(week.iso, '09:30'), end_at: instant(week.iso, '10:00') });
   await page.goto('/tasks');
   await expect(page.locator('.task-row').filter({ hasText: 'Buy oat milk at five' })).toBeVisible();
   expect(await stack.query('SELECT start_at FROM schedule_blocks')).toEqual([{ start_at: new Date(instant(week.iso, '09:30')) }]);
