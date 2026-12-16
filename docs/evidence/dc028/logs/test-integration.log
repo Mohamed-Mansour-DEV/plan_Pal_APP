@@ -4,14 +4,14 @@
 
 .env not found. Continuing without it.
 
- RUN  v5.1.0 <repo>
+ RUN  v5.1.0 C:/Users/Ahmet/Desktop/planpal-dc028
 
 
  Test Files  13 passed (13)
       Tests  319 passed (319)
-   Start at  11:39:13
-   Duration  17.96s (tests 82%, import 14%, transform 3%)
+   Start at  13:16:58
+   Duration  18.61s (tests 79%, import 17%, transform 4%)
 
-    Isolate  13 workers spawned · ~106ms startup each (spawn + environment, per file)
-             at least ~1.27s faster with isolate: false — reuses workers across files instead of one per file
+    Isolate  13 workers spawned · ~116ms startup each (spawn + environment, per file)
+             at least ~1.39s faster with isolate: false — reuses workers across files instead of one per file
 
