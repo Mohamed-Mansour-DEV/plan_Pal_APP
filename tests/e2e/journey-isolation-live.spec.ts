@@ -101,7 +101,7 @@ test('AI provider failure: the request is refused, manual work is untouched and 
   const edited = await stack.call<{ version: number; title: string }>('PATCH', `/tasks/${created.id}`, { expected_version: current, title: 'Hand-prioritised task (edited)' });
   expect(edited.title).toBe('Hand-prioritised task (edited)');
   await stack.call('POST', '/availability', { start_at: instant(week.iso, '09:00'), end_at: instant(week.iso, '12:00') });
-  const plan = await stack.call<{ placements: unknown[] }>('POST', '/plans', {});
+  const plan = await stack.call<{ placements: unknown[] }>('POST', '/plans', { from: instant(week.iso, '00:00'), to: instant(week.iso, '23:59'), include_Q3: false, include_Q4: false, replan_task_ids: [] });
   expect(plan.placements.length).toBeGreaterThan(0);
   expect(await stack.query('SELECT id FROM schedule_blocks')).toEqual([]); // a preview saves nothing
   note('provider-calls', `AI provider requests seen: ${providerCalls}`);
