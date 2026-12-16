@@ -1,0 +1,39 @@
+
+> plan-pal@0.0.0 build
+> npm run build --workspaces
+
+
+> @plan-pal/domain@0.1.0 build
+> tsc --project tsconfig.json
+
+
+> @plan-pal/api@0.0.0 prebuild
+> npm run build --workspace @plan-pal/domain
+
+
+> @plan-pal/domain@0.1.0 build
+> tsc --project tsconfig.json
+
+
+> @plan-pal/api@0.0.0 build
+> tsc --project tsconfig.json
+
+
+> @plan-pal/web@0.0.0 build
+> tsc --project tsconfig.json && vite build
+
+[36mvite v8.3.5 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 163 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.40 kB │ gzip:   0.27 kB
+dist/assets/index-CAJYb38M.css   27.95 kB │ gzip:   5.56 kB
+dist/assets/index-D5ytL2Wt.js   412.77 kB │ gzip: 126.48 kB
+
+[32m✓ built in 297ms[39m
+
+> @plan-pal/contracts@0.1.0 build
+> node ../../scripts/contracts/build.mjs
+
+Generated 77 schemas and 35 HTTP operations.

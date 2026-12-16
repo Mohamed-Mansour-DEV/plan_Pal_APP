@@ -1,0 +1,9 @@
+
+> plan-pal@0.0.0 test:e2e
+> node scripts/run-e2e.mjs
+
+
+Running 79 tests using 1 worker
+···············································································
+  79 passed (7.4m)
+::notice title=🎭 Playwright Run Summary::  79 passed (7.4m)
