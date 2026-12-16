@@ -94,6 +94,6 @@ export function AuthScreen() {
         </form>
         <nav aria-label="Account options">{mode === 'signin' ? <><button className="text-button" onClick={() => switchMode('recovery')}>Forgot password?</button><span>New to Plan Pal? <button className="text-button" onClick={() => switchMode('signup')}>Create an account</button></span></> : <button className="text-button" onClick={() => switchMode('signin')}>Back to sign in</button>}</nav>
       </>}
-    </section><p className="identity-footer">A little clarity for your everyday.</p>
+    </section><p className="identity-footer">A little clarity for your everyday. <a href="/delete-account">Delete an account</a></p>
   </main>;
 }

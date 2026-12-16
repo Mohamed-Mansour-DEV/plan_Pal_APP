@@ -2,7 +2,7 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 
 import { authRedirect, type IdentityConfig } from './config';
 import { AuthEvents } from './events';
-import { AccountCache, AccountSession, SessionExpiredError } from './session';
+import { AccountCache, AccountSession, ApiError, SessionExpiredError } from './session';
 import type { SecureAuthStorage } from './storage';
 
 /** The supabase-js auth methods the native adapter uses; tests mock this boundary. */
@@ -25,6 +25,8 @@ export type IdentityStatus = 'unconfigured' | 'loading' | 'signedOut' | 'recover
 export type IdentitySnapshot = Readonly<{ status: IdentityStatus; session: Session | null; notice: string | null }>;
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+/** DC-040: returns an access token from a fresh password sign-in, without replacing the stored session. */
+export type Reauthenticate = (email: string, password: string) => Promise<string>;
 
 const CODE = /^[A-Za-z0-9._~-]{8,512}$/;
 
@@ -48,6 +50,7 @@ export class NativeIdentity {
     private readonly storage: SecureAuthStorage,
     private readonly config: IdentityConfig,
     fetchImpl?: Fetch,
+    private readonly reauthenticate?: Reauthenticate,
   ) {
     this.account = new AccountSession(
       config.apiUrl,
@@ -200,6 +203,46 @@ export class NativeIdentity {
     const result = await this.auth.updateUser({ password });
     if (result.error) throw new Error('Unable to complete this request. Please try again later.');
     await this.signOut('Password updated. Sign in with your new password.');
+  }
+
+  /**
+   * DC-040 in-app account deletion. A fresh password sign-in proves it is the
+   * account holder; the server revokes every session, deletes the sign-in
+   * account and erases owned data. This device then clears its account data.
+   */
+  async deleteAccount(password: string, idempotencyKey: string): Promise<'completed' | 'processing'> {
+    const email = this.#snapshot.session?.user.email;
+    if (this.#snapshot.status !== 'signedIn' || !email) throw new Error('Sign in again to delete your account.');
+    if (!this.reauthenticate) throw new Error('Account deletion is unavailable right now. Nothing was deleted. Try again later.');
+    let proof: string;
+    try {
+      proof = await this.reauthenticate(email, password);
+    } catch {
+      throw new Error('Your password could not be confirmed. Nothing was deleted.');
+    }
+    let receipt: unknown;
+    try {
+      receipt = await this.account.request('/api/v1/account/deletion', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reauthentication_token: proof, idempotency_key: idempotencyKey }),
+      });
+    } catch (error) {
+      if (error instanceof SessionExpiredError) {
+        await this.#expiring;
+        throw new Error('Your session ended. Sign in again to delete your account.', { cause: error });
+      }
+      if (error instanceof ApiError && error.status === 503) {
+        throw new Error('Account deletion is unavailable right now. Nothing was deleted. Try again later.', { cause: error });
+      }
+      throw new Error('Your account could not be deleted. Try again later.', { cause: error });
+    }
+    const state = receipt && typeof receipt === 'object' ? (receipt as { state?: unknown }).state : undefined;
+    if (state !== 'completed' && state !== 'processing') throw new Error('Your account could not be deleted. Try again later.');
+    await this.signOut(state === 'completed'
+      ? 'Your account and its data were deleted. You have been signed out on every device.'
+      : 'Your account was deleted and can no longer sign in. Data removal finishes automatically.');
+    return state;
   }
 
   #prepareSignIn() {

@@ -68,6 +68,8 @@ jobs:
         run: npm run test:planner:db
       - name: Verify DC-017 atomic plan application and replay
         run: npm run test:apply:db
+      - name: Verify DC-040 account erasure, tombstones and restore replay
+        run: npm run test:deletion:db
       - name: Verify DC-003 owner boundaries on isolated PostgreSQL
         run: npm run test:identity:db
       - name: Verify DC-002 migrations and invariants on an isolated database

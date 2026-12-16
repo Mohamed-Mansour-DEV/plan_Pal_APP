@@ -10,8 +10,12 @@ import Fastify from 'fastify';
 import { registerIdentity } from './modules/identity/boundary.js';
 import type { IdentityVerifier } from './modules/identity/auth.js';
 import { type DatabaseDependency, unavailableDatabase } from './database.js';
+import { AccountErasure, type AccountErasureDependencies } from './modules/account/erasure.js';
+import { registerAccount, type AccountRouteLimits } from './modules/account/routes.js';
 
-export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions } = {}) {
+export type AccountDependencies = Omit<AccountErasureDependencies, 'database'> & { limits?: AccountRouteLimits };
+
+export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; account?: AccountDependencies } = {}) {
   const database = dependencies.database ?? unavailableDatabase;
   const app = Fastify({ logger: false });
   registerIdentity(app, dependencies.identity, dependencies.allowedOrigins ?? [], database);
@@ -22,6 +26,8 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
   registerTasks(app, database);
   registerClassificationLifecycle(app, database);
   registerTranscription(app, dependencies.transcription);
+  const { limits, ...account } = dependencies.account ?? {};
+  registerAccount(app, new AccountErasure({ database, ...account }), limits); // DC-040
   app.addHook('onClose', async () => database.close());
   app.setNotFoundHandler(async (request, reply) => reply.code(404).send({
     error: { code: 'NOT_FOUND', message: 'Resource not found.', requestId: request.id },
@@ -30,7 +36,9 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
     const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
     const domain = error instanceof DomainError ? error
       : code === 'FST_ERR_CTP_BODY_TOO_LARGE' ? new DomainError(422, 'VALIDATION_ERROR', 'The upload is too large.') // DC-020: bounded uploads
-      : ['23514','22003','22007','22008'].includes(String(code)) ? invalid() : undefined;
+      : ['23514','22003','22007','22008'].includes(String(code)) ? invalid()
+      // DC-040: a request for an erased account (tombstone trigger) ends that session.
+      : code === 'PE410' ? new DomainError(401, 'UNAUTHENTICATED', 'Your session is invalid or expired.') : undefined;
     if (domain) return reply.code(domain.status).send({ error: { code: domain.code, message: domain.message, requestId: request.id } });
     const validation = typeof error === 'object' && error !== null && 'validation' in error && Array.isArray(error.validation);
     return reply.code(validation ? 422 : 500).send({
