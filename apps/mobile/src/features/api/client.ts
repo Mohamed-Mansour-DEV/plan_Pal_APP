@@ -1,6 +1,9 @@
 import { UnexpectedResponseError } from './errors';
 import type {
   Classification,
+  CommandDraft,
+  CommandPatchFields,
+  CommandResult,
   PlanProposal,
   PlanRequest,
   Quadrant,
@@ -43,6 +46,19 @@ function expectTask(value: unknown): Task {
 function expectClassification(value: unknown): Classification {
   if (!isRecord(value) || typeof value['task_id'] !== 'string' || typeof value['state'] !== 'string') throw new UnexpectedResponseError();
   return value as unknown as Classification;
+}
+
+function expectDraft(value: unknown): CommandDraft {
+  if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['version'] !== 'number') throw new UnexpectedResponseError();
+  return {
+    id: value['id'],
+    version: value['version'],
+    intent: typeof value['intent'] === 'string' ? (value['intent'] as CommandDraft['intent']) : null,
+    payload: isRecord(value['payload']) ? (value['payload'] as Record<string, unknown>) : null,
+    candidates: Array.isArray(value['candidates']) ? (value['candidates'] as CommandDraft['candidates']) : [],
+    clarification_questions: Array.isArray(value['clarification_questions']) ? (value['clarification_questions'] as CommandDraft['clarification_questions']) : [],
+    expires_at: typeof value['expires_at'] === 'string' ? value['expires_at'] : '',
+  };
 }
 
 /** Typed calls to the shared API. Every response is shape-checked so a wrong answer never reaches a screen. */
@@ -114,6 +130,24 @@ export function createApi(request: Requester) {
         selected_placement_ids: selectedPlacementIds,
         idempotency_key: idempotencyKey,
       });
+    },
+
+    async interpretCommand(text: string, timezoneHint: string): Promise<CommandDraft> {
+      return expectDraft(await send('POST', '/commands/interpret', { text, timezone_hint: timezoneHint }));
+    },
+
+    async patchCommand(draft: CommandDraft, fields: CommandPatchFields): Promise<CommandDraft> {
+      return expectDraft(await send('PATCH', `/commands/${encodeURIComponent(draft.id)}`, { expected_version: draft.version, ...fields }));
+    },
+
+    /** Runs the confirmed command. The key makes a retry safe: the same key never runs twice. */
+    async confirmCommand(draft: CommandDraft, idempotencyKey: string): Promise<CommandResult> {
+      const data = await send('POST', `/commands/${encodeURIComponent(draft.id)}/confirm`, {
+        expected_version: draft.version,
+        idempotency_key: idempotencyKey,
+      });
+      if (!isRecord(data) || typeof data['kind'] !== 'string') throw new UnexpectedResponseError();
+      return data as unknown as CommandResult;
     },
 
     async deleteTask(id: string, expectedVersion: number): Promise<void> {
