@@ -40,7 +40,19 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       softwareKeyboardLayoutMode: 'resize',
       predictiveBackGestureEnabled: false,
     },
-    plugins: ['expo-router'],
+    plugins: [
+      'expo-router',
+      [
+        'expo-audio',
+        {
+          microphonePermission: 'Plan Pal uses the microphone only while you record a voice command.',
+          recordAudioAndroid: true,
+          // Recording and playback stop when the app leaves the screen (DC-038).
+          enableBackgroundRecording: false,
+          enableBackgroundPlayback: false,
+        },
+      ],
+    ],
     experiments: { typedRoutes: false },
     extra: easProjectId ? { eas: { projectId: easProjectId } } : {},
   };
