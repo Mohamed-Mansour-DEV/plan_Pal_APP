@@ -118,3 +118,46 @@ export interface PlanRequest extends ScheduleRange {
   include_Q3: boolean;
   include_Q4: boolean;
 }
+
+export type CommandIntent =
+  | 'create_task'
+  | 'edit_task'
+  | 'complete_task'
+  | 'reopen_task'
+  | 'schedule'
+  | 'reschedule'
+  | 'unschedule'
+  | 'generate_plan';
+
+export interface CommandCandidate {
+  task_id: string;
+  title: string;
+  version: number;
+}
+
+export interface CommandQuestion {
+  id: string;
+  question: string;
+}
+
+/** What the assistant understood. Nothing has changed until it is confirmed. */
+export interface CommandDraft {
+  id: string;
+  version: number;
+  intent: CommandIntent | null;
+  payload: Record<string, unknown> | null;
+  candidates: CommandCandidate[];
+  clarification_questions: CommandQuestion[];
+  expires_at: string;
+}
+
+export type CommandResult =
+  | { kind: 'task'; value: Task }
+  | { kind: 'block'; value: ScheduleBlock }
+  | { kind: 'plan'; value: PlanProposal }
+  | { kind: 'unscheduled'; task_id: string };
+
+export interface CommandPatchFields {
+  edited_payload?: Record<string, unknown>;
+  selected_task_id?: string;
+}
