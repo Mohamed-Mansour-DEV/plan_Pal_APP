@@ -64,7 +64,8 @@ test('stubbed speech becomes a saved task that is then prioritised and scheduled
   const task = rows[0]!;
   await stack.call('PATCH', `/tasks/${task.id}/priority`, { expected_version: Number(task.version), quadrant: 'Q1' });
   await stack.call('POST', '/availability', { start_at: instant(week.iso, '09:00'), end_at: instant(week.iso, '12:00') });
-  await stack.call('POST', '/schedule', { task_id: task.id, start_at: instant(week.iso, '09:30'), end_at: instant(week.iso, '10:00') });
+  const [versions] = await stack.query<{ task_version: string | number; schedule_version: string | number }>('SELECT (SELECT version FROM tasks WHERE id = $1) AS task_version, (SELECT schedule_version FROM user_profiles LIMIT 1) AS schedule_version', [task.id]);
+  await stack.call('POST', '/schedule', { task_id: task.id, start_at: instant(week.iso, '09:30'), end_at: instant(week.iso, '10:00'), expected_task_version: Number(versions!.task_version), expected_schedule_version: Number(versions!.schedule_version) });
   await page.goto('/tasks');
   await expect(page.locator('.task-row').filter({ hasText: 'Buy oat milk at five' })).toBeVisible();
   expect(await stack.query('SELECT start_at FROM schedule_blocks')).toEqual([{ start_at: new Date(instant(week.iso, '09:30')) }]);
