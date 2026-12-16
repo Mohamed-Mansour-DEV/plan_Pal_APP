@@ -44,6 +44,7 @@ function RootStack() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Home' }} />
           <Stack.Screen name="task/new" options={{ title: 'New task', presentation: 'modal' }} />
           <Stack.Screen name="task/[id]" options={{ title: 'Task' }} />
+          <Stack.Screen name="command" options={{ title: 'Command', presentation: 'modal' }} />
 <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         </Stack.Protected>
         <Stack.Protected guard={signedOut}>
