@@ -21,7 +21,10 @@ interface MatrixData {
 async function loadMatrix(api: Api): Promise<MatrixData> {
   const [all, q1, q2, q3, q4] = await Promise.all([
     api.listTasks({ status: 'open', limit: 50 }),
-    ...ORDER.map((quadrant) => api.listTasks({ status: 'open', quadrant, limit: 50 })),
+    api.listTasks({ status: 'open', quadrant: 'Q1', limit: 50 }),
+    api.listTasks({ status: 'open', quadrant: 'Q2', limit: 50 }),
+    api.listTasks({ status: 'open', quadrant: 'Q3', limit: 50 }),
+    api.listTasks({ status: 'open', quadrant: 'Q4', limit: 50 }),
   ]);
   const byQuadrant = { Q1: q1.items, Q2: q2.items, Q3: q3.items, Q4: q4.items };
   const placed = new Set(ORDER.flatMap((id) => byQuadrant[id].map((task) => task.id)));
