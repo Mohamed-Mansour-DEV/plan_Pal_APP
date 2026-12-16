@@ -1,62 +1,75 @@
 # DC-033 · Scrum report and presentation evidence
 
+This handoff uses the fields of the blueprint handoff template ([SCRUM-42](https://ostimteknik-team-l4qhdkpe.atlassian.net/browse/SCRUM-42)).
+
 | Field | Value |
 |---|---|
-| Ticket | DC-033 |
-| Owner | C |
-| Reviewer | B |
-| Dependencies | DC-025, DC-027, DC-028 (on `main`); DC-031, DC-032 (**open branches**, linked at their branch) |
-| Branch | `c-dc-033`, from `main` at `72649c3` |
-| Inputs | Repository files and git history only (see [evidence index](../../report/evidence-index.md)) |
-| Scope boundary | Documents and one check script only. No product rule, stack, visual token, contract or acceptance threshold changed. |
-| Status | **Not complete. Draft for review.** The evidence-backed parts are done. The Scrum-ceremony sections and the instruction mapping wait for records that are not in the repository (M1–M9). |
+| Ticket and specification version | DC-033 ([SCRUM-38](https://ostimteknik-team-l4qhdkpe.atlassian.net/browse/SCRUM-38)), Owner C, Reviewer B, estimate 10 h. Report outline: SCRUM-59. Slide outline: SCRUM-60. |
+| Single final outcome | An evidence-backed assignment package that describes the work and its outcomes accurately |
+| Repository, base commit and branch | Project-SENG/plan_Pal_APP, base `main` at `72649c3`, branch `c-dc-033` |
+| Upstream contract/design versions | DC-025, DC-027, DC-028 on `main`. DC-031 and DC-032 on open branches, linked at their branch tips (listed in `baseline-refs.txt`). |
+| Changed paths and migrations | New files only: `docs/report/` (3 files) and `docs/evidence/dc033/`. No migration, product code, rule, token, contract or threshold changed. |
+| Status | **Draft, not complete.** Every evidence-backed part is done and tested. The remaining gaps need records that exist in neither the repository nor Jira (M1, M4–M10). |
 
 ## Deliverables
 
 | Path | Content |
 |---|---|
-| [docs/report/final-report.md](../../report/final-report.md) | Scrum report: scope forecast, actual delivery from git history, forecast vs actual, outcomes per capability, quality, release decision, unresolved issues, limits |
-| [docs/report/presentation.md](../../report/presentation.md) | Eight slides: on-slide text, speaker notes and evidence per slide |
-| [docs/report/evidence-index.md](../../report/evidence-index.md) | Every evidence item (E1–E5) with its source, plus the list of missing records |
-| `docs/evidence/dc033/check-links.mjs` | Checks every link and `[E…]` reference in the three files |
+| [final-report.md](../../report/final-report.md) | Report in the blueprint's 12-section outline, plus §0 instruction mapping |
+| [presentation.md](../../report/presentation.md) | 8 slides in the SCRUM-60 order: presenter, on-slide text, speaker notes, evidence |
+| [evidence-index.md](../../report/evidence-index.md) | Evidence E1–E7 with sources, and the list of missing records |
+| `jira-snapshot.json` | Jira state on 16 Dec 2026 22:55 (+03:00): sprints, 83 issues (owner, reviewer, estimate, status), comment dates and authors. Comment text stays in Jira. |
+| `baseline-refs.txt` | The 44 branch tips the git figures are computed from |
+| `check-links.mjs` | Checks that every link and `[E…]` reference resolves (files, branch files, PRs, Jira keys) |
+| `report.test.mjs` | 7 tests that recompute every git, Jira and DC-031 figure and check the outline and the honesty rules |
 
-## Acceptance
+## Acceptance criterion → actual evidence
 
-| Criterion | State |
-|---|---|
-| Every PDF instruction maps to evidence | **Not met.** The assignment PDF is not in the repository (M1). Report §1 holds the empty mapping table. |
-| No invented meetings or metrics | Met for what is written. Sprint, daily, review and retrospective content is left as marked gaps (M4–M7). Effort figures are labelled forecast. Actuals come only from git history. |
-| All core product capabilities appear in outcomes | Met: report §6, including capabilities not started. |
-| Unresolved issues explicit | Met: report §7.2 and §7.3, from the DC-031 and DC-027 defect records. |
-| Evidence links open | Met for repository and branch links: `check-links.mjs` PASS, 177 links and references. Checked offline against the fetched git refs, not by opening URLs in a browser. |
-| Forecasts distinguished from actuals | Met: report rules at the top, §3.1 and §4.4. |
-| PRs, tests and live demo linked | PRs and tests are linked. **No live demo exists** (no staging). The index (E5) and slide 5 say so. |
+| Criterion | Evidence | State |
+|---|---|---|
+| Every PDF instruction maps to evidence | Report §0, from the SCRUM-53 summary | **Partial.** The PDF wording is still needed (M1). |
+| No invented meetings or metrics | Events with no record are written as "no record" (§4.1, §5, §10). Effort is forecast only; actuals come from git and Jira. Test 7 checks this. | Met for what is written |
+| All core product capabilities appear in outcomes | Report §11.2, including capabilities not started | Met |
+| Unresolved issues explicit | Report §11.1 and §11.4 | Met |
+| Evidence links open | Test 1 (`check-links.mjs`): 0 broken | Met offline. Links are checked against git and the Jira snapshot, not opened in a browser. |
+| Forecasts distinguished from actuals | Report rules, §1.2, §4.3; slides 3 and 4 | Met |
+| PRs, tests and live demo linked | PRs and tests are linked. **No live demo exists**; this is stated in §11.5 and on slide 5. | Met, with that limit |
 
-## Commands and results
+## Commands run → exact result
 
 | Command | Result | Log |
 |---|---|---|
-| `git fetch origin '+refs/heads/*:refs/remotes/origin/*'` then `node docs/evidence/dc033/check-links.mjs` | PASS, 177 checked, exit 0 | [check-links.log](logs/check-links.log) |
-| The same check with 5 deliberately broken references (missing file, missing anchor, unknown PR, missing branch file, undefined evidence ID) | FAIL 5 of 5 caught, exit 1, then reverted | [check-links-negative.log](logs/check-links-negative.log) |
-| `npm ci` | **Not run successfully.** This session had Node 22.23.5; the repository requires Node 24.21.0. So lint, typecheck and test were not run for this branch. | [npm-ci.log](logs/npm-ci.log) |
+| `git fetch origin '+refs/heads/*:refs/remotes/origin/*'` then `node --test docs/evidence/dc033/report.test.mjs` | 7 passed, 0 failed | [report-test.log](logs/report-test.log) |
+| The same test after 5 deliberate errors, one at a time: wrong W50 commit count, wrong forecast hours, wrong unit test count, gap without an ID, slide renumbered | Each error made the test fail (fail 1), and the file was restored after each | [report-test-mutations.log](logs/report-test-mutations.log) |
+| `node docs/evidence/dc033/check-links.mjs` | PASS | [check-links.log](logs/check-links.log) |
+| `npm ci` | **Refused.** Node 22.23.5 here; the repository requires 24.21.0. So `npm run lint` was not run on the two `.mjs` files. | [npm-ci.log](logs/npm-ci.log) |
 
-To verify on a team machine with Node 24.21.0: `npm ci && npm run lint && node docs/evidence/dc033/check-links.mjs`. The new `.mjs` file may fall under the ESLint config.
+## What remains incomplete
 
-## Outcome demonstration
+- **M1:** exact PDF wording for §0.
+- **M4–M7:** any sprint plans, daily logs, sprint reviews or retrospectives kept outside Jira. If none exist, the report already says "no record". Do not fill these sections in afterwards from memory.
+- **M8:** actual hours. **M9:** the scope decision. **M10:** the Customer Representative's name.
+- Lint on a Node 24 machine.
 
-Open `docs/report/final-report.md`. Each figure carries an `[E…]` reference that resolves in the index to a file or branch link. The check script proves that the links resolve.
+## External access and configuration blockers
 
-## Limits
+- No GitHub push access from this session, so the branch was not pushed.
+- Confluence returned 403 to the connector.
 
-- The test figures in the report are DC-031's recorded results on an open branch. They were not re-run here.
-- Commit counts are repository activity. They don't show effort or individual contribution.
-- Owner groups for DC-005, DC-006 and DC-030 come from branch names. For DC-027 and DC-037, no owner group is recorded.
+## Reviewer and review outcome
 
-## To finish (owner C)
+Reviewer B. Not yet reviewed.
 
-1. Add the assignment PDF instructions to report §1 (M1).
-2. Fill §4.1, §4.2, §4.4 and §5 from Jira exports and meeting notes (M3–M8). If a meeting was not held, write "not held".
-3. Record the scope decision in §3.2 (M9).
-4. Re-run `check-links.mjs` and lint, then update this handoff.
+## Next concrete action
 
-Publishing the report and presenting it are owner actions.
+C runs these on Node 24, then opens the PR:
+
+```
+npm ci
+npm run lint
+node --test docs/evidence/dc033/report.test.mjs
+```
+
+Then C fills M1 and M9 and asks the team for M4–M8 and M10.
+
+Jira status changes and publication are owner actions.

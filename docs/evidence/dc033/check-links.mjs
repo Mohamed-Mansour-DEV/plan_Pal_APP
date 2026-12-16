@@ -4,6 +4,7 @@
 // - relative links: the file exists in the working tree (anchors are checked for report files)
 // - github.com/Project-SENG/plan_Pal_APP/blob/<branch>/<path>: the path exists on origin/<branch>
 // - github.com/Project-SENG/plan_Pal_APP/pull/<n>: n appears in a merge commit or ticket record
+// - Jira browse links: the key exists in docs/evidence/dc033/jira-snapshot.json
 // Also checks that every [E…] reference in the report and slides is defined in the evidence index.
 // Usage: node docs/evidence/dc033/check-links.mjs   (run from the repository root after git fetch)
 import { readFileSync, existsSync } from 'node:fs';
@@ -19,6 +20,7 @@ const evidenceText = (() => { try { return git('grep', '-h', '-o', 'PR #[0-9]*',
 const slug = (h) => h.trim().toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').replace(/ /g, '-');
 const anchors = (path) => new Set(readFileSync(path, 'utf8').split('\n').filter((l) => /^#{1,6} /.test(l)).map((l) => slug(l.replace(/^#+ /, ''))));
 
+const jiraKeys = new Set(JSON.parse(readFileSync('docs/evidence/dc033/jira-snapshot.json', 'utf8')).issues.map((i) => i.key));
 let checked = 0; const failures = [];
 for (const file of files) {
   const text = readFileSync(file, 'utf8');
@@ -43,6 +45,8 @@ for (const file of files) {
       } else failures.push(`${file}: unsupported GitHub link ${target}`);
       continue;
     }
+    const jira = target.match(/^https:\/\/ostimteknik-team-l4qhdkpe\.atlassian\.net\/browse\/(SCRUM-\d+)$/);
+    if (jira) { if (!jiraKeys.has(jira[1])) failures.push(`${file}: ${jira[1]} not in the Jira snapshot`); continue; }
     if (/^https?:/.test(target)) { failures.push(`${file}: external link not allowed ${target}`); continue; }
     const [p, anchor] = target.split('#');
     const abs = p ? resolve(dirname(file), p) : resolve(file);

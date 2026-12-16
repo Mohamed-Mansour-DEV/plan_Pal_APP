@@ -1,0 +1,1604 @@
+{
+ "source": "Jira Cloud site ostimteknik-team-l4qhdkpe.atlassian.net, project SCRUM (Plan Pal), read through the Atlassian connector",
+ "taken": "2026-12-16T22:55+03:00",
+ "board": {
+  "id": 1,
+  "name": "SCRUM board",
+  "type": "simple"
+ },
+ "sprints": [
+  {
+   "id": 2,
+   "name": "SCRUM Sprint 0",
+   "state": "active",
+   "startDate": "2026-10-29T08:12:06.804Z",
+   "endDate": "2026-11-12T08:12:06.804Z",
+   "goal": null,
+   "issues": 0
+  },
+  {
+   "id": 1,
+   "name": "SCRUM Sprint 1",
+   "state": "future",
+   "startDate": null,
+   "endDate": null,
+   "goal": null,
+   "issues": 0
+  }
+ ],
+ "fieldsChecked": {
+  "story_points_set": 0,
+  "original_estimate_set": 0,
+  "time_spent_set": 0,
+  "worklogs": 0,
+  "issues_in_any_sprint": 0
+ },
+ "confluence": "not accessible to this connector (403)",
+ "issues": [
+  {
+   "key": "SCRUM-6",
+   "dc": "DC-001",
+   "summary": "[DC-001] Repository and executable baseline.",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Erny Nevers Nzaramba Juru",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 10,
+   "created": "2026-10-29",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-10-30T11:13",
+     "author": "Erny Nevers Nzaramba Juru",
+     "mentionsReview": false
+    },
+    {
+     "created": "2026-10-30T22:05",
+     "author": "Marie Wido Guilavogui",
+     "mentionsReview": false
+    },
+    {
+     "created": "2026-11-02T18:32",
+     "author": "Erny Nevers Nzaramba Juru",
+     "mentionsReview": false
+    },
+    {
+     "created": "2026-11-02T19:04",
+     "author": "Marie Wido Guilavogui",
+     "mentionsReview": false
+    },
+    {
+     "created": "2026-11-03T21:59",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-11-07T22:18",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-11-08T09:21",
+     "author": "Erny Nevers Nzaramba Juru",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-11-08T09:30",
+     "author": "Erny Nevers Nzaramba Juru",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-11-08T14:52",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-7",
+   "dc": "DC-002",
+   "summary": "DC-002 - Machine-readable domain and API contract",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 12,
+   "created": "2026-10-29",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-11-08T15:00",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-11-09T17:42",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-11-09T17:44",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-8",
+   "dc": "DC-003",
+   "summary": "DC-003 - Identity and account isolation",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 12,
+   "created": "2026-10-29",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-11-09T19:18",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-9",
+   "dc": "DC-004",
+   "summary": "DC-004 - Design tokens and component specification",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 10,
+   "created": "2026-10-29",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-11-26T11:52",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-11-26T12:15",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-13T15:06",
+     "author": "Ahmet Konyar",
+     "mentionsReview": false
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-10",
+   "dc": "DC-005",
+   "summary": "DC-005 - Screen and interaction specification",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 12,
+   "created": "2026-10-29",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-11-26T12:32",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-13T15:06",
+     "author": "Ahmet Konyar",
+     "mentionsReview": false
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-11",
+   "dc": "DC-005",
+   "summary": "DC-005 - Screen and interaction specification",
+   "status": "Backlog",
+   "statusCategory": "Done",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 14,
+   "created": "2026-10-29",
+   "resolved": "2026-11-29",
+   "comments": []
+  },
+  {
+   "key": "SCRUM-12",
+   "dc": "DC-006",
+   "summary": "DC-006 - Responsive application shell",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 12,
+   "created": "2026-10-29",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-11-30T16:12",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-13T15:06",
+     "author": "Ahmet Konyar",
+     "mentionsReview": false
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-13",
+   "dc": "DC-007",
+   "summary": "DC-007 - User goals and context persistence",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 10,
+   "created": "2026-10-29",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-01T17:26",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-13T15:04",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-14",
+   "dc": "DC-008",
+   "summary": "DC-008 - Persistent task lifecycle",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 12,
+   "created": "2026-10-29",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-01T18:47",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-13T15:04",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-15",
+   "dc": "DC-009",
+   "summary": "DC-009 - Context evidence extraction",
+   "status": "Backlog",
+   "statusCategory": "Done",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 12,
+   "created": "2026-10-29",
+   "resolved": "2026-12-02",
+   "comments": [
+    {
+     "created": "2026-12-02T23:00",
+     "author": "Marie Wido Guilavogui",
+     "mentionsReview": false
+    },
+    {
+     "created": "2026-12-02T23:14",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-03T09:57",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-03T22:07",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": false
+    },
+    {
+     "created": "2026-12-03T22:09",
+     "author": "Marie Wido Guilavogui",
+     "mentionsReview": false
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-17",
+   "dc": "DC-010",
+   "summary": "DC-010 - Actual Eisenhower classifier",
+   "status": "Backlog",
+   "statusCategory": "Done",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 14,
+   "created": "2026-11-25",
+   "resolved": "2026-12-14",
+   "comments": [
+    {
+     "created": "2026-12-07T00:25",
+     "author": "Marie Wido Guilavogui",
+     "mentionsReview": false
+    },
+    {
+     "created": "2026-12-07T00:37",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": false
+    },
+    {
+     "created": "2026-12-07T00:39",
+     "author": "Marie Wido Guilavogui",
+     "mentionsReview": false
+    },
+    {
+     "created": "2026-12-07T17:10",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-07T17:18",
+     "author": "Marie Wido Guilavogui",
+     "mentionsReview": false
+    },
+    {
+     "created": "2026-12-07T20:52",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-18",
+   "dc": "DC-011",
+   "summary": "DC-011 - Clarification, override and refresh lifecycle",
+   "status": "Backlog",
+   "statusCategory": "Done",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 10,
+   "created": "2026-11-25",
+   "resolved": "2026-12-13",
+   "comments": [
+    {
+     "created": "2026-12-13T00:41",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-13T11:08",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-19",
+   "dc": "DC-013",
+   "summary": "DC-013 - Live priority matrix",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 10,
+   "created": "2026-11-25",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-13T12:52",
+     "author": "Marie Wido Guilavogui",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-13T15:06",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-20",
+   "dc": "DC-014",
+   "summary": "DC-014 - Availability and time normalization",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 10,
+   "created": "2026-11-25",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-13T14:00",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-13T15:02",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-21",
+   "dc": "DC-015",
+   "summary": "DC-015 - Transactional manual scheduling",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 14,
+   "created": "2026-11-25",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-13T15:21",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-13T16:12",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-22",
+   "dc": "DC-016",
+   "summary": "DC-016 - Automatic planning engine",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 14,
+   "created": "2026-11-25",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-13T16:45",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-13T16:51",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-23",
+   "dc": "DC-017",
+   "summary": "DC-017 - Atomic plan application",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 10,
+   "created": "2026-11-25",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-13T17:28",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-14T16:47",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-24",
+   "dc": "DC-018",
+   "summary": "DC-018 - Manual weekly planner and agenda",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 12,
+   "created": "2026-11-25",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-14T17:09",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-15T03:37",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-15T16:40",
+     "author": "Marie Wido Guilavogui",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-25",
+   "dc": "DC-019",
+   "summary": "DC-019 - Automatic plan review experience",
+   "status": "Backlog",
+   "statusCategory": "Done",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 12,
+   "created": "2026-11-25",
+   "resolved": "2026-12-16",
+   "comments": [
+    {
+     "created": "2026-12-14T17:30",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-15T03:37",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-15T16:40",
+     "author": "Marie Wido Guilavogui",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-15T17:10",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-26",
+   "dc": "DC-020",
+   "summary": "DC-020 - Live speech capture and transcription",
+   "status": "Backlog",
+   "statusCategory": "Done",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 12,
+   "created": "2026-11-25",
+   "resolved": "2026-12-16",
+   "comments": [
+    {
+     "created": "2026-12-15T20:11",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-16T00:21",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-27",
+   "dc": "DC-021",
+   "summary": "DC-021 - Typed and spoken intent drafts",
+   "status": "Backlog",
+   "statusCategory": "Done",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 12,
+   "created": "2026-11-25",
+   "resolved": "2026-12-16",
+   "comments": [
+    {
+     "created": "2026-12-16T00:00",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-28",
+   "dc": "DC-023",
+   "summary": "DC-023 - Voice and typed command interactio",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 12,
+   "created": "2026-11-25",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-16T04:36",
+     "author": "Marie Wido Guilavogui",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-29",
+   "dc": "DC-024",
+   "summary": "DC-024 - Today and searchable task workspace",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 8,
+   "created": "2026-11-25",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-30",
+   "dc": "DC-025",
+   "summary": "DC-025 - Live intelligence and voice evaluation",
+   "status": "Backlog",
+   "statusCategory": "Done",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 12,
+   "created": "2026-12-14",
+   "resolved": "2026-12-16",
+   "comments": [
+    {
+     "created": "2026-12-16T10:07",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-16T10:55",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-31",
+   "dc": "DC-026",
+   "summary": "DC-026 - Planner invariant and race verification",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 10,
+   "created": "2026-12-14",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-16T10:51",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-16T11:30",
+     "author": "Marie Wido Guilavogui",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-32",
+   "dc": "DC-027",
+   "summary": "DC-027 - Complete product end-to-end verification",
+   "status": "Backlog",
+   "statusCategory": "Done",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 12,
+   "created": "2026-12-14",
+   "resolved": "2026-12-16",
+   "comments": [
+    {
+     "created": "2026-12-16T15:38",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-33",
+   "dc": "DC-028",
+   "summary": "DC-028 - Visual and accessibility acceptance",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 12,
+   "created": "2026-12-14",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-16T11:51",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-16T13:57",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-16T17:11",
+     "author": "Ahmet Konyar",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-34",
+   "dc": "DC-029",
+   "summary": "DC-029 - Privacy, provider limits and access hardening",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 10,
+   "created": "2026-12-14",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-16T10:51",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-35",
+   "dc": "DC-030",
+   "summary": "DC-030 - Deployable staging and recovery runbook",
+   "status": "Backlog",
+   "statusCategory": "Done",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 10,
+   "created": "2026-12-14",
+   "resolved": "2026-12-16",
+   "comments": []
+  },
+  {
+   "key": "SCRUM-36",
+   "dc": "DC-031",
+   "summary": "DC-031 - Release reliability and performance verification",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 10,
+   "created": "2026-12-14",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-16T16:34",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-37",
+   "dc": "DC-032",
+   "summary": "DC-032 - User acceptance and help",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 8,
+   "created": "2026-12-14",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-38",
+   "dc": "DC-033",
+   "summary": "DC-033 - Scrum report and presentation evidence",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 10,
+   "created": "2026-12-14",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-39",
+   "dc": "DC-034",
+   "summary": "DC-034 - Engineering readiness and owner handoff",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 12,
+   "created": "2026-12-14",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-40",
+   "dc": null,
+   "summary": "Historical core-only workload summary (not the current proje",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-14",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-41",
+   "dc": null,
+   "summary": "One release, iterative execution",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-14",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-42",
+   "dc": null,
+   "summary": "Exact handoff template",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-14",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-43",
+   "dc": null,
+   "summary": "Codex execution prompt",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-14",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-44",
+   "dc": "DC-022",
+   "summary": "DC-022 - Confirmed command execution",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 10,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-16T02:42",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    },
+    {
+     "created": "2026-12-16T02:57",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-45",
+   "dc": "DC-012",
+   "summary": "DC-012 - Task capture and detail experience",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 12,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-46",
+   "dc": null,
+   "summary": "12. Complete release acceptance gates",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-47",
+   "dc": null,
+   "summary": "Classification evaluation gate",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-48",
+   "dc": null,
+   "summary": "Voice evaluation gate",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-49",
+   "dc": null,
+   "summary": "Planner correctness gate",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-50",
+   "dc": null,
+   "summary": "Visual and usability gate",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-51",
+   "dc": null,
+   "summary": "Reliability and operations gate",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-52",
+   "dc": null,
+   "summary": "Release decision record",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-53",
+   "dc": null,
+   "summary": "13. Assignment report and presentation templates",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-54",
+   "dc": null,
+   "summary": "Team record",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-55",
+   "dc": null,
+   "summary": "Backlog and sprint plan",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-56",
+   "dc": null,
+   "summary": "Daily log",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-57",
+   "dc": null,
+   "summary": "Review report",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-58",
+   "dc": null,
+   "summary": "Retrospective",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-59",
+   "dc": null,
+   "summary": "Final report outline",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-60",
+   "dc": null,
+   "summary": "Presentation outline: eight slides",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-61",
+   "dc": null,
+   "summary": "14. Risks and non-negotiable responses",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-62",
+   "dc": null,
+   "summary": "15. Scope readiness, evidence and sources",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-63",
+   "dc": null,
+   "summary": "16. Native delivery, store readiness and scale extension - m",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-64",
+   "dc": null,
+   "summary": "16.1 Native behavior and ownership",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-65",
+   "dc": null,
+   "summary": "16.2 Ten-million-user capacity contract",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-66",
+   "dc": null,
+   "summary": "16.3 Scalable deployment baseline",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-67",
+   "dc": null,
+   "summary": "16.4 Capacity evidence and budget",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-68",
+   "dc": null,
+   "summary": "16.5 Build and release compatibility",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": null,
+   "reviewer": null,
+   "estimateHours": null,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-69",
+   "dc": null,
+   "summary": "17. Mandatory mobile, scale and store engineering tickets",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 16,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-70",
+   "dc": "DC-036",
+   "summary": "DC-036 - Native identity and recovery",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 14,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-16T16:35",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-71",
+   "dc": "DC-037",
+   "summary": "DC-037 - Complete native feature parity",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 32,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-72",
+   "dc": "DC-038",
+   "summary": "DC-038 - Native audio lifecycle",
+   "status": "Backlog",
+   "statusCategory": "Done",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 16,
+   "created": "2026-12-16",
+   "resolved": "2026-12-16",
+   "comments": [
+    {
+     "created": "2026-12-16T19:19",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-73",
+   "dc": "DC-039",
+   "summary": "DC-039 - Offline and reconnection behavior",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 12,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-74",
+   "dc": "DC-040",
+   "summary": "DC-040 - Account erasure and public request flow",
+   "status": "ready",
+   "statusCategory": "In Progress",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 20,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-16T21:26",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-75",
+   "dc": "DC-041",
+   "summary": "DC-041 - AI consent and SDK privacy manifest",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 16,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": [
+    {
+     "created": "2026-12-16T21:50",
+     "author": "Arda Fuat Gürel",
+     "mentionsReview": true
+    }
+   ]
+  },
+  {
+   "key": "SCRUM-76",
+   "dc": "DC-042",
+   "summary": "DC-042 - Reproducible signed store candidates",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 16,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-77",
+   "dc": "DC-043",
+   "summary": "DC-043 - Store asset and review dossier",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Auwal Ibrahim Salisu",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 14,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-78",
+   "dc": "DC-044",
+   "summary": "DC-044 - Infrastructure as code and production rehearsal",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 24,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-79",
+   "dc": "DC-045",
+   "summary": "DC-045 - Durable asynchronous AI processing",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Auwal Ibrahim Salisu",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 20,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-80",
+   "dc": "DC-046",
+   "summary": "DC-046 - Large-data query and routing architecture",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Ahmet Konyar",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 24,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-81",
+   "dc": "DC-047",
+   "summary": "DC-047 - Observability and incident operation",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 16,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-82",
+   "dc": "DC-048",
+   "summary": "DC-048 - Measured unit economics and distributed budgets",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Arda Fuat Gürel",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 14,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-83",
+   "dc": "DC-049",
+   "summary": "DC-049 - Capacity certification",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Marie Wido Guilavogui",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 24,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-84",
+   "dc": "DC-050",
+   "summary": "DC-050 - Restore and disaster recovery",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 20,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-85",
+   "dc": "DC-051",
+   "summary": "DC-051 - Mobile/backend version compatibility",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 14,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-86",
+   "dc": "DC-052",
+   "summary": "DC-052 - Production security verification",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": "B",
+   "reviewer": "A",
+   "estimateHours": 18,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-87",
+   "dc": "DC-053",
+   "summary": "DC-053 - Native release-candidate acceptance",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 20,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-88",
+   "dc": "DC-054",
+   "summary": "DC-054 - Owner publication rehearsal",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "-",
+   "owner": "C",
+   "reviewer": "B",
+   "estimateHours": 10,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  },
+  {
+   "key": "SCRUM-89",
+   "dc": "DC-035",
+   "summary": "DC-035 - Native application foundation",
+   "status": "To Do",
+   "statusCategory": "To Do",
+   "assignee": "Ahmet Konyar",
+   "owner": "A",
+   "reviewer": "C",
+   "estimateHours": 16,
+   "created": "2026-12-16",
+   "resolved": null,
+   "comments": []
+  }
+ ],
+ "commentRule": "mentionsReview = comment text contains 'review', 'approved' or 'changes requested' (case-insensitive)"
+}

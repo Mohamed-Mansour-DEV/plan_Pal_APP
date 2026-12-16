@@ -1,5 +1,4 @@
-$ git fetch origin; node docs/evidence/dc033/check-links.mjs
-node v22.23.5, 2026-12-16T19:31:49Z
-checked 177 links and evidence references
+$ node docs/evidence/dc033/check-links.mjs
+checked 232 links and evidence references
 PASS
 exit 0
