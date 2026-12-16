@@ -31,7 +31,7 @@ Other direct pins are in the root and workspace manifests. The generated lockfil
 - PostgreSQL 18.6, `postgres:18.6-alpine3.24`, `pg` 8.23.1, the migration runner and seed are selected, implemented and locally execution-verified. Production infrastructure, backups and high availability are separate deployment work.
 - Supabase issuer/JWKS and actual identity integration: not configured; later identity task remains separate.
 - Candidate `OPENAI_MODEL_ID=gpt-6.1-sol` and `OPENAI_TRANSCRIPTION_MODEL_ID=gpt-transcribe` follow current official OpenAI documentation. They remain **NOT LIVE VERIFIED** until the guarded evaluation passes with funded project access. No live-call result is fabricated.
-- Native Expo/React Native/EAS/OS SDK matrix: reserved for DC-035 and native tasks; not installed or certified by this slice.
+- Native Expo/React Native/EAS/OS SDK matrix: DC-035 pins the Expo SDK 58 stack (see the DC-035 section below). Supported OS versions, physical-device results and signed builds are not certified yet.
 - CI workflow and deliberate failing-test mechanism are implemented. GitHub Actions recorded the required red proof for commit `c80e5d6`; two later passing job URLs supplied by the independent reviewer are recorded in the [CI verification evidence](../evidence/dc001/ci-verification-2026-11-07.md). The latest review-fix commit still requires its own green run before merge.
 
 Erny must update this manifest with actual tested results and source/build IDs before claiming the complete DC-001 outcome. This document does not grant publication or live provider spending authorization.
@@ -39,3 +39,23 @@ Erny must update this manifest with actual tested results and source/build IDs b
 ## DC-003 local dependency additions (8 November 2026)
 
 Pinned jose 6.2.15, @fastify/cors 11.4.1 and @supabase/supabase-js 2.119.0 using npm registry metadata. Existing Node/Fastify/React/TypeScript versions are preserved. Clean install, compilation, lint and local identity boundary checks passed; actual managed-provider compatibility/recovery remains pending provider configuration and reviewer acceptance. No live provider access or model gate is claimed by this addition.
+
+## DC-035 native dependency manifest (16 December 2026)
+
+`apps/mobile` is a separate npm project with its own `package-lock.json`, not a root workspace: React Native 0.88.2 requires React 19.3.0 and `apps/web` pins React 19.3.1. Versions come from the Expo SDK 58 `bundledNativeModules.json` and npm registry metadata. All are exact.
+
+| Package | Version | Role |
+| --- | --- | --- |
+| expo | 58.1.3 | SDK, CLI, config, prebuild, export |
+| react-native | 0.88.2 | Native runtime (Hermes) |
+| react / react-dom | 19.3.0 / 19.3.0 | React for React Native; react-dom is a required peer of Expo Router tooling and is not imported by app code |
+| expo-router | 58.1.0 | File-based native stack and tab navigation |
+| expo-dev-client | 58.0.23 | Development builds |
+| react-native-safe-area-context | 5.11.1 | Safe areas |
+| react-native-screens | 4.31.0 | Native screen containers |
+| @expo/metro-runtime, expo-constants, expo-linking, expo-status-bar, expo-system-ui, expo-font | 58.0.19, 58.0.16, 58.0.17, 58.0.6, 58.0.7, 58.0.12 | Router peers, build info, deep links, status bar, system appearance, icon fonts |
+| @expo/vector-icons | 15.1.1 | One outline icon family (Ionicons outline) |
+| jest 30.5.2, jest-expo 58.0.16, @react-native/jest-preset 0.88.2, @testing-library/react-native 14.1.1, test-renderer 1.3.3 | dev | Native unit and navigation tests (iOS and Android presets) |
+| typescript 6.0.3, @types/react 19.3.4, @types/jest 30.0.0, @types/node 24.19.2 | dev | Type checking |
+
+`npx expo install --check` and expo-doctor 1.21.9 (20/20 checks) passed on Windows. Android development-build compilation, iOS project generation and builds, physical devices, EAS projects and signing are not verified by DC-035; see `docs/evidence/dc035/handoff.md`.
