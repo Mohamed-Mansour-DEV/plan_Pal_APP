@@ -33,7 +33,7 @@ describe('native foundation manifest', () => {
 
   it('uses the Expo SDK 58 native stack with Expo Router', () => {
     expect(manifest.main).toBe('expo-router/entry');
-    expect(manifest.dependencies.expo).toBe('58.1.3');
+    expect(manifest.dependencies.expo).toBe('58.1.4');
     expect(manifest.dependencies['react-native']).toBe('0.88.2');
     expect(manifest.dependencies['expo-router']).toBeDefined();
     expect(manifest.dependencies['expo-dev-client']).toBeDefined();
