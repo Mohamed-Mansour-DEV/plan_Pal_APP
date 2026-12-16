@@ -38,6 +38,10 @@ function setup() {
     rejectRefresh: () => {
       refresh = 'rejected';
     },
+    // The API stops accepting the first access token, as it does once that JWT expires.
+    expireFirstToken: () => {
+      api.delete(`token-${OWNER_A}`);
+    },
   };
 }
 
@@ -58,6 +62,32 @@ describe(`native identity with supabase-js (${Platform.OS})`, () => {
     expect(identity.snapshot.session?.access_token).toBe('token-refreshed');
     expect(requests.at(-1)?.url).toBe('https://api.test/api/v1/identity/session');
     expect(JSON.parse(store.items.get('planpal.auth') ?? '{}')).toMatchObject({ access_token: 'token-refreshed' });
+  });
+
+  it('returning from a long background refreshes the expired token before verifying, and stays signed in', async () => {
+    const { store, identity, requests, expireFirstToken } = setup();
+    store.items.set('planpal.auth', JSON.stringify(session(OWNER_A)));
+    await identity.restore();
+    expect(identity.snapshot.session?.access_token).toBe(`token-${OWNER_A}`);
+    // Background: auto-refresh is stopped, then more than an hour passes.
+    await identity.setForeground(false);
+    expireFirstToken();
+    const now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 2 * 60 * 60 * 1000);
+    try {
+      requests.length = 0;
+      await expect(identity.resume()).resolves.toBe(true);
+    } finally {
+      clock.mockRestore();
+    }
+    expect(identity.snapshot.status).toBe('signedIn');
+    expect(identity.snapshot.session?.access_token).toBe('token-refreshed');
+    const urls = requests.map((r) => r.url);
+    const refreshAt = urls.findIndex((url) => url.includes('grant_type=refresh_token'));
+    const verifyAt = urls.indexOf('https://api.test/api/v1/identity/session');
+    expect(refreshAt).toBeGreaterThanOrEqual(0);
+    expect(verifyAt).toBeGreaterThan(refreshAt);
+    expect(store.items.has('planpal.auth')).toBe(true);
   });
 
   it('an expired session whose refresh is rejected is removed and never reaches the API', async () => {

@@ -20,7 +20,8 @@ export function IdentityProvider({ children }: { children: ReactNode }) {
     // Re-check with the API when the app returns to the foreground, so a
     // session revoked elsewhere (sign-out, account deletion) stops at once.
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && identity.snapshot.status === 'signedIn') void identity.verify();
+      // resume() refreshes an access token that expired in the background before verifying it.
+      if (state === 'active') void identity.resume();
     });
     return () => {
       unsubscribe();

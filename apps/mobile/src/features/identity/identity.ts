@@ -130,6 +130,21 @@ export class NativeIdentity {
     }
   }
 
+  /**
+   * Back in the foreground: refresh first, then confirm with the API. While the
+   * app was in the background auto-refresh was stopped, so the access token may
+   * have expired. getSession() refreshes it (or removes a session the server
+   * rejects) before verify() sends it, so an expired token never causes a 401.
+   */
+  async resume() {
+    if (this.#snapshot.status !== 'signedIn') return false;
+    const { data, error } = await this.auth.getSession();
+    // Offline refresh failure: keep the local session and do not send a stale token.
+    if (error) return false;
+    if (data.session && data.session !== this.events.session) this.events.accept('TOKEN_REFRESHED', data.session);
+    return this.#snapshot.status === 'signedIn' ? this.verify() : false;
+  }
+
   /** Called on AppState changes: refresh tokens only while the app is in the foreground. */
   async setForeground(active: boolean) {
     if (active) await this.auth.startAutoRefresh();
