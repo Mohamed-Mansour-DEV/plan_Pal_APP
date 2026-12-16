@@ -1,0 +1,222 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { interpretation } from '../fixtures/commands/intent-fixtures';
+import { instant, requireDatabase, startLiveStack, TIMEZONE, type LiveStack } from './live-stack';
+import { addDays, localDate } from '../../apps/web/src/features/planner/time';
+
+requireDatabase();
+test.use({ permissions: ['microphone'], launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
+let stack: LiveStack;
+let provider: Server;
+let model = interpretation({});
+test.beforeAll(async () => {
+  provider = createServer((request, response) => {
+    request.resume();
+    request.on('end', () => {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify(request.url === '/v1/audio/transcriptions' ? { text: 'Add conference notes' } :
+        { object: 'response', status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(model) }] }] }));
+    });
+  });
+  await new Promise<void>(resolve => provider.listen(0, '127.0.0.1', resolve));
+  stack = await startLiveStack('dc023', { env: owner => ({
+    COMMANDS_ENABLED: 'true', COMMANDS_ALLOWED_OWNERS: owner, TRANSCRIPTION_ENABLED: 'true', TRANSCRIPTION_ALLOWED_OWNERS: owner,
+    OPENAI_BASE_URL: 'http://127.0.0.1:' + (provider.address() as AddressInfo).port + '/v1',
+    OPENAI_MODEL_ID: 'fixture', OPENAI_TRANSCRIPTION_MODEL_ID: 'gpt-transcribe', OPENAI_API_KEY: 'local-fixture',
+  }) });
+});
+test.afterAll(async () => {
+  await stack?.stop();
+  await new Promise(resolve => provider.close(resolve));
+});
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const command = (page: Page) => page.getByRole('textbox', { name: 'Command', exact: true });
+test.beforeEach(async ({ page }) => {
+  await stack.open(page, { 'POST commands/interpret': 'interpretCommand', 'PATCH commands/{id}': 'patchCommand',
+    'POST commands/{id}/confirm': 'confirmCommand' });
+  await page.goto('/voice');
+  await expect(command(page)).toBeVisible();
+});
+test.afterEach(() => stack.assertContract());
+
+async function shots(page: Page, state: string) {
+  const dir = process.env.COMMAND_SCREENSHOT_DIR;
+  if (!dir) return;
+  const original = page.viewportSize()!;
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 960 });
+    await page.screenshot({ path: path.join(dir, state + '-' + width + '.png'), fullPage: true });
+  }
+  await page.setViewportSize(original);
+}
+async function preview(page: Page, text: string) {
+  await command(page).fill(text);
+  await command(page).press('Enter');
+}
+
+test('typed create reviews the patch and replays a lost response with one key', async ({ page }) => {
+  model = interpretation({ intent: 'create_task', changes: { title: 'Write draft' } });
+  await preview(page, 'Add Write draft');
+  await page.getByLabel('Title', { exact: true }).fill('Write final report');
+  await page.getByLabel('Duration (minutes)').fill('45');
+  await button(page, 'Review changes').click();
+  await expect(button(page, 'Confirm')).toBeEnabled();
+  await shots(page, 'preview');
+  const keys: string[] = [];
+  await page.route('**/commands/*/confirm', async route => {
+    const body = route.request().postDataJSON();
+    keys.push(body.idempotency_key);
+    if (keys.length === 1) {
+      await stack.call('POST', new URL(route.request().url()).pathname.slice(7), body);
+      await route.abort();
+    } else await route.fallback();
+  });
+  await button(page, 'Confirm').evaluate(el => { (el as HTMLElement).click(); (el as HTMLElement).click(); });
+  await expect(page.getByRole('alert')).toContainText('Retry confirmation');
+  expect(keys).toHaveLength(1);
+  await button(page, 'Retry confirmation').click();
+  await expect(page.getByText('Task saved · Write final report')).toBeVisible();
+  expect(keys).toEqual([expect.any(String), keys[0]]);
+  expect(await stack.query("SELECT duration_minutes FROM tasks WHERE title='Write final report'")).toEqual([{ duration_minutes: 45 }]);
+  await shots(page, 'done');
+});
+
+test('390px schedule saves edited profile-local times', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const day = addDays(localDate(Date.now(), TIMEZONE), 1);
+  await stack.call('POST', '/tasks', { title: 'Prepare slides', duration_minutes: 30 });
+  await stack.call('POST', '/availability', { start_at: instant(day, '09:00'), end_at: instant(day, '12:00') });
+  model = interpretation({ intent: 'schedule', target: { title_phrase: 'Prepare slides' }, when: 'tomorrow at 09:00' });
+  await preview(page, 'Schedule Prepare slides tomorrow at 09:00');
+  await expect(page.getByLabel('Start', { exact: true })).toHaveValue(day + 'T09:00');
+  await page.getByLabel('Start', { exact: true }).fill(day + 'T10:00');
+  await page.getByLabel('End', { exact: true }).fill(day + 'T10:30');
+  await button(page, 'Review changes').click();
+  await expect(button(page, 'Confirm')).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect((await button(page, 'Confirm').boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  await shots(page, 'schedule');
+  await button(page, 'Confirm').click();
+  await expect(page.getByText('Schedule updated')).toBeVisible();
+  expect(await stack.query('SELECT start_at, end_at FROM schedule_blocks')).toEqual([
+    { start_at: new Date(instant(day, '10:00')), end_at: new Date(instant(day, '10:30')) }]);
+});
+
+test('Escape cancels preview without a confirmation or task', async ({ page }) => {
+  model = interpretation({ intent: 'create_task', changes: { title: 'Discard me' } });
+  const confirms: string[] = [];
+  page.on('request', r => { if (r.url().endsWith('/confirm')) confirms.push(r.url()); });
+  await preview(page, 'Add Discard me');
+  await expect(page.getByRole('heading', { name: 'Create task' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(command(page)).toBeFocused();
+  expect(confirms).toEqual([]);
+  expect(await stack.query("SELECT id FROM tasks WHERE title='Discard me'")).toEqual([]);
+});
+
+test('permission denial focuses typed input and a failed preview preserves text', async ({ page }) => {
+  await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('', 'NotAllowedError'); }; });
+  await button(page, 'Start recording').click();
+  await expect(page.getByRole('alert')).toContainText('blocked');
+  await expect(command(page)).toBeFocused();
+  await page.route('**/commands/interpret', route => route.abort());
+  await preview(page, 'Add field notes');
+  await expect(page.getByRole('alert')).toContainText('connection');
+  await expect(command(page)).toHaveValue('Add field notes');
+  await expect(command(page)).toBeFocused();
+});
+
+test('keyboard selects one duplicate and confirms only that task', async ({ page }) => {
+  for (const notes of ['First edition', 'Second edition']) await stack.call('POST', '/tasks', { title: 'Proofread', notes });
+  model = interpretation({ intent: 'complete_task', target: { title_phrase: 'Proofread' } });
+  await command(page).focus();
+  await page.keyboard.type('Complete Proofread');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('radio')).toHaveCount(2);
+  await shots(page, 'clarification');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  const picked = await page.locator('.cmd-choice:has(:checked)').innerText();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(button(page, 'Confirm')).toBeEnabled();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Task saved · Proofread')).toBeVisible();
+  const rows = await stack.query<{ notes: string }>("SELECT notes FROM tasks WHERE title='Proofread' AND status='completed'");
+  expect(rows).toHaveLength(1);
+  expect(picked).toContain(rows[0]!.notes);
+});
+
+test('spoken transcript can be corrected before preview and discarded', async ({ page }) => {
+  model = interpretation({ intent: 'create_task', changes: { title: 'Conference agenda' } });
+  // Wait for enough real samples for the WAV validator, independent of CPU speed.
+  await page.evaluate(() => {
+    window.AudioWorkletNode = class extends AudioWorkletNode {
+      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+        super(context, name, options);
+        let samples = 0;
+        this.port.addEventListener('message', (event: MessageEvent<Float32Array>) => {
+          samples += event.data.length;
+          if (samples >= context.sampleRate / 2) document.body.dataset.audioReady = 'yes';
+        });
+      }
+    };
+  });
+  await button(page, 'Start recording').click();
+  await expect(page.getByTestId('voice-timer')).toBeVisible();
+  await shots(page, 'listening');
+  await expect(page.locator('body')).toHaveAttribute('data-audio-ready', 'yes');
+  await button(page, 'Stop and transcribe').click();
+  const box = page.getByLabel('Transcript (you can edit it)');
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue('Add conference notes');
+  await box.fill('Add Conference agenda');
+  await shots(page, 'transcript');
+  const request = page.waitForRequest('**/commands/interpret');
+  await button(page, 'Preview command').click();
+  expect((await request).postDataJSON().text).toBe('Add Conference agenda');
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Conference agenda');
+  await button(page, 'Cancel').click();
+  await expect(command(page)).toHaveValue('');
+});
+
+test('plan opens the generated proposal with no automatic apply', async ({ page }) => {
+  model = interpretation({ intent: 'generate_plan', plan: { range: 'next_week' } });
+  await preview(page, 'Plan next week');
+  await button(page, 'Confirm').click();
+  await page.getByRole('link', { name: 'Review plan' }).click();
+  await expect(page.getByRole('heading', { name: /Proposed changes/ })).toBeVisible();
+  expect(await stack.query('SELECT id FROM plan_proposals')).toHaveLength(1);
+  expect(await stack.query("SELECT id FROM schedule_blocks WHERE source='auto'")).toEqual([]);
+});
+
+test('cancel aborts a pending interpretation and ignores the late answer', async ({ page }) => {
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/commands/interpret', async route => {
+    await hold;
+    await route.fulfill({ json: {} });
+  });
+  const failed = page.waitForEvent('requestfailed', request => request.url().endsWith('/interpret'));
+  await preview(page, 'Add tentative meeting');
+  await expect(page.getByRole('heading', { name: /Reading command/ })).toBeFocused();
+  await button(page, 'Cancel').click();
+  release();
+  await failed;
+  await expect(command(page)).toHaveValue('');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('unresolved intent keeps editable text and requires another preview', async ({ page }) => {
+  model = interpretation({});
+  await preview(page, 'Maybe something later');
+  await expect(page.getByRole('heading', { name: 'A little more detail' })).toBeVisible();
+  await expect(command(page)).toHaveValue('Maybe something later');
+  await expect(button(page, 'Confirm')).toHaveCount(0);
+  model = interpretation({ intent: 'create_task', changes: { title: 'Review agenda' } });
+  await preview(page, 'Add Review agenda');
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Review agenda');
+});

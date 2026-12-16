@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Banner, EmptyState, LoadingRows } from '../../components/Parts';
 import { useIdentity } from '../identity/IdentityContext';
 import { loadTasks } from '../planner/PlannerPage';
@@ -25,10 +25,20 @@ export function PlanReviewPage() {
   const cache = useQueryClient();
   const owner = session?.user.id;
   const request = account.request.bind(account) as Request;
-  const [options, setOptions] = useState<Options>({ range: 'this', includeQ3: false, includeQ4: false, replanAuto: false });
-  const [phase, setPhase] = useState<Phase>({ kind: 'options' });
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [applyKey, setApplyKey] = useState<string>('');
+  // Only the opaque ID travels in history. Keep the proposal in the owner's in-memory cache.
+  const planId: unknown = useLocation().state?.commandPlan;
+  const incoming = typeof planId === 'string' ? cache.getQueryData<{ proposal: Proposal; payload: {
+    from: string; to: string; include_Q3?: boolean; include_Q4?: boolean;
+  } }>([owner, 'command-plan', planId]) : undefined;
+  const [options, setOptions] = useState<Options>(() => {
+    const source = incoming?.payload;
+    const range = !source ? 'this' : Date.parse(source.to) - Date.parse(source.from) > 8 * 86400000
+      ? 'two' : Date.parse(source.from) > Date.now() ? 'next' : 'this';
+    return { range, includeQ3: !!source?.include_Q3, includeQ4: !!source?.include_Q4, replanAuto: false };
+  });
+  const [phase, setPhase] = useState<Phase>(incoming ? { kind: 'review', proposal: incoming.proposal, options } : { kind: 'options' });
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(incoming ? incoming.proposal.placements.map(p => p.id) : []));
+  const [applyKey, setApplyKey] = useState<string>(() => incoming ? newApplyKey() : '');
   const [busy, setBusy] = useState<'generate' | 'apply' | null>(null);
   const [problem, setProblem] = useState<{ message: string; regenerate: boolean } | null>(null);
 
