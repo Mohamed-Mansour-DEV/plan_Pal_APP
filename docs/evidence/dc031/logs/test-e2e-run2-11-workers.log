@@ -1,0 +1,346 @@
+
+> plan-pal@0.0.0 test:e2e
+> node scripts/run-e2e.mjs
+
+
+Running 92 tests using 11 workers
+
+  ok  1 [chromium] › tests\e2e\foundation.spec.ts:3:1 › loads the shared shell and its connected sign-in screen (2.2s)
+  ok 12 [chromium] › tests\e2e\foundation.spec.ts:10:1 › offers a recovery path for an unknown route (2.2s)
+  ok  5 [chromium] › tests\e2e\plan-review.spec.ts:167:1 › generate changes nothing; the selected changes are applied and the success shows what was saved (5.2s)
+  ok 13 [chromium] › tests\e2e\foundation.spec.ts:16:1 › offers registration and password recovery (2.0s)
+  -  15 [chromium] › tests\e2e\release-performance-live.spec.ts:36:1 › DC-031 performance sample: 100 tasks, API p95 and local UI interactions
+  ok  2 [chromium] › tests\e2e\matrix.spec.ts:260:1 › empty Matrix Add task creates, prioritises, completes, and reopens a task (6.6s)
+  ok  3 [chromium] › tests\e2e\profile.spec.ts:16:1 › saves profile fields in the shell and reloads persisted form data (8.3s)
+  ok 14 [chromium] › tests\e2e\plan-review.spec.ts:197:1 › unplaced tasks stay visible with a plain fix, and an excluded quadrant can be included (2.8s)
+  ok 16 [chromium] › tests\e2e\matrix.spec.ts:302:1 › Matrix remains readable at mobile, tablet, and desktop widths (2.9s)
+  ok 18 [chromium] › tests\e2e\profile.spec.ts:64:1 › skipping onboarding preserves previously saved context (2.5s)
+  ok 19 [chromium] › tests\e2e\plan-review.spec.ts:218:1 › discarding a preview changes nothing (2.7s)
+  ok 21 [chromium] › tests\e2e\profile.spec.ts:92:1 › preserves unsaved input on conflict and reloads only on request (1.6s)
+  ok 20 [chromium] › tests\e2e\matrix.spec.ts:350:1 › Undo returns an automatic classification to automatic and keeps its reason (3.1s)
+  ok 22 [chromium] › tests\e2e\plan-review.spec.ts:231:1 › a stale proposal keeps the existing schedule and offers a fresh plan (2.7s)
+  ok 23 [chromium] › tests\e2e\profile.spec.ts:107:1 › clears private profile on logout and restores it after sign-in (6.2s)
+  ok  4 [chromium] › tests\e2e\planner.spec.ts:183:1 › plan a week: add availability, schedule, move and unschedule, and it survives a reload (20.0s)
+  ok 25 [chromium] › tests\e2e\plan-review.spec.ts:250:1 › re-placing an automatic block shows the exact move, and a manual block is never moved (6.5s)
+  ok  8 [chromium] › tests\e2e\journey-isolation-live.spec.ts:40:1 › another account's IDs are refused everywhere and nothing about them leaks or changes (5.7s)
+  ok 28 [chromium] › tests\e2e\journey-isolation-live.spec.ts:79:1 › AI provider failure: the request is refused, manual work is untouched and still editable (605ms)
+  ok 27 [chromium] › tests\e2e\plan-review.spec.ts:266:1 › a lost answer is retried safely: the plan is not applied twice (7.2s)
+  ok 26 [chromium] › tests\e2e\planner.spec.ts:232:1 › everything works from the keyboard, without dragging (8.4s)
+  ok 17 [chromium] › tests\e2e\tasks-live.spec.ts:48:1 › Free manual title-only capture by keyboard never asks for AI (7.3s)
+  ok 30 [chromium] › tests\e2e\plan-review.spec.ts:280:1 › the review works from the keyboard and on a phone (4.3s)
+  ok  6 [chromium] › tests\e2e\acceptance-keyboard-live.spec.ts:53:1 › manual capture: skip link, add, complete and move on (18.2s)
+  ok 29 [chromium] › tests\e2e\journey-isolation-live.spec.ts:111:1 › a task edited while a request is stale is refused with a version conflict and keeps the newer data (102ms)
+  ok 11 [chromium] › tests\e2e\plan-review-live.spec.ts:39:1 › real API and database: generate saves nothing, only the selected change is applied, and a stale plan saves nothing (10.9s)
+  ok 31 [chromium] › tests\e2e\planner.spec.ts:265:1 › a rejected conflict is readable and changes nothing (5.5s)
+  ok 34 [chromium] › tests\e2e\planner.spec.ts:291:1 › availability that still holds a block cannot be removed, and the reason is shown (6.9s)
+  ok 36 [chromium] › tests\e2e\planner.spec.ts:312:1 › a block after the deadline needs an explicit acknowledgment (4.0s)
+  ok 32 [chromium] › tests\e2e\tasks-live.spec.ts:80:1 › full form persists after reload at phone width (15.9s)
+  ok 37 [chromium] › tests\e2e\planner.spec.ts:330:1 › a change made elsewhere refreshes the planner instead of overwriting it (3.3s)
+  ok 41 [chromium] › tests\e2e\planner.spec.ts:345:1 › missing duration is a plain fix on the task, not an upsell, and other weeks stay visible (6.6s)
+  ok 39 [chromium] › tests\e2e\tasks-live.spec.ts:107:1 › invalid fields are described and a failed request retains the draft (10.4s)
+  ok 43 [chromium] › tests\e2e\planner.spec.ts:366:1 › slow availability keeps the page loading instead of claiming there is none (5.5s)
+  ok 38 [chromium] › tests\e2e\voice.spec.ts:122:1 › records the microphone, uploads one 16 kHz WAV and shows editable text; nothing is saved (13.1s)
+  ok 45 [chromium] › tests\e2e\planner.spec.ts:382:1 › the agenda stays usable at mobile, tablet and desktop widths (5.6s)
+  ok 44 [chromium] › tests\e2e\tasks-live.spec.ts:130:1 › 409 shows current data and reapplies only edited fields (9.7s)
+  x  35 [chromium] › tests\e2e\voice-live.spec.ts:56:1 › real API and database: speech becomes editable text; nothing is saved, and no audio is stored or logged (0ms)
+  ok 46 [chromium] › tests\e2e\voice.spec.ts:167:1 › cancel stops every microphone track, closes audio and sends nothing (7.5s)
+  ok 48 [chromium] › tests\e2e\voice.spec.ts:190:1 › leaving the page while the microphone prompt is open never starts a background recording (review fix) (6.8s)
+  x  33 [chromium] › tests\e2e\acceptance-keyboard-live.spec.ts:75:1 › classification clarification: an unclear task gets a quadrant, focus stays on it, and Undo works (15.4s)
+  x  40 [chromium] › tests\e2e\journey-voice-live.spec.ts:44:1 › stubbed speech becomes a saved task that is then prioritised and scheduled; the stand-in is named in the test (0ms)
+  x   9 [chromium] › tests\e2e\journey-live.spec.ts:53:1 › real API and database: manual journey from sign-in to sign-out survives every reload (41.2s)
+  ok 47 [chromium] › tests\e2e\tasks-live.spec.ts:148:1 › stored contextual result supports clarification and independent override (11.4s)
+  x  10 [chromium] › tests\e2e\planner-live.spec.ts:21:1 › real API and database: create, move and unschedule a block, and each change survives a reload (39.8s)
+  x  42 [chromium] › tests\e2e\command-live.spec.ts:67:1 › disclosure names only the command text as sent to OpenAI (0ms)
+  -  51 [chromium] › tests\e2e\command-live.spec.ts:74:1 › typed create reviews the patch and replays a lost response with one key
+  -  52 [chromium] › tests\e2e\command-live.spec.ts:101:1 › 390px schedule saves edited profile-local times
+  -  53 [chromium] › tests\e2e\command-live.spec.ts:122:1 › Escape cancels preview without a confirmation or task
+  -  54 [chromium] › tests\e2e\command-live.spec.ts:134:1 › permission denial focuses typed input and a failed preview preserves text
+  -  55 [chromium] › tests\e2e\command-live.spec.ts:146:1 › keyboard selects one duplicate and confirms only that task
+  -  56 [chromium] › tests\e2e\command-live.spec.ts:178:1 › spoken transcript can be corrected before preview and discarded
+  -  57 [chromium] › tests\e2e\command-live.spec.ts:211:1 › plan opens the generated proposal with no automatic apply
+  -  58 [chromium] › tests\e2e\command-live.spec.ts:225:1 › "Plan my week" plans this week from now on, with no automatic apply
+  -  59 [chromium] › tests\e2e\command-live.spec.ts:253:1 › reload explains the missing command plan and offers generation
+  -  60 [chromium] › tests\e2e\command-live.spec.ts:264:1 › cancel aborts a pending interpretation and ignores the late answer
+  -  61 [chromium] › tests\e2e\command-live.spec.ts:281:1 › unresolved intent keeps editable text and requires another preview
+  -  62 [chromium] › tests\e2e\command-live.spec.ts:299:3 › command recovery › a valid interpretation delivered after cancel leaves the command editor empty
+  -  63 [chromium] › tests\e2e\command-live.spec.ts:329:3 › command recovery › rejected late schedule confirms with a fresh key after acknowledgment and PATCH
+  -  64 [chromium] › tests\e2e\command-live.spec.ts:352:3 › command recovery › a competing PATCH keeps edits and explains how to recover from a stale version
+  -  65 [chromium] › tests\e2e\command-live.spec.ts:375:3 › command recovery › leave without checking clears uncertainty without another confirm
+  ok 49 [chromium] › tests\e2e\voice.spec.ts:209:1 › Cancel is offered while waiting for the microphone, and the late microphone is closed (review fix) (2.7s)
+  ok 50 [chromium] › tests\e2e\tasks-live.spec.ts:188:1 › list capture and explicit destination preserve the task (4.3s)
+  ok 68 [chromium] › tests\e2e\tasks-live.spec.ts:221:1 › a failed priority write can be retried without duplicate capture (2.7s)
+  ok  7 [chromium] › tests\e2e\acceptance-live.spec.ts:247:3 › every screen group passes the audit: light 1440 px (1.2m)
+  ok 66 [chromium] › tests\e2e\voice.spec.ts:224:1 › Cancel during the upload aborts the request and ignores any answer (review fix) (8.3s)
+  ok 69 [chromium] › tests\e2e\tasks-live.spec.ts:238:1 › sign out removes all drafts before signing back in (4.5s)
+  ok 67 [chromium] › tests\e2e\acceptance-keyboard-live.spec.ts:98:1 › plan review: choose a range, generate, deselect one change and apply the rest (6.7s)
+  ok 71 [chromium] › tests\e2e\voice.spec.ts:241:1 › capture stops by itself at 30 seconds and sends what was recorded (5.0s)
+  ok 72 [chromium] › tests\e2e\tasks-live.spec.ts:257:1 › editor retains a priority change only until reverted (2.3s)
+  x  24 [chromium] › tests\e2e\today-live.spec.ts:18:1 › Today uses the profile day, counts filtered work and links to the real task and planner (1.0m)
+  ok 74 [chromium] › tests\e2e\voice.spec.ts:257:1 › denied microphone permission is explicit and offers typing instead (2.3s)
+  ok 76 [chromium] › tests\e2e\voice.spec.ts:269:1 › a missing or busy microphone is explicit (2.1s)
+  ok 77 [chromium] › tests\e2e\voice.spec.ts:281:1 › a browser without microphone support says so before asking for anything (2.1s)
+  ok 73 [chromium] › tests\e2e\acceptance-keyboard-live.spec.ts:126:1 › voice preview: record, check the transcript, preview and confirm (6.4s)
+  ok 78 [chromium] › tests\e2e\voice.spec.ts:288:1 › a network outage during upload is explicit; the recording waits in memory and Retry sends it once (4.0s)
+  ok 75 [chromium] › tests\e2e\today-live.spec.ts:64:1 › past deadlines, completion, status filter, undo and recovery from a failed request (3.6s)
+  ok 79 [chromium] › tests\e2e\voice.spec.ts:316:1 › a transcription failure is explicit, and Discard drops the recording (2.6s)
+  ok 80 [chromium] › tests\e2e\today-live.spec.ts:86:1 › filtered cursor pages count all matches once, including the last page (3.9s)
+  ok 81 [chromium] › tests\e2e\voice.spec.ts:328:1 › hiding the page (switching apps, locking the phone) stops capture and sends nothing (2.4s)
+  ok 82 [chromium] › tests\e2e\voice.spec.ts:341:1 › Free account: the paid empty state, and the microphone is never requested (1.6s)
+  ok 83 [chromium] › tests\e2e\voice.spec.ts:351:1 › voice switched off on the server: explicit, and no microphone (1.5s)
+  ok 84 [chromium] › tests\e2e\voice.spec.ts:357:1 › the voice page fits phone, tablet and desktop widths (3.1s)
+  ok 70 [chromium] › tests\e2e\acceptance-live.spec.ts:247:3 › every screen group passes the audit: light 768 px (36.1s)
+  ok 85 [chromium] › tests\e2e\acceptance-live.spec.ts:247:3 › every screen group passes the audit: light 390 px (38.3s)
+  ok 86 [chromium] › tests\e2e\acceptance-live.spec.ts:247:3 › every screen group passes the audit: dark 1440 px (39.6s)
+  ok 87 [chromium] › tests\e2e\acceptance-live.spec.ts:247:3 › every screen group passes the audit: dark 390 px (37.6s)
+  ok 88 [chromium] › tests\e2e\acceptance-live.spec.ts:247:3 › every screen group passes the audit: light 1440 at 200% zoom (31.7s)
+  ok 89 [chromium] › tests\e2e\acceptance-live.spec.ts:247:3 › every screen group passes the audit: light 768 px touch (31.7s)
+  -  90 [chromium] › tests\e2e\acceptance-live.spec.ts:283:1 › real 200% browser zoom at 1440 px
+  ok 91 [chromium] › tests\e2e\acceptance-live.spec.ts:307:1 › audit self-test: every rule fails on a deliberately broken page (297ms)
+  ok 92 [chromium] › tests\e2e\acceptance-live.spec.ts:326:1 › placeholder screens: every enabled button does something (22.3s)
+
+
+  1) [chromium] › tests\e2e\acceptance-keyboard-live.spec.ts:75:1 › classification clarification: an unclear task gets a quadrant, focus stays on it, and Undo works 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: /^Q1 Do first/ })
+    Expected substring: "Ask about the essay scope"
+    Received string:    "Q1 Do first 0No tasks"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: /^Q1 Do first/ }) with timeout 5000ms
+      - waiting for getByRole('region', { name: /^Q1 Do first/ })
+        14 × locator resolved to <section aria-labelledby="quadrant-Q1" class="pp-panel-q matrix-quadrant">…</section>
+           - unexpected value "Q1 Do first 0No tasks"
+
+
+      82 |   await reach(page, move);
+      83 |   await page.keyboard.press('ArrowDown');
+    > 84 |   await expect(page.getByRole('region', { name: /^Q1 Do first/ })).toContainText('Ask about the essay scope');
+         |                                                                    ^
+      85 |   await expect(move).toBeFocused();
+      86 |   const saved = () => stack.query("SELECT c.quadrant FROM classifications c JOIN tasks t ON t.id = c.task_id WHERE t.title = 'Ask about the essay scope'");
+      87 |   expect(await saved()).toEqual([{ quadrant: 'Q1' }]);
+        at <repo>\tests\e2e\acceptance-keyboard-live.spec.ts:84:68
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\acceptance-keyboard-live-c-af8e1--stays-on-it-and-Undo-works-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\acceptance-keyboard-live-c-af8e1--stays-on-it-and-Undo-works-chromium\error-context.md
+
+    Error Context: test-results\acceptance-keyboard-live-c-af8e1--stays-on-it-and-Undo-works-chromium\error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\acceptance-keyboard-live-c-af8e1--stays-on-it-and-Undo-works-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\acceptance-keyboard-live-c-af8e1--stays-on-it-and-Undo-works-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests\e2e\command-live.spec.ts:67:1 › disclosure names only the command text as sent to OpenAI 
+
+    "beforeAll" hook timeout of 30000ms exceeded.
+
+      12 | let provider: Server;
+      13 | let model = interpretation({});
+    > 14 | test.beforeAll(async () => {
+         |      ^
+      15 |   provider = createServer((request, response) => {
+      16 |     request.resume();
+      17 |     request.on('end', () => {
+        at <repo>\tests\e2e\command-live.spec.ts:14:6
+
+    Error Context: test-results\command-live-disclosure-na-ddb78-mand-text-as-sent-to-OpenAI-chromium\error-context.md
+
+    Error Context: test-results\command-live-disclosure-na-ddb78-mand-text-as-sent-to-OpenAI-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\command-live-disclosure-na-ddb78-mand-text-as-sent-to-OpenAI-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\command-live-disclosure-na-ddb78-mand-text-as-sent-to-OpenAI-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests\e2e\journey-live.spec.ts:53:1 › real API and database: manual journey from sign-in to sign-out survives every reload › plan: availability, a preview that saves nothing, then apply 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'Plan applied' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'Plan applied' }) with timeout 5000ms
+      - waiting for getByRole('heading', { name: 'Plan applied' })
+
+
+      90 |     expect(await saved()).toEqual([]);
+      91 |     await page.getByRole('button', { name: /^Apply \d+ selected$/ }).click();
+    > 92 |     await expect(page.getByRole('heading', { name: 'Plan applied' })).toBeVisible();
+         |                                                                       ^
+      93 |     expect((await saved()).map((block) => block.title).sort()).toEqual(['Read chapter', 'Write report']);
+      94 |     expect((await saved()).every((block) => block.source === 'auto' && !block.locked)).toBe(true);
+      95 |   });
+        at <repo>\tests\e2e\journey-live.spec.ts:92:71
+        at <repo>\tests\e2e\journey-live.spec.ts:84:3
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\journey-live-real-API-and--242a9-n-out-survives-every-reload-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\journey-live-real-API-and--242a9-n-out-survives-every-reload-chromium\error-context.md
+
+    Error Context: test-results\journey-live-real-API-and--242a9-n-out-survives-every-reload-chromium\error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\journey-live-real-API-and--242a9-n-out-survives-every-reload-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\journey-live-real-API-and--242a9-n-out-survives-every-reload-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › tests\e2e\journey-voice-live.spec.ts:44:1 › stubbed speech becomes a saved task that is then prioritised and scheduled; the stand-in is named in the test 
+
+    "beforeAll" hook timeout of 30000ms exceeded.
+
+      20 | let transcriptions = 0;
+      21 |
+    > 22 | test.beforeAll(async () => {
+         |      ^
+      23 |   provider = createServer((request, response) => {
+      24 |     request.resume();
+      25 |     request.on('end', () => {
+        at <repo>\tests\e2e\journey-voice-live.spec.ts:22:6
+
+    Error Context: test-results\journey-voice-live-stubbed-e9f92-and-in-is-named-in-the-test-chromium\error-context.md
+
+    Error Context: test-results\journey-voice-live-stubbed-e9f92-and-in-is-named-in-the-test-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\journey-voice-live-stubbed-e9f92-and-in-is-named-in-the-test-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\journey-voice-live-stubbed-e9f92-and-in-is-named-in-the-test-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [chromium] › tests\e2e\planner-live.spec.ts:21:1 › real API and database: create, move and unschedule a block, and each change survives a reload 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('Times are shown in Europe/Istanbul (UTC+03:00).')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('Times are shown in Europe/Istanbul (UTC+03:00).') with timeout 5000ms
+      - waiting for getByText('Times are shown in Europe/Istanbul (UTC+03:00).')
+
+
+      30 |   const openWeek = async () => {
+      31 |     await page.goto('/schedule');
+    > 32 |     await expect(page.getByText(`Times are shown in ${TIMEZONE} (UTC+03:00).`)).toBeVisible();
+         |                                                                                 ^
+      33 |     await page.getByRole('button', { name: 'Next week' }).click();
+      34 |     await expect(page.getByRole('heading', { name: new RegExp(`^Week of ${week.label}`) })).toBeVisible();
+      35 |   };
+        at openWeek (<repo>\tests\e2e\planner-live.spec.ts:32:81)
+        at <repo>\tests\e2e\planner-live.spec.ts:56:3
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\planner-live-real-API-and--95ddc-ch-change-survives-a-reload-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\planner-live-real-API-and--95ddc-ch-change-survives-a-reload-chromium\error-context.md
+
+    Error Context: test-results\planner-live-real-API-and--95ddc-ch-change-survives-a-reload-chromium\error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\planner-live-real-API-and--95ddc-ch-change-survives-a-reload-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\planner-live-real-API-and--95ddc-ch-change-survives-a-reload-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) [chromium] › tests\e2e\today-live.spec.ts:18:1 › Today uses the profile day, counts filtered work and links to the real task and planner 
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for getByRole('link', { name: 'Open schedule' })
+
+
+      58 |   await expect(page.getByRole('heading', { name: 'Review notes' })).toBeVisible();
+      59 |   await page.goto('/today');
+    > 60 |   await page.getByRole('link', { name: 'Open schedule' }).click();
+         |                                                           ^
+      61 |   await expect(page).toHaveURL(/\/schedule$/);
+      62 | });
+      63 |
+        at <repo>\tests\e2e\today-live.spec.ts:60:59
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\today-live-Today-uses-the--9ada5-o-the-real-task-and-planner-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\today-live-Today-uses-the--9ada5-o-the-real-task-and-planner-chromium\error-context.md
+
+    Error Context: test-results\today-live-Today-uses-the--9ada5-o-the-real-task-and-planner-chromium\error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\today-live-Today-uses-the--9ada5-o-the-real-task-and-planner-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\today-live-Today-uses-the--9ada5-o-the-real-task-and-planner-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7) [chromium] › tests\e2e\voice-live.spec.ts:56:1 › real API and database: speech becomes editable text; nothing is saved, and no audio is stored or logged 
+
+    "beforeAll" hook timeout of 30000ms exceeded.
+
+      23 | const providerCalls: ProviderCall[] = [];
+      24 |
+    > 25 | test.beforeAll(async () => {
+         |      ^
+      26 |   provider = createServer((request, response) => {
+      27 |     const chunks: Buffer[] = [];
+      28 |     request.on('data', (chunk: Buffer) => chunks.push(chunk));
+        at <repo>\tests\e2e\voice-live.spec.ts:25:6
+
+    Error Context: test-results\voice-live-real-API-and-da-c8e01-o-audio-is-stored-or-logged-chromium\error-context.md
+
+    Error Context: test-results\voice-live-real-API-and-da-c8e01-o-audio-is-stored-or-logged-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\voice-live-real-API-and-da-c8e01-o-audio-is-stored-or-logged-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\voice-live-real-API-and-da-c8e01-o-audio-is-stored-or-logged-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  Slow test file: [chromium] › tests\e2e\acceptance-live.spec.ts (5.1m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  7 failed
+    [chromium] › tests\e2e\acceptance-keyboard-live.spec.ts:75:1 › classification clarification: an unclear task gets a quadrant, focus stays on it, and Undo works 
+    [chromium] › tests\e2e\command-live.spec.ts:67:1 › disclosure names only the command text as sent to OpenAI 
+    [chromium] › tests\e2e\journey-live.spec.ts:53:1 › real API and database: manual journey from sign-in to sign-out survives every reload 
+    [chromium] › tests\e2e\journey-voice-live.spec.ts:44:1 › stubbed speech becomes a saved task that is then prioritised and scheduled; the stand-in is named in the test 
+    [chromium] › tests\e2e\planner-live.spec.ts:21:1 › real API and database: create, move and unschedule a block, and each change survives a reload 
+    [chromium] › tests\e2e\today-live.spec.ts:18:1 › Today uses the profile day, counts filtered work and links to the real task and planner 
+    [chromium] › tests\e2e\voice-live.spec.ts:56:1 › real API and database: speech becomes editable text; nothing is saved, and no audio is stored or logged 
+  2 skipped
+  15 did not run
+  68 passed (5.5m)
