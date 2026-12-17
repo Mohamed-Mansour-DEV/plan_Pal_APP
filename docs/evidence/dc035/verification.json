@@ -1,0 +1,126 @@
+{
+  "task": "DC-035",
+  "date": "2026-12-16",
+  "branch": "arda-dc-035",
+  "base": "592f378fe0c4ffee16f55ae950d744fdfac99391",
+  "tested": "92cb653a405739852c21b3c573552f2a40a78b8f",
+  "runtime": {
+    "node": "v24.21.0",
+    "npm": "11.19.0",
+    "os": "Windows 11 (x64)",
+    "expoSdk": "58.1.3",
+    "reactNative": "0.88.2",
+    "java": "OpenJDK 17.0.20.1",
+    "androidSdk": "not installed",
+    "xcode": "not available (Windows)",
+    "database": "not used"
+  },
+  "changed": [
+    ".github/workflows/ci.yml",
+    "apps/mobile/.gitignore",
+    "apps/mobile/README.md",
+    "apps/mobile/app.config.ts",
+    "apps/mobile/app/(tabs)/_layout.tsx",
+    "apps/mobile/app/(tabs)/index.tsx",
+    "apps/mobile/app/(tabs)/matrix.tsx",
+    "apps/mobile/app/(tabs)/plan.tsx",
+    "apps/mobile/app/(tabs)/tasks.tsx",
+    "apps/mobile/app/.gitkeep",
+    "apps/mobile/app/_layout.tsx",
+    "apps/mobile/app/settings.tsx",
+    "apps/mobile/app/task/new.tsx",
+    "apps/mobile/eas.json",
+    "apps/mobile/jest.config.js",
+    "apps/mobile/metro.config.js",
+    "apps/mobile/package-lock.json",
+    "apps/mobile/package.json",
+    "apps/mobile/scripts/verify-native-build.mjs",
+    "apps/mobile/src/__tests__/foundation.test.ts",
+    "apps/mobile/src/__tests__/navigation.test.tsx",
+    "apps/mobile/src/components/.gitkeep",
+    "apps/mobile/src/components/ui.tsx",
+    "apps/mobile/src/theme/__tests__/tokens.test.ts",
+    "apps/mobile/src/theme/tokens.ts",
+    "apps/mobile/src/theme/useTheme.ts",
+    "apps/mobile/tsconfig.json",
+    "docs/architecture/version-manifest.md",
+    "eslint.config.mjs",
+    "package.json"
+  ],
+  "commands": [
+    {
+      "command": "npm run lint",
+      "log": "logs/lint.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run typecheck",
+      "log": "logs/typecheck.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm test",
+      "log": "logs/test.log",
+      "exit": 0,
+      "result": "Test Files 31 passed | 1 skipped (32); Tests 554 passed | 3 skipped (557)"
+    },
+    {
+      "command": "npm run build",
+      "log": "logs/build.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run mobile:install",
+      "log": "logs/mobile-install.log",
+      "exit": 0,
+      "result": "clean npm ci from apps/mobile/package-lock.json: added 1094 packages"
+    },
+    {
+      "command": "npm run typecheck:mobile",
+      "log": "logs/mobile-typecheck.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "node node_modules/jest/bin/jest.js --ci --verbose --json --outputFile=../../docs/evidence/dc035/logs/mobile-test-results.json (cwd apps/mobile; same as npm run test:mobile plus report flags)",
+      "log": "logs/mobile-test.log",
+      "results": "logs/mobile-test-results.json",
+      "exit": 0,
+      "result": "Test Suites 6 passed (6); Tests 35 passed | 3 skipped (38); iOS and Android presets, the 3 skips are Android hardware-back cases under the iOS preset"
+    },
+    {
+      "command": "CI=1 npm run deps:check --prefix apps/mobile",
+      "log": "logs/mobile-deps-check.log",
+      "exit": 0,
+      "result": "Dependencies are up to date"
+    },
+    {
+      "command": "CI=1 npx -y expo-doctor@1.21.9 (cwd apps/mobile)",
+      "log": "logs/mobile-doctor.log",
+      "exit": 0,
+      "result": "20/20 checks passed"
+    },
+    {
+      "command": "CI=1 npm run export:mobile",
+      "log": "logs/mobile-export.log",
+      "exit": 0,
+      "result": "Hermes bundles: ios entry .hbc 2.6MB, android entry .hbc 2.6MB"
+    },
+    {
+      "command": "npm run verify:mobile:native",
+      "log": "logs/mobile-verify-native.log",
+      "exit": 0,
+      "result": "android prebuild twice: 36 files, identical sha256 cdfb3ace67014a018f6f70d36157690bf2adab5564dcddf50c50485a899f7399; fingerprint 0cbdb98d3400b91e60a9ba046eea99648a7314de before and after; ios skipped on Windows"
+    }
+  ],
+  "notRun": [
+    "Gradle assembleDebug / expo run:android: Android SDK is not installed on this machine",
+    "iOS prebuild, pod install and Xcode build: need macOS (prebuild also runs on the Linux CI job, not yet executed)",
+    "EAS development builds: need the owner EAS project and credentials",
+    "Install and open on a physical iPhone and a physical Android phone: no devices or signing",
+    "GitHub Actions mobile job: added, not yet run"
+  ]
+}
