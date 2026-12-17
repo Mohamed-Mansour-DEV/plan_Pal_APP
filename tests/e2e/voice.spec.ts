@@ -177,7 +177,7 @@ test('records the microphone, uploads one 16 kHz WAV and shows editable text; no
   const after = await storage(page);
   expect(after.keys).toEqual(before.keys);
   expect(after).toMatchObject({ audioLike: false, indexedDb: before.indexedDb, caches: [] });
-  expect([...api.hosts].sort()).toEqual(['127.0.0.1:5173', 'dc007-auth.example.test']);
+  expect([...api.hosts].sort()).toEqual([new URL(page.url()).host, 'dc007-auth.example.test']);
 });
 
 test('cancel stops every microphone track, closes audio and sends nothing', async ({ page }) => {

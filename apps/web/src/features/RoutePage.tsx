@@ -1,3 +1,5 @@
+import { useIdentity } from './identity/IdentityContext';
+import { TasksPage } from './tasks/TasksPage';
 import { ProfilePage } from './identity/ProfilePage';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Banner, EmptyState, LoadingRows } from '../components/Parts';
@@ -10,6 +12,7 @@ import { PlanReviewPage } from './plan/PlanReviewPage';
 import { PlannerPage } from './planner/PlannerPage';
 import { TaskDetailPage } from './tasks/TaskDetailPage';
 import { VoicePage } from './voice/VoicePage';
+import { HelpPage } from './help/HelpPage';
 
 const THEME_CHOICES: readonly { value: ThemePreference; label: string }[] = [
   { value: 'light', label: 'Light' },
@@ -40,12 +43,16 @@ export function RoutePage({ route }: { route: RouteDef }) {
   const { listId, taskId } = useParams();
   const state = parsePageState(params.get('state'));
 
+  const { session } = useIdentity();
+  if (session && route.id === 'today') return <TasksPage key={session.user.id} today />;
+  if (session && (route.id === 'tasks' || route.id === 'list')) return <TasksPage key={session.user.id + listId} listId={listId} />;
   if (route.id === 'account') return <ProfilePage />;
   if (route.id === 'matrix') return <MatrixPage />;
   if (route.id === 'schedule') return <PlannerPage />;
   if (route.id === 'plan') return <PlanReviewPage />;
   if (route.id === 'task-detail') return <TaskDetailPage taskId={taskId ?? ''} />;
   if (route.id === 'voice') return <VoicePage />;
+  if (route.id === 'help') return <HelpPage />;
 
   let title = route.title;
   let empty = route.empty;
@@ -64,7 +71,8 @@ export function RoutePage({ route }: { route: RouteDef }) {
       case 'Browse templates': return () => navigate('/templates');
       case 'Invite friends': return () => navigate('/referrals');
       case 'Set priorities manually': return () => navigate('/matrix');
-      case 'Try again': return () => setParams({});
+      // Retry only clears a shown error or offline state; with none shown it would do nothing (DC-028).
+      case 'Try again': return state === 'default' ? null : () => setParams({});
       default: return null;
     }
   };

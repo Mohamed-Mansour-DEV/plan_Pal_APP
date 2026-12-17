@@ -1,0 +1,28 @@
+$ node --test docs/evidence/dc034/handoff.test.mjs
+node v22.23.5, 2026-12-16T20:08:27Z
+ok 1 - manifest is reproduced exactly from git
+ok 2 - every checksum in the manifest matches the git object it names
+ok 3 - no build, candidate or store state is claimed
+ok 4 - dependency states match the Jira snapshot and the branch tips
+ok 5 - gate summary in README equals the counts in the requirement/test matrix
+ok 6 - compatibility matrix: native calls are checked against the contract
+ok 7 - signatures are empty while not ready, and links resolve
+# pass 7
+# fail 0
+
+$ node --test docs/evidence/dc033/report.test.mjs
+ok 1 - evidence links and references resolve
+ok 2 - git figures: commits, merges and Jira comments per ISO week match report §4.2
+ok 3 - ticket sets: merged to main, open branches, not started
+ok 4 - Jira figures match the snapshot
+ok 5 - quality figures match the DC-031 release report on its branch
+ok 6 - structure follows the blueprint outlines (SCRUM-59, SCRUM-60)
+ok 7 - honesty rules: gaps are marked, no claimed events or live demo
+# pass 7
+# fail 0
+
+$ same two tests on a copy with CRLF line endings
+# pass 7
+# fail 0
+# pass 7
+# fail 0

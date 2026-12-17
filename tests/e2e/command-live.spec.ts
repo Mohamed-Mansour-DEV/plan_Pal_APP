@@ -51,7 +51,10 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/voice');
   await expect(command(page)).toBeVisible();
 });
-test.afterEach(() => stack.assertContract());
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'wait' });
+  stack.assertContract();
+});
 
 async function shots(page: Page, state: string) {
   const dir = process.env.COMMAND_SCREENSHOT_DIR;

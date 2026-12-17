@@ -1,0 +1,12 @@
+$ node --test docs/evidence/dc033/report.test.mjs
+node v22.23.5, 2026-12-16T22:05:19Z
+ok 1 - evidence links and references resolve
+ok 2 - git figures: commits, merges and Jira comments per ISO week match report §4.2
+ok 3 - ticket sets: merged to main, open branches, no trace
+ok 4 - Jira figures match the snapshot
+ok 5 - quality figures match the DC-031 release report on its branch
+ok 6 - structure follows the blueprint outlines (SCRUM-59, SCRUM-60)
+ok 7 - honesty rules: gaps are marked, no claimed events or live demo
+ok 8 - every PR link names a recorded PR, and PR states in the index match pr-list.json
+# pass 8
+# fail 0

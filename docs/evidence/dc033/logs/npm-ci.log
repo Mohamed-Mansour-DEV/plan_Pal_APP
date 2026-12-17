@@ -1,0 +1,5 @@
+$ npm ci
+npm error notsup Required: {"node":">=24.21.0 <25","npm":">=11.19.0 <12"}
+npm error notsup Actual:   {"npm":"10.9.9","node":"v22.23.5"}
+npm error A complete log of this run can be found in: <npm-log>
+exit 1
