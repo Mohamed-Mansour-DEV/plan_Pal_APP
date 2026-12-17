@@ -1,0 +1,6 @@
+import { domainAliases } from './vitest.domain.js';
+import { defineConfig } from 'vitest/config';
+// DC-011: the API imports the DC-010 policy package; tests use its source, so no build step is needed.
+export default defineConfig({
+  resolve: { alias: domainAliases },
+  test: { include: ['tests/deletion-db/**/*.test.mjs'], passWithNoTests: false, testTimeout: 30000, fileParallelism: false } });

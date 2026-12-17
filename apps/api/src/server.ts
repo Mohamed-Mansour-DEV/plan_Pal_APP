@@ -1,11 +1,12 @@
 import { createApp } from './app.js';
-import { ConfigurationError, readApiConfig } from './config.js';
+import { ConfigurationError, readApiConfig, readTrustedProxies } from './config.js';
 import { PostgresDatabase } from './database.js';
 import { readDatabasePoolConfig } from './data/pool-config.js';
 import { identityConfig, SupabaseIdentity } from './modules/identity/auth.js';
 import { readAllowedOrigins } from './modules/identity/origins.js';
 import OpenAI from 'openai';
 import { transcriptionConfig } from './modules/transcription/config.js';
+import { accountErasureConfig, HttpDeletionMailer, SupabaseAccountAdmin } from './modules/account/provider.js';
 import { createOpenAITranscriber } from './modules/transcription/provider.js';
 import { commandsConfig } from './modules/commands/config.js';
 import { createOpenAIInterpreter } from './modules/commands/provider.js';
@@ -15,14 +16,23 @@ import { stdoutAccessLog } from './security/access-log.js';
 async function main() {
   const config = readApiConfig(process.env);
   const identity = identityConfig(process.env);
+  const erasure = accountErasureConfig(process.env); // DC-040: owner-supplied; deletion answers 503 without it
   const voice = transcriptionConfig(process.env); // DC-020: undefined (off) unless TRANSCRIPTION_ENABLED=true
+  const verifier = identity ? new SupabaseIdentity(identity) : undefined;
   const commands = commandsConfig(process.env); // DC-021: undefined (off) unless COMMANDS_ENABLED=true
   const limits = readOwnerLimits(process.env); // DC-029: per-owner provider limits (defaults in security/limits.ts)
   const accessLog = (process.env.API_ACCESS_LOG ?? '').trim().toLowerCase();
   if (!['', 'on', 'off'].includes(accessLog)) throw new ConfigurationError(['API_ACCESS_LOG']);
   const app = createApp({ database: new PostgresDatabase(config.databaseUrl, readDatabasePoolConfig(process.env)),
+    trustedProxies: readTrustedProxies(process.env),
     ...(accessLog === 'off' ? {} : { accessLog: stdoutAccessLog }), // DC-029: allow-listed fields only
-    ...(identity ? { identity: new SupabaseIdentity(identity) } : {}),
+    ...(verifier ? { identity: verifier } : {}),
+    account: {
+      ...(verifier ? { sessions: verifier } : {}),
+      ...(erasure.admin ? { admin: new SupabaseAccountAdmin(erasure.admin) } : {}),
+      ...(erasure.mail ? { mailer: new HttpDeletionMailer(erasure.mail) } : {}),
+      ...(erasure.publicOrigin ? { publicOrigin: erasure.publicOrigin } : {}),
+    },
     allowedOrigins: readAllowedOrigins(process.env.ALLOWED_ORIGINS),
     ...(voice ? { transcription: {
       provider: createOpenAITranscriber(new OpenAI({ apiKey: voice.apiKey, maxRetries: 0 })),
