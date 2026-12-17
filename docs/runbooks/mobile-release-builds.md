@@ -33,12 +33,12 @@ The owner holds every account and credential. Engineers get the least access nee
 
    **Never** put a Supabase secret or service-role key, an AI provider key, or any store API key here. The app does not need them, and the release manifest refuses artifacts that contain them.
 4. **iOS signing.** At the first iOS build, EAS asks for an Apple Developer team member's sign-in to create the distribution certificate and provisioning profile. The owner, or someone the owner chooses, signs in. Their Apple role must allow certificates and profiles; check the current role names in App Store Connect. The certificate stays in the owner's Apple team and in EAS's credential store.
-5. **Android signing.** At the first Android build, EAS generates the upload keystore. The owner downloads a backup with `npx eas-cli credentials` and keeps it outside the repository. Enroll the app in Play App Signing when it is first uploaded, so Google holds the app signing key.
+5. **Android signing.** At the first Android build, EAS generates the upload keystore. The owner downloads a backup with `npx eas-cli@18 credentials` and keeps it outside the repository. Enroll the app in Play App Signing when it is first uploaded, so Google holds the app signing key.
 6. **Store API keys are not needed.** These scripts never upload. If the owner later automates uploads, use a key limited to uploading builds, kept in EAS's secret store.
 
 ## 3. Build release candidates
 
-Do this on a clean checkout of the commit to release, in `apps/mobile`, signed in with `npx eas-cli login`. Set the same three identifier variables in your shell; the release guard reads them when EAS resolves the config.
+Do this on a clean checkout of the commit to release, in `apps/mobile`, signed in with `npx eas-cli@18 login`. Set the same three identifier variables in your shell; the release guard reads them when EAS resolves the config.
 
 ```sh
 npm ci
@@ -65,7 +65,7 @@ node scripts/release-manifest.mjs --profile production --builds release/producti
 
 | Build | How testers install it |
 |---|---|
-| Preview iOS (`.ipa`, internal) | Register test devices first with `npx eas-cli device:create`, then rebuild. Install from the build page link. |
+| Preview iOS (`.ipa`, internal) | Register test devices first with `npx eas-cli@18 device:create`, then rebuild. Install from the build page link. |
 | Preview Android (`.apk`, internal) | Install from the build page link. |
 | Production iOS (`.ipa`, store) | Owner uploads to App Store Connect and adds internal TestFlight testers. An upload is not a release. |
 | Production Android (`.aab`, store) | Owner uploads to a Play Console internal testing track. An `.aab` cannot be installed directly. |

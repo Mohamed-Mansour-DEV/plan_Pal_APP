@@ -3,7 +3,7 @@
 // release manifest. It never submits to a store: publication stays an owner action.
 //
 // Usage (from apps/mobile, on a clean checkout of the commit to build, logged in to the owner's
-// EAS account with `npx eas-cli login`):
+// EAS account with `npx eas-cli@18 login`):
 //   node scripts/release-build.mjs --profile production [--model <server model ID>] [--dry-run]
 //
 // --dry-run checks the preconditions and prints the commands without contacting EAS.
@@ -16,6 +16,9 @@ import { buildManifest, writeOutputs } from './release-manifest.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const mobile = path.resolve(here, '..');
 const repo = path.resolve(mobile, '..', '..');
+// Pinned to the major version that eas.json requires in cli.version (">= 18.0.0"), so a new
+// major release of eas-cli cannot change the build without a reviewed commit.
+export const EAS_CLI = 'eas-cli@18';
 const EXT = { production: { ios: 'ipa', android: 'aab' }, preview: { ios: 'ipa', android: 'apk' } };
 
 export function plan(argv, env = process.env) {
@@ -34,7 +37,7 @@ export function plan(argv, env = process.env) {
     if (!env[name]) problems.push(`${name} is not set in this shell; set it here and in the EAS "${opts.profile}" environment`);
   const out = path.join('release', `${opts.profile}`);
   const builds = path.join(out, 'builds.json');
-  const command = ['--yes', 'eas-cli', 'build', '--profile', String(opts.profile), '--platform', 'all', '--non-interactive', '--wait', '--json'];
+  const command = ['--yes', EAS_CLI, 'build', '--profile', String(opts.profile), '--platform', 'all', '--non-interactive', '--wait', '--json'];
   return { opts, problems, out, builds, command };
 }
 
@@ -65,7 +68,8 @@ async function main() {
     writeFileSync(path.join(mobile, file), Buffer.from(await res.arrayBuffer()));
     artifacts[platform] = path.join(mobile, file);
   }
-  const { manifest, text, errors } = buildManifest({ profile: p.opts.profile, builds: path.join(mobile, p.builds), artifact: artifacts, symbols: {}, model: p.opts.model, repo });
+  const { manifest, text, errors, warnings } = buildManifest({ profile: p.opts.profile, builds: path.join(mobile, p.builds), artifact: artifacts, symbols: {}, model: p.opts.model, repo });
+  for (const w of warnings) console.warn(`WARNING: ${w}`);
   if (errors.length) { console.error('FAIL:'); for (const e of errors) console.error(`- ${e}`); process.exit(1); }
   writeOutputs(path.join(mobile, p.out), manifest, text);
   console.log(`PASS: artifacts, manifest.json and SHA256SUMS in ${p.out}. To add symbol files, rerun release-manifest.mjs with --symbols.`);

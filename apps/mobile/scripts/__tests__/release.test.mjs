@@ -8,14 +8,14 @@ import { execFileSync } from 'node:child_process';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { buildManifest, writeOutputs } from '../release-manifest.mjs';
-import { plan } from '../release-build.mjs';
-import { findSecrets, sha256, zipEntries } from '../release-lib.mjs';
+import { EAS_CLI, plan } from '../release-build.mjs';
+import { findSecrets, scanArchive, sha256, zipEntries } from '../release-lib.mjs';
 
 const mobile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OWNER = { PLAN_PAL_IOS_BUNDLE_ID: 'com.example.planpal', PLAN_PAL_ANDROID_PACKAGE: 'com.example.planpal' };
 
 // Writes a ZIP with deflated entries (enough for IPA/AAB/APK fixtures).
-function zip(file, entries) {
+function zip(file, entries, methods = {}) {
   const locals = [];
   const central = [];
   let offset = 0;
@@ -24,10 +24,10 @@ function zip(file, entries) {
     const packed = deflateRawSync(data);
     const n = Buffer.from(name);
     const head = Buffer.alloc(30);
-    head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(8, 8);
+    head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(methods[name] ?? 8, 8);
     head.writeUInt32LE(crc32(data), 14); head.writeUInt32LE(packed.length, 18); head.writeUInt32LE(data.length, 22); head.writeUInt16LE(n.length, 26);
     const cd = Buffer.alloc(46);
-    cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt16LE(8, 10);
+    cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt16LE(methods[name] ?? 8, 10);
     cd.writeUInt32LE(crc32(data), 16); cd.writeUInt32LE(packed.length, 20); cd.writeUInt32LE(data.length, 24); cd.writeUInt16LE(n.length, 28); cd.writeUInt32LE(offset, 42);
     locals.push(head, n, packed);
     central.push(cd, n);
@@ -41,7 +41,7 @@ function zip(file, entries) {
 }
 
 // A throwaway repository with the backend files the manifest records, plus app artifacts.
-function fixture({ androidExt = 'aab', androidSecret = false } = {}) {
+function fixture({ androidExt = 'aab', androidSecret = false, androidMethods = {} } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'dc042-'));
   const put = (p, s) => { mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); writeFileSync(path.join(dir, p), s); };
   put('docs/architecture/api.yaml', 'paths:\n  /a:\n    get:\n      operationId: getA\n  /b:\n    post:\n      operationId: postB\n');
@@ -55,7 +55,7 @@ function fixture({ androidExt = 'aab', androidSecret = false } = {}) {
   const head = g('rev-parse', 'HEAD');
   const art = mkdtempSync(path.join(tmpdir(), 'dc042-art-'));
   zip(path.join(art, 'app.ipa'), { 'Payload/PlanPal.app/main.jsbundle': 'const k = "sb_publishable_abc123";', 'Payload/PlanPal.app/Info.plist': '<plist/>' });
-  zip(path.join(art, `app.${androidExt}`), { 'base/dex/classes.dex': androidSecret ? 'x sk-proj-' + 'a'.repeat(40) + ' y' : 'dex', 'base/assets/index.android.bundle': 'bundle' });
+  zip(path.join(art, `app.${androidExt}`), { 'base/dex/classes.dex': androidSecret ? 'x sk-proj-' + 'a'.repeat(40) + ' y' : 'dex', 'base/assets/index.android.bundle': 'bundle', 'base/res/raw/notice.txt': 'notice' }, androidMethods);
   const builds = (over = {}) => {
     const b = [
       { id: 'ios-1', platform: 'IOS', status: 'FINISHED', buildProfile: 'production', gitCommitHash: head, appIdentifier: 'com.example.planpal', appVersion: '0.1.0', appBuildVersion: '7', runtimeVersion: 'fp-1', distribution: 'STORE', artifacts: { buildUrl: 'https://example.invalid/ios' } },
@@ -109,6 +109,40 @@ test('development or unexpected identifiers are refused', () => {
   assert.ok(buildManifest(f.args({ ANDROID: { appIdentifier: 'com.other.app' } }), OWNER).errors.some((e) => /is not the owner's com\.example\.planpal/.test(e)));
 });
 
+test('the owner identifiers must be set, and a build without an identifier is refused', () => {
+  const f = fixture();
+  const none = buildManifest(f.args(), {}).errors;
+  assert.ok(none.some((e) => /PLAN_PAL_IOS_BUNDLE_ID is not set, so the ios build identifier cannot be checked/.test(e)), none.join('\n'));
+  assert.ok(none.some((e) => /PLAN_PAL_ANDROID_PACKAGE is not set, so the android build identifier cannot be checked/.test(e)));
+  const onlyIos = buildManifest(f.args(), { PLAN_PAL_IOS_BUNDLE_ID: OWNER.PLAN_PAL_IOS_BUNDLE_ID }).errors;
+  assert.deepEqual(onlyIos.filter((e) => /not set/.test(e)).length, 1);
+  const missing = buildManifest(f.args({ IOS: { appIdentifier: undefined } }), OWNER);
+  assert.ok(missing.errors.some((e) => /ios build ios-1 identifier \(none recorded\) is not the owner's/.test(e)), missing.errors.join('\n'));
+  assert.equal(missing.manifest.platforms.ios.identifier, null);
+});
+
+test('a code or bundle entry that cannot be scanned blocks the manifest; other skipped entries warn', () => {
+  const dex = fixture({ androidMethods: { 'base/dex/classes.dex': 12 } });
+  const a = buildManifest(dex.args(), OWNER);
+  assert.ok(a.errors.some((e) => /android artifact code entry base\/dex\/classes\.dex was not scanned \(compression method 12 is not supported\)/.test(e)), a.errors.join('\n'));
+  const bundle = fixture({ androidMethods: { 'base/assets/index.android.bundle': 14 } });
+  assert.ok(buildManifest(bundle.args(), OWNER).errors.some((e) => /code entry base\/assets\/index\.android\.bundle was not scanned/.test(e)));
+  const other = fixture({ androidMethods: { 'base/res/raw/notice.txt': 12 } });
+  const c = buildManifest(other.args(), OWNER);
+  assert.deepEqual(c.errors, []);
+  assert.deepEqual(c.warnings, ['android artifact entry base/res/raw/notice.txt was not scanned (compression method 12 is not supported)']);
+  assert.deepEqual(c.manifest.platforms.android.artifact.secretScan.skipped, [{ entry: 'base/res/raw/notice.txt', reason: 'compression method 12 is not supported' }]);
+  const clean = fixture();
+  assert.deepEqual(buildManifest(clean.args(), OWNER).warnings, []);
+});
+
+test('entries over the size limit are skipped with a reason and flagged when they hold code', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'dc042-big-'));
+  zip(path.join(dir, 'a.apk'), { 'classes.dex': 'x'.repeat(2048), 'small.txt': 'ok' });
+  const { skipped } = scanArchive(path.join(dir, 'a.apk'), { maxBytes: 1024 });
+  assert.deepEqual(skipped, [{ entry: 'classes.dex', reason: 'uncompressed size 2048 bytes is over the 1024-byte limit', code: true }]);
+});
+
 test('a production Android build must be an AAB', () => {
   const f = fixture({ androidExt: 'apk' });
   assert.ok(buildManifest(f.args(), OWNER).errors.some((e) => /android artifact for production must be \.aab/.test(e)));
@@ -150,6 +184,10 @@ test('the build driver checks the owner identifiers and never submits', () => {
   const p = plan(['--profile', 'production', '--dry-run'], {});
   assert.ok(p.problems.some((e) => /PLAN_PAL_IOS_BUNDLE_ID is not set/.test(e)));
   assert.ok(p.command.includes('--profile') && p.command.includes('production'));
+  // eas-cli is pinned to the major version eas.json requires.
+  const required = JSON.parse(readFileSync(path.join(mobile, 'eas.json'), 'utf8')).cli.version;
+  assert.equal(EAS_CLI, `eas-cli@${required.match(/(\d+)\./)[1]}`);
+  assert.equal(p.command[1], EAS_CLI);
   assert.ok(!p.command.includes('--auto-submit') && !p.command.includes('submit'));
   assert.ok(plan(['--profile', 'staging'], OWNER).problems.some((e) => /production or preview/.test(e)));
   for (const f of ['scripts/release-build.mjs', 'scripts/release-manifest.mjs', 'eas.json'])

@@ -22,7 +22,8 @@ export function findSecrets(text) {
 }
 
 // Minimal ZIP reader (IPA, AAB and APK files are ZIP archives). Reads the central directory,
-// supports stored and deflated entries, and skips entries larger than maxBytes uncompressed.
+// supports stored and deflated entries, and skips entries larger than maxBytes uncompressed or
+// with another compression method. A skipped entry carries the reason.
 export function* zipEntries(buf, { maxBytes = 64 * 1024 * 1024 } = {}) {
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--) {
@@ -43,21 +44,26 @@ export function* zipEntries(buf, { maxBytes = 64 * 1024 * 1024 } = {}) {
     const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
     p += 46 + nameLen + extraLen + commentLen;
     if (name.endsWith('/')) continue;
-    if (size > maxBytes) { yield { name, skipped: true }; continue; }
+    if (size > maxBytes) { yield { name, skipped: true, reason: `uncompressed size ${size} bytes is over the ${maxBytes}-byte limit` }; continue; }
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const raw = buf.subarray(start, start + compressed);
     if (method === 0) yield { name, data: raw };
     else if (method === 8) yield { name, data: inflateRawSync(raw) };
-    else yield { name, skipped: true };
+    else yield { name, skipped: true, reason: `compression method ${method} is not supported` };
   }
 }
 
-// Scans every entry of an app archive. Returns [{ entry, secrets }] for each hit, and skipped entries.
-export function scanArchive(path) {
+// Entries that hold app code or the JavaScript bundle: where a build-time secret would land.
+// If one of these cannot be scanned, the scan has not covered the app and must fail.
+export const CODE_ENTRY = /(?:\.dex|\.jsbundle|\.bundle|\.hbc)$/i;
+
+// Scans every entry of an app archive. Returns [{ entry, secrets }] for each hit, and the
+// skipped entries as [{ entry, reason, code }], where code is true for a code or bundle entry.
+export function scanArchive(path, options) {
   const hits = [];
   const skipped = [];
-  for (const e of zipEntries(readFileSync(path))) {
-    if (e.skipped) { skipped.push(e.name); continue; }
+  for (const e of zipEntries(readFileSync(path), options)) {
+    if (e.skipped) { skipped.push({ entry: e.name, reason: e.reason, code: CODE_ENTRY.test(e.name) }); continue; }
     const secrets = findSecrets(e.data.toString('latin1'));
     if (secrets.length) hits.push({ entry: e.name, secrets });
   }

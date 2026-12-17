@@ -78,7 +78,9 @@ export function buildManifest(args, env = process.env) {
   const byPlatform = {};
   for (const b of builds) byPlatform[String(b.platform).toLowerCase()] = b;
 
-  const expectedIds = { ios: env.PLAN_PAL_IOS_BUNDLE_ID, android: env.PLAN_PAL_ANDROID_PACKAGE };
+  const idVars = { ios: 'PLAN_PAL_IOS_BUNDLE_ID', android: 'PLAN_PAL_ANDROID_PACKAGE' };
+  const expectedIds = { ios: env[idVars.ios], android: env[idVars.android] };
+  const warnings = [];
   const platforms = {};
   for (const p of PLATFORMS) {
     const b = byPlatform[p];
@@ -87,8 +89,9 @@ export function buildManifest(args, env = process.env) {
     if (b.buildProfile !== profile) errors.push(`${p} build ${b.id} used profile ${b.buildProfile}, not ${profile}`);
     if (b.gitCommitHash !== head) errors.push(`${p} build ${b.id} was built from ${b.gitCommitHash}, but HEAD is ${head}`);
     if (b.appIdentifier === DEV_ID) errors.push(`${p} build ${b.id} uses the development identifier ${DEV_ID}`);
-    if (b.appIdentifier && expectedIds[p] && b.appIdentifier !== expectedIds[p])
-      errors.push(`${p} build ${b.id} identifier ${b.appIdentifier} is not the owner's ${expectedIds[p]}`);
+    if (!expectedIds[p]) errors.push(`${idVars[p]} is not set, so the ${p} build identifier cannot be checked against the owner's`);
+    else if (b.appIdentifier !== expectedIds[p])
+      errors.push(`${p} build ${b.id} identifier ${b.appIdentifier ?? '(none recorded)'} is not the owner's ${expectedIds[p]}`);
 
     const file = args.artifact[p];
     let artifact = null;
@@ -100,7 +103,11 @@ export function buildManifest(args, env = process.env) {
       let scan = { hits: [], skipped: [] };
       try { scan = scanArchive(file); } catch (e) { errors.push(`${p} artifact is not a readable archive: ${e.message}`); }
       for (const hit of scan.hits) errors.push(`${p} artifact contains a ${hit.secrets.join(', ')} in ${hit.entry}`);
-      artifact = { file: path.basename(file), bytes: buf.length, sha256: sha256(buf), secretScan: { entriesSkipped: scan.skipped.length, hits: scan.hits.length } };
+      for (const s of scan.skipped) {
+        if (s.code) errors.push(`${p} artifact code entry ${s.entry} was not scanned (${s.reason})`);
+        else warnings.push(`${p} artifact entry ${s.entry} was not scanned (${s.reason})`);
+      }
+      artifact = { file: path.basename(file), bytes: buf.length, sha256: sha256(buf), secretScan: { hits: scan.hits.length, skipped: scan.skipped.map(({ entry, reason }) => ({ entry, reason })) } };
     }
     const sym = args.symbols[p];
     let symbols = null;
@@ -111,7 +118,7 @@ export function buildManifest(args, env = process.env) {
     platforms[p] = {
       easBuildId: b.id ?? null,
       buildUrl: b.artifacts?.buildUrl ?? null,
-      identifier: b.appIdentifier ?? expectedIds[p] ?? null,
+      identifier: b.appIdentifier ?? null,
       appVersion: b.appVersion ?? null,
       buildNumber: b.appBuildVersion ?? null,
       runtimeVersion: b.runtimeVersion ?? null,
@@ -132,7 +139,7 @@ export function buildManifest(args, env = process.env) {
   };
   const text = JSON.stringify(manifest, null, 2) + '\n';
   for (const s of findSecrets(text)) errors.push(`manifest would contain a ${s}`);
-  return { manifest, text, errors };
+  return { manifest, text, errors, warnings };
 }
 
 export function writeOutputs(out, manifest, text) {
@@ -146,7 +153,8 @@ export function writeOutputs(out, manifest, text) {
 function main() {
   let args;
   try { args = parseArgs(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exit(2); }
-  const { manifest, text, errors } = buildManifest(args);
+  const { manifest, text, errors, warnings } = buildManifest(args);
+  for (const w of warnings) console.warn(`WARNING: ${w}`);
   if (errors.length) {
     console.error(`FAIL: release manifest not written (${errors.length} problem${errors.length > 1 ? 's' : ''})`);
     for (const e of errors) console.error(`- ${e}`);
