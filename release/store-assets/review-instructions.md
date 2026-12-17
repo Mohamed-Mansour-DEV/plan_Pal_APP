@@ -23,7 +23,7 @@ Handle quickly, Consider later.
 2. Planning: open the Tasks tab, tap "Add task" and save it; it appears in
    the Tasks list. Open the Matrix tab to see the four groups. The Plan tab
    is the calendar, and Today shows the tasks scheduled for today.
-3. AI command: on Today, tap "Type a command", type "Add a task to buy milk
+3. AI command (pending the DC-037 merge, PR #50; skip until it is in the build): on Today, tap "Type a command", type "Add a task to buy milk
    tomorrow", tap "Interpret command", review the proposed change, then tap
    "Confirm". Nothing is saved until you confirm. "Change command" lets you
    edit it; "Close" leaves without saving.
