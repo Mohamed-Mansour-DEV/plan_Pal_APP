@@ -1,0 +1,285 @@
+{
+ "source": "github.com/Project-SENG/plan_Pal_APP/pulls, read without sign-in",
+ "observed": "2026-12-17T01:00+03:00",
+ "note": "Numbers 1 and 13 did not appear in the pull-request list. Head branches are given only where a git merge commit or a GitHub page showed them. States change; recheck before quoting.",
+ "pullRequests": [
+  {
+   "number": 2,
+   "state": "merged",
+   "head": "arda-dc-001-foundation",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 3,
+   "state": "merged"
+  },
+  {
+   "number": 4,
+   "state": "open"
+  },
+  {
+   "number": 5,
+   "state": "merged",
+   "head": "arda-dc-003",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 6,
+   "state": "merged"
+  },
+  {
+   "number": 7,
+   "state": "merged"
+  },
+  {
+   "number": 8,
+   "state": "merged"
+  },
+  {
+   "number": 9,
+   "state": "merged",
+   "head": "arda-dc-007",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 10,
+   "state": "merged",
+   "head": "arda-dc-008",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 11,
+   "state": "merged"
+  },
+  {
+   "number": 12,
+   "state": "merged",
+   "head": "feature/dc-009-classification-adapter",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 14,
+   "state": "merged",
+   "head": "feature/dc-010-eisenhower-classifier",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 15,
+   "state": "open"
+  },
+  {
+   "number": 16,
+   "state": "merged",
+   "head": "feature/dc-011-classification-lifecycle",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 17,
+   "state": "merged",
+   "head": "ahmet-dc-013-live-priority-matrix",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 18,
+   "state": "merged",
+   "head": "arda-dc-014",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 19,
+   "state": "merged",
+   "head": "arda-dc-015",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 20,
+   "state": "merged",
+   "head": "arda-dc-016",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 21,
+   "state": "merged",
+   "head": "arda-dc-017",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 22,
+   "state": "merged",
+   "head": "ahmet-dc-018",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 23,
+   "state": "merged",
+   "head": "ahmet-dc-019",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 24,
+   "state": "merged",
+   "head": "ahmet-dc-019",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 25,
+   "state": "merged",
+   "head": "feature/dc-021-command-drafts",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 26,
+   "state": "merged",
+   "head": "feature/dc-020-voice-capture",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 27,
+   "state": "open"
+  },
+  {
+   "number": 28,
+   "state": "merged",
+   "head": "arda-dc-023",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 29,
+   "state": "open",
+   "head": "arda-dc-012",
+   "headSource": "GitHub page or Actions run"
+  },
+  {
+   "number": 30,
+   "state": "merged",
+   "head": "arda-dc-024",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 31,
+   "state": "merged",
+   "head": "feature/dc-025-evaluation",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 32,
+   "state": "merged",
+   "head": "arda-dc-026",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 33,
+   "state": "merged",
+   "head": "arda-dc-029",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 34,
+   "state": "merged",
+   "head": "arda-dc-028",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 35,
+   "state": "merged",
+   "head": "marie-dc-026-review-fixes",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 36,
+   "state": "merged",
+   "head": "c-dc-030",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 37,
+   "state": "open"
+  },
+  {
+   "number": 38,
+   "state": "merged",
+   "head": "marie-dc-026-review-fixes",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 39,
+   "state": "merged",
+   "head": "feature/dc-025-evaluation",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 40,
+   "state": "open"
+  },
+  {
+   "number": 41,
+   "state": "merged",
+   "head": "m-dc-027",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 42,
+   "state": "merged",
+   "head": "arda-dc-028",
+   "headSource": "git merge commit"
+  },
+  {
+   "number": 43,
+   "state": "open"
+  },
+  {
+   "number": 44,
+   "state": "open"
+  },
+  {
+   "number": 45,
+   "state": "open"
+  },
+  {
+   "number": 46,
+   "state": "open"
+  },
+  {
+   "number": 47,
+   "state": "open"
+  },
+  {
+   "number": 48,
+   "state": "open"
+  },
+  {
+   "number": 49,
+   "state": "open"
+  },
+  {
+   "number": 50,
+   "state": "open",
+   "head": "m-dc-037",
+   "headSource": "GitHub page or Actions run"
+  },
+  {
+   "number": 51,
+   "state": "open",
+   "head": "c-dc-033",
+   "headSource": "GitHub page or Actions run"
+  },
+  {
+   "number": 52,
+   "state": "not listed at observation time (was open earlier the same evening)",
+   "head": "c-dc-040-fix",
+   "headSource": "GitHub page or Actions run"
+  },
+  {
+   "number": 53,
+   "state": "open",
+   "head": "c-dc-034",
+   "headSource": "GitHub page or Actions run"
+  },
+  {
+   "number": 54,
+   "state": "not listed at observation time (was open earlier the same evening)",
+   "head": "c-dc-040-fix2",
+   "headSource": "GitHub page or Actions run"
+  }
+ ]
+}
