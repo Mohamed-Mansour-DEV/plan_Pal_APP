@@ -64,6 +64,7 @@ dialog.sh-drawer .sh-navlist { margin-bottom: 4px; }
   .sh-menu-btn, .sh-brand--head { display: inline-flex; }
   .sh-avatar { width: 44px; height: 44px; }
   .sh-head { padding: 0 8px 0 8px; gap: 8px; }
+  .sh-connection { padding: 16px 16px 0; }
   .sh-main { padding: 16px; padding-bottom: 8px; }
   h1 { font-size: 22px; line-height: 30px; }
   .sh-fab { display: inline-flex; margin: 0 16px 12px; }

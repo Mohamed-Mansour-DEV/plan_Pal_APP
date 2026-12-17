@@ -1,0 +1,12 @@
+$ npx playwright test tests/e2e/offline-live.spec.ts --workers=1
+
+Running 5 tests using 1 worker
+
+  ok 1 [chromium] › tests\e2e\offline-live.spec.ts:64:1 › offline: loaded tasks stay readable and marked as old, changes are off, and the return refreshes them (3.2s)
+  ok 2 [chromium] › tests\e2e\offline-live.spec.ts:83:1 › a draft typed offline is never sent by the reconnection; the person reviews and adds it (2.9s)
+  ok 3 [chromium] › tests\e2e\offline-live.spec.ts:105:1 › a retry after a lost answer, also after a reload, adds the task once (4.1s)
+  ok 4 [chromium] › tests\e2e\offline-live.spec.ts:125:1 › a draft changed after it was already added asks first instead of adding a second task (14.3s)
+  ok 5 [chromium] › tests\e2e\offline-live.spec.ts:144:1 › signing out while offline removes the draft and the loaded tasks (2.4s)
+
+  5 passed (30.7s)
+exit code: 0

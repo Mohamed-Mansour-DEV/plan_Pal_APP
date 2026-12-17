@@ -66,3 +66,9 @@ The DC-001 runner accepts three-digit migration prefixes. DC-002 is therefore `0
 `npm run test:contracts:db` reads a loopback-only DATABASE_URL, creates its own random scratch database, invokes the unchanged DC-001 runner twice (initial migration and replay), loads the synthetic fixtures, checks constraints/concurrent writes, and removes only that scratch database. It does not migrate the application's configured database. The role must have CREATEDB and extension permissions. No preparation credential file is needed.
 
 The adapted database harness passed all 39 checks on PostgreSQL 18.6 using the actual DC-001 runner, including migration replay, owner isolation, quadrant constraints and concurrent conflicts. Fresh-checkout results are recorded in docs/evidence/dc002/verification.json. Independent reviewer A acceptance remains pending; no earlier standalone result is substituted for these integration checks. START-HERE and other unavailable source references have not been invented.
+
+## DC-039 addition: idempotent task creation (17 December 2026, proposed by A, for review by B and C)
+
+`POST /tasks` accepts an optional `idempotency_key` (`TaskCreateRequest` = `TaskCreate` plus the key). It follows the rules above: the same key and fields return the recorded task, the same key with other fields returns 409 `IDEMPOTENCY_KEY_REUSED`, and the record is stored in the same transaction as the task. Requests without a key behave as before. `TaskCreate` itself is unchanged because command payloads use it and have their own key. No migration is needed: `execution_records` already exists.
+
+Input objects reject unknown fields, so an API without this change answers 422 to a client that sends the key. Deploy the API before the web and native clients.
