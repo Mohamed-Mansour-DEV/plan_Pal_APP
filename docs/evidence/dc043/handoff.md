@@ -7,12 +7,20 @@ environment or a signed candidate. Everything under `release/store-assets/`.
 
 - `metadata/en-US.md`: Apple and Google listing text. Character counts checked
   with a script against the limits (name 8/30, subtitle 25/30, promo 103/170,
-  keywords 71/100, Play short 63/80, description 848/4000): all within limits.
+  keywords 57/100, Play short 63/80, description 844/4000): all within limits.
 - `review-instructions.md`: reviewer notes and review-account template. No
   credentials in git.
 - `claims-checklist.md`: maps each listing sentence to its source and status.
 - `icon/icon.svg`, `icon/splash.svg`: flat sources from design tokens.
 - `README.md`: screenshot plan, link table, icon export notes.
+
+## Changes after review (ArdaFuat, PR #58)
+
+- Removed the data-export sentence: no export code or screen exists in #47, #48 or main. Checklist marks export BLOCKED. Listing now says only that the account can be deleted from Settings.
+- Added one AI-consent line (DC-041) and its checklist row; dropped "fast" and "system fonts".
+- Dropped the keywords "planner" and "to-do" (conflicted with the banned-words rule).
+- Reviewer steps now use real screens: Tasks, Matrix (groups), Plan is the calendar, Today "Type a command", Settings "Delete account".
+- Icon: top-left square replaced by a circle so it is less like a common 2x2 grid logo.
 
 ## NOT done (owner or other-ticket blocked)
 
