@@ -90,7 +90,7 @@ run "production_is_private_redundant_and_unpublished" {
   }
   assert {
     condition     = aws_db_instance.main.storage_encrypted && alltrue([for configuration in values(aws_s3_bucket_server_side_encryption_configuration.private) :
-      configuration.rule[0].apply_server_side_encryption_by_default[0].sse_algorithm == "AES256"
+      one(one(configuration.rule).apply_server_side_encryption_by_default).sse_algorithm == "AES256"
     ])
     error_message = "Database and S3 storage must use encryption at rest."
   }
