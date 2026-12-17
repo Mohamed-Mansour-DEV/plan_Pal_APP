@@ -1,0 +1,12 @@
+
+> plan-pal@0.0.0 verify:contracts
+> node --env-file-if-exists=.env scripts/contracts/verify.mjs
+
+.env not found. Continuing without it.
+PASS npm ci --no-fund
+PASS npm run build
+PASS npm run typecheck
+PASS npm run lint
+PASS npm run contracts:check
+PASS npm run test:contracts
+PASS npm run test:contracts:db

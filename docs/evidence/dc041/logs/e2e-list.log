@@ -1,0 +1,63 @@
+Listing tests:
+  [chromium] › command-live.spec.ts:71:1 › disclosure names only the command text as sent to OpenAI
+  [chromium] › command-live.spec.ts:78:1 › typed create reviews the patch and replays a lost response with one key
+  [chromium] › command-live.spec.ts:105:1 › 390px schedule saves edited profile-local times
+  [chromium] › command-live.spec.ts:126:1 › Escape cancels preview without a confirmation or task
+  [chromium] › command-live.spec.ts:138:1 › permission denial focuses typed input and a failed preview preserves text
+  [chromium] › command-live.spec.ts:150:1 › keyboard selects one duplicate and confirms only that task
+  [chromium] › command-live.spec.ts:182:1 › spoken transcript can be corrected before preview and discarded
+  [chromium] › command-live.spec.ts:215:1 › plan opens the generated proposal with no automatic apply
+  [chromium] › command-live.spec.ts:229:1 › "Plan my week" plans this week from now on, with no automatic apply
+  [chromium] › command-live.spec.ts:257:1 › reload explains the missing command plan and offers generation
+  [chromium] › command-live.spec.ts:268:1 › cancel aborts a pending interpretation and ignores the late answer
+  [chromium] › command-live.spec.ts:285:1 › unresolved intent keeps editable text and requires another preview
+  [chromium] › command-live.spec.ts:304:3 › command recovery › a valid interpretation delivered after cancel leaves the command editor empty
+  [chromium] › command-live.spec.ts:334:3 › command recovery › rejected late schedule confirms with a fresh key after acknowledgment and PATCH
+  [chromium] › command-live.spec.ts:357:3 › command recovery › a competing PATCH keeps edits and explains how to recover from a stale version
+  [chromium] › command-live.spec.ts:380:3 › command recovery › leave without checking clears uncertainty without another confirm
+  [chromium] › foundation.spec.ts:3:1 › loads the shared shell and its connected sign-in screen
+  [chromium] › foundation.spec.ts:10:1 › offers a recovery path for an unknown route
+  [chromium] › foundation.spec.ts:16:1 › offers registration and password recovery
+  [chromium] › matrix.spec.ts:260:1 › empty Matrix Add task creates, prioritises, completes, and reopens a task
+  [chromium] › matrix.spec.ts:302:1 › Matrix remains readable at mobile, tablet, and desktop widths
+  [chromium] › matrix.spec.ts:350:1 › Undo returns an automatic classification to automatic and keeps its reason
+  [chromium] › plan-review-live.spec.ts:39:1 › real API and database: generate saves nothing, only the selected change is applied, and a stale plan saves nothing
+  [chromium] › plan-review.spec.ts:167:1 › generate changes nothing; the selected changes are applied and the success shows what was saved
+  [chromium] › plan-review.spec.ts:197:1 › unplaced tasks stay visible with a plain fix, and an excluded quadrant can be included
+  [chromium] › plan-review.spec.ts:218:1 › discarding a preview changes nothing
+  [chromium] › plan-review.spec.ts:231:1 › a stale proposal keeps the existing schedule and offers a fresh plan
+  [chromium] › plan-review.spec.ts:250:1 › re-placing an automatic block shows the exact move, and a manual block is never moved
+  [chromium] › plan-review.spec.ts:266:1 › a lost answer is retried safely: the plan is not applied twice
+  [chromium] › plan-review.spec.ts:280:1 › the review works from the keyboard and on a phone
+  [chromium] › planner-live.spec.ts:21:1 › real API and database: create, move and unschedule a block, and each change survives a reload
+  [chromium] › planner.spec.ts:183:1 › plan a week: add availability, schedule, move and unschedule, and it survives a reload
+  [chromium] › planner.spec.ts:232:1 › everything works from the keyboard, without dragging
+  [chromium] › planner.spec.ts:265:1 › a rejected conflict is readable and changes nothing
+  [chromium] › planner.spec.ts:291:1 › availability that still holds a block cannot be removed, and the reason is shown
+  [chromium] › planner.spec.ts:312:1 › a block after the deadline needs an explicit acknowledgment
+  [chromium] › planner.spec.ts:330:1 › a change made elsewhere refreshes the planner instead of overwriting it
+  [chromium] › planner.spec.ts:345:1 › missing duration is a plain fix on the task, not an upsell, and other weeks stay visible
+  [chromium] › planner.spec.ts:366:1 › slow availability keeps the page loading instead of claiming there is none
+  [chromium] › planner.spec.ts:382:1 › the agenda stays usable at mobile, tablet and desktop widths
+  [chromium] › profile.spec.ts:16:1 › saves profile fields in the shell and reloads persisted form data
+  [chromium] › profile.spec.ts:64:1 › skipping onboarding preserves previously saved context
+  [chromium] › profile.spec.ts:92:1 › preserves unsaved input on conflict and reloads only on request
+  [chromium] › profile.spec.ts:107:1 › clears private profile on logout and restores it after sign-in
+  [chromium] › voice-live.spec.ts:59:1 › real API and database: speech becomes editable text; nothing is saved, and no audio is stored or logged
+  [chromium] › voice.spec.ts:135:1 › records the microphone, uploads one 16 kHz WAV and shows editable text; nothing is saved
+  [chromium] › voice.spec.ts:180:1 › cancel stops every microphone track, closes audio and sends nothing
+  [chromium] › voice.spec.ts:203:1 › leaving the page while the microphone prompt is open never starts a background recording (review fix)
+  [chromium] › voice.spec.ts:222:1 › Cancel is offered while waiting for the microphone, and the late microphone is closed (review fix)
+  [chromium] › voice.spec.ts:237:1 › Cancel during the upload aborts the request and ignores any answer (review fix)
+  [chromium] › voice.spec.ts:254:1 › capture stops by itself at 30 seconds and sends what was recorded
+  [chromium] › voice.spec.ts:270:1 › denied microphone permission is explicit and offers typing instead
+  [chromium] › voice.spec.ts:282:1 › a missing or busy microphone is explicit
+  [chromium] › voice.spec.ts:294:1 › a browser without microphone support says so before asking for anything
+  [chromium] › voice.spec.ts:301:1 › a network outage during upload is explicit; the recording waits in memory and Retry sends it once
+  [chromium] › voice.spec.ts:329:1 › a transcription failure is explicit, and Discard drops the recording
+  [chromium] › voice.spec.ts:341:1 › hiding the page (switching apps, locking the phone) stops capture and sends nothing
+  [chromium] › voice.spec.ts:354:1 › Free account: the paid empty state, and the microphone is never requested
+  [chromium] › voice.spec.ts:364:1 › voice switched off on the server: explicit, and no microphone
+  [chromium] › voice.spec.ts:370:1 › AI processing off (DC-041): the notice comes first, the microphone is not requested, and agreeing enables capture
+  [chromium] › voice.spec.ts:384:1 › the voice page fits phone, tablet and desktop widths
+Total: 61 tests in 10 files

@@ -8,14 +8,18 @@ import { loadTasks } from '../planner/PlannerPage';
 import { localDate, weekBounds } from '../planner/time';
 import { actions, replacement, stage, type Detail, type Draft, type Review } from './draft';
 import { ReviewFields } from './ReviewFields';
+import { AiConsentPanel } from '../consent/AiConsentPanel';
+import { isConsentRequired } from '../consent/api';
 import './command.css';
 
 type Props = {
   text: string; setText: (value: string) => void; spoken: boolean; focusInput: boolean;
   reset: () => void; recorder: ReactNode; extras: ReactNode;
+  /** DC-041: called when the user turns AI processing on from this panel, so the host page can re-check what it offers. */
+  onConsentGranted?: () => void;
 };
 
-export function CommandPanel({ text, setText, spoken, focusInput, reset, recorder, extras }: Props) {
+export function CommandPanel({ text, setText, spoken, focusInput, reset, recorder, extras, onConsentGranted }: Props) {
   const { account, session } = useIdentity();
   const owner = session?.user.id;
   const cache = useQueryClient();
@@ -26,6 +30,8 @@ export function CommandPanel({ text, setText, spoken, focusInput, reset, recorde
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const [proposal, setProposal] = useState('');
+  // DC-041: the server refused to send the command because AI processing is off.
+  const [needsConsent, setNeedsConsent] = useState(false);
   const pending = useRef<AbortController | null>(null);
   // Keep one key for the draft revision, even after a definite rejection.
   const key = useRef('');
@@ -53,7 +59,7 @@ export function CommandPanel({ text, setText, spoken, focusInput, reset, recorde
     setDirty(false); choose('');
   }
   function cancel() {
-    clear(); setText(''); reset();
+    clear(); setNeedsConsent(false); setText(''); reset(); // the host page shows its own consent notice again, never two
     requestAnimationFrame(() => input.current?.focus());
   }
 
@@ -117,6 +123,7 @@ export function CommandPanel({ text, setText, spoken, focusInput, reset, recorde
       setReview(data); choose(''); setDirty(false); key.current = '';
     } catch (reason) {
       if (signal.aborted) return;
+      if (operation === 'interpret' && isConsentRequired(reason)) setNeedsConsent(true);
       const rejected = reason instanceof ApiError && reason.status < 500;
       if (operation === 'confirm') setUncertain(!rejected);
       if (operation === 'patch' && rejected && reason.status === 409 && reason.code === 'VERSION_CONFLICT') {
@@ -157,6 +164,7 @@ export function CommandPanel({ text, setText, spoken, focusInput, reset, recorde
   }}>
     <h2 ref={heading} tabIndex={-1} aria-live="polite">{title}</h2>
     {error && <p role="alert" className="cmd-error">{error}</p>}
+    {needsConsent && <AiConsentPanel headingLevel={3} onChange={allowed => { if (allowed) { setNeedsConsent(false); setError(''); onConsentGranted?.(); } }} />}
     {done ? <div className="sh-actions">
       {proposal && <Link className="pp-btn pp-btn--primary" to="/plan" state={{ commandPlan: proposal }}>Review plan</Link>}
       <button className="pp-btn" onClick={cancel}>New command</button>

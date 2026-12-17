@@ -88,6 +88,6 @@
 - **Commands are English only** (Section 3 baseline).
 - **Draft editing and confirmation are DC-022; the command panel is DC-023.**
 - **No in-product disclosure yet** for typed commands: it belongs to the DC-023 panel and the DC-041 consent step (see Provider processing).
-- **No AI-consent check yet.** DC-002 says a request without consent gets 422; the consent records arrive with DC-041. Until then the endpoint is off by default and allowlisted. When DC-041 lands, its check goes right after the allowlist check.
+- **AI consent (DC-041).** Right after the allowlist check, an owner without a current AI-sharing grant gets `422 CONSENT_REQUIRED` before the body is checked or anything is sent. If the grant is revoked while the interpreter runs, the output is discarded and no draft is saved. See [ai-consent.md](ai-consent.md).
 - **The provider schema has not been tried against the live API** (no funded key). It uses only the keywords DC-010's live schema also relies on (types, enums, required, `additionalProperties: false`), plus descriptions.
 - **Time helpers:** `commands/local-time.ts` is another copy of the local-time helpers. It behaves the same as the planner's; merging them into one shared module is a follow-up (debt, not a behaviour difference).
