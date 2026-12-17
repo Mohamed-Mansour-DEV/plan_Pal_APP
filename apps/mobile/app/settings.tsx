@@ -1,15 +1,28 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-import { BodyText, MetaText, Page, SectionTitle, Surface } from '../src/components/ui';
+import { BodyText, Button, MetaText, Page, SectionTitle, Surface } from '../src/components/ui';
+import { useIdentity } from '../src/features/identity/IdentityProvider';
 import { useTheme } from '../src/theme/useTheme';
 
 /** Pushed screen that reports the running build; returns with native back. */
 export default function SettingsScreen() {
   const theme = useTheme();
   const config = Constants.expoConfig;
+  const { identity, snapshot } = useIdentity();
   return (
     <Page testID="screen-settings">
+      <Surface>
+        <SectionTitle>Account</SectionTitle>
+        <BodyText>{`Signed in as ${snapshot.session?.user.email ?? 'unknown'}`}</BodyText>
+        {/* Switching and signing out both clear this account's data from the device first. */}
+        <Button
+          label="Switch account"
+          kind="secondary"
+          onPress={() => void identity?.signOut('Signed out. Sign in with the other account.')}
+        />
+        <Button label="Sign out" onPress={() => void identity?.signOut()} />
+      </Surface>
       <Surface>
         <SectionTitle>About this build</SectionTitle>
         <BodyText>{`Plan Pal ${config?.version ?? 'unknown'}`}</BodyText>

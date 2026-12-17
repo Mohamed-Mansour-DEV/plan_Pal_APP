@@ -57,10 +57,13 @@
     "test:mobile": "npm test --prefix apps/mobile",
     "export:mobile": "npm run export:check --prefix apps/mobile",
     "verify:mobile:native": "npm run verify:native --prefix apps/mobile",
+    "test:classification:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.classification-db.config.ts",
+    "pretest:security:db": "npm run build --workspace @plan-pal/api",
+    "test:security:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.security-db.config.ts",
+    "security:scan": "node scripts/security/scan-secrets.mjs",
     "test:scale:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.scale-db.config.ts",
     "measure:dc046": "node --env-file-if-exists=.env --import tsx scripts/db/dc046-measure.mjs",
-    "jobs:retention": "node --env-file-if-exists=.env --import tsx apps/api/src/jobs/data-retention.ts",
-    "test:classification:db":"node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.classification-db.config.ts"
+    "jobs:retention": "node --env-file-if-exists=.env --import tsx apps/api/src/jobs/data-retention.ts"
   },
   "dependencies": {
     "pg": "8.23.1"

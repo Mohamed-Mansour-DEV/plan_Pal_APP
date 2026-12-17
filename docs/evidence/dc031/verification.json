@@ -1,0 +1,247 @@
+{
+  "task": "DC-031",
+  "date": "2026-12-16",
+  "branch": "arda-dc-031",
+  "base": "da326e6",
+  "base_note": "m-dc-027 (DC-023..DC-028) with origin/arda-dc-029 and origin/c-dc-030 merged",
+  "tested": "7a1d7db009a420be239cb4bbb5be8b07ae549d48",
+  "runtime": {
+    "node": "v24.21.0",
+    "os": "Windows 11 10.0.26300 x64",
+    "database": "Loopback PostgreSQL 18.6; disposable databases for DB suites and live e2e; shared migrated database for test:integration",
+    "docker": "Docker 29.10.1, Compose v5.8.1",
+    "browser": "Chrome 158.0.8127.108 (Playwright chrome channel)"
+  },
+  "changed": [
+    "apps/api/src/app.ts",
+    "apps/api/src/modules/commands/store.ts",
+    "apps/api/src/modules/domain/http.ts",
+    "scripts/perf/commit-latency.mjs",
+    "scripts/run-e2e.mjs",
+    "tests/e2e/release-performance-live.spec.ts",
+    "tests/foundation/trace-ids.test.ts",
+    "tests/profile-db/ensure-profile.test.mjs"
+  ],
+  "commands": [
+    {
+      "command": "npm run lint",
+      "log": "logs/lint.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run typecheck",
+      "log": "logs/typecheck.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run build",
+      "log": "logs/build.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run security:scan",
+      "log": "logs/security-scan.log",
+      "exit": 0,
+      "result": "643 files (3 in the web bundle), 0 findings"
+    },
+    {
+      "command": "npm run contracts:check",
+      "log": "logs/contracts-check.log",
+      "exit": 0,
+      "result": "77 schemas and 35 HTTP operations checked"
+    },
+    {
+      "command": "npm test",
+      "log": "logs/test.log",
+      "exit": 0,
+      "result": "757 passed | 3 skipped (760); 41 files passed | 1 skipped"
+    },
+    {
+      "command": "npm run test:identity",
+      "log": "logs/test-identity.log",
+      "exit": 0,
+      "result": "68 passed (68)"
+    },
+    {
+      "command": "npm run test:contracts",
+      "log": "logs/test-contracts.log",
+      "exit": 0,
+      "result": "50 passed (50)"
+    },
+    {
+      "command": "npm run db:migrate",
+      "log": "logs/db-migrate.log",
+      "exit": 0,
+      "result": "already applied 001-003"
+    },
+    {
+      "command": "npm run test:integration",
+      "log": "logs/test-integration.log",
+      "exit": 0,
+      "result": "319 passed (319)"
+    },
+    {
+      "command": "npm run test:identity:db",
+      "log": "logs/test-identity-db.log",
+      "exit": 0,
+      "result": "35 passed (35)"
+    },
+    {
+      "command": "npm run test:profile:db",
+      "log": "logs/test-profile-db.log",
+      "exit": 0,
+      "result": "13 passed (13)"
+    },
+    {
+      "command": "npm run test:tasks:db",
+      "log": "logs/test-tasks-db.log",
+      "exit": 0,
+      "result": "8 passed (8)"
+    },
+    {
+      "command": "npm run test:availability:db",
+      "log": "logs/test-availability-db.log",
+      "exit": 0,
+      "result": "6 passed (6)"
+    },
+    {
+      "command": "npm run test:planner:db",
+      "log": "logs/test-planner-db.log",
+      "exit": 0,
+      "result": "7 passed (7)"
+    },
+    {
+      "command": "npm run test:apply:db",
+      "log": "logs/test-apply-db.log",
+      "exit": 0,
+      "result": "21 passed (21)"
+    },
+    {
+      "command": "npm run test:commands:db",
+      "log": "logs/test-commands-db.log",
+      "exit": 0,
+      "result": "17 passed (17)"
+    },
+    {
+      "command": "npm run test:planner-race:db",
+      "log": "logs/test-planner-race-db.log",
+      "exit": 0,
+      "result": "40 passed (40)"
+    },
+    {
+      "command": "npm run test:schedule:db",
+      "log": "logs/test-schedule-db.log",
+      "exit": 0,
+      "result": "7 passed (7)"
+    },
+    {
+      "command": "npm run test:classification:db",
+      "log": "logs/test-classification-db.log",
+      "exit": 0,
+      "result": "23 passed (23)"
+    },
+    {
+      "command": "npm run test:security:db",
+      "log": "logs/test-security-db.log",
+      "exit": 0,
+      "result": "5 passed (5)"
+    },
+    {
+      "command": "npm run test:contracts:db",
+      "log": "logs/test-contracts-db.log",
+      "exit": 0,
+      "result": "DC-002 database: 39 checks passed; docs/evidence/dc002/database.json restored afterwards"
+    },
+    {
+      "command": "E2E_WEB_PORT=5199 npm run test:e2e (default 11 local workers, during Docker image builds)",
+      "log": "logs/test-e2e-run1-under-load.log",
+      "exit": 1,
+      "result": "87 passed, 3 failed, 2 skipped; failures not reproduced (see rerun and final run)"
+    },
+    {
+      "command": "E2E_WEB_PORT=5199 npm run test:e2e (default 11 local workers, idle)",
+      "log": "logs/test-e2e-run2-11-workers.log",
+      "exit": 1,
+      "result": "68 passed, 7 failed, 15 did not run, 2 skipped; timeouts under 11 parallel live stacks"
+    },
+    {
+      "command": "E2E_WEB_PORT=5199 npm run test:e2e -- acceptance-keyboard-live journey-voice-live tests/e2e/voice.spec.ts",
+      "log": "logs/test-e2e-rerun-3-failed-specs.log",
+      "exit": 0,
+      "result": "20 passed (20)"
+    },
+    {
+      "command": "E2E_WEB_PORT=5199 npm run test:e2e -- --workers=1",
+      "log": "logs/test-e2e.log",
+      "exit": 0,
+      "result": "90 passed, 2 skipped (200% zoom needs a real display; DC-031 performance sample is opt-in)"
+    },
+    {
+      "command": "npx vitest run tests/foundation/trace-ids.test.ts (app.ts reverted to da326e6)",
+      "log": "logs/trace-ids-fix-reverted.log",
+      "exit": 1,
+      "result": "3 failed | 13 passed (16): malformed JSON, empty JSON body, unsupported content type returned 500"
+    },
+    {
+      "command": "npx vitest run tests/foundation/trace-ids.test.ts",
+      "log": "logs/trace-ids.log",
+      "exit": 0,
+      "result": "16 passed (16)"
+    },
+    {
+      "command": "DC031_PERF_SAMPLE=1 npm run test:e2e -- release-performance-live --workers=1 (x3)",
+      "log": "logs/perf-run1.log, logs/perf-run2.log, logs/perf-run3.log",
+      "exit": 0,
+      "result": "passed x3; worst operation p95 26.1 / 26.3 / 27.2 ms (< 800); worst UI p95 73.7 / 59.7 / 68.2 ms (< 200); data in performance/run1..3.json"
+    },
+    {
+      "command": "same, with http.ts and store.ts reverted to da326e6",
+      "log": "logs/perf-baseline.log",
+      "exit": 0,
+      "result": "passed; worst operation p95 697.5 ms; task list ready 12479 ms; data in performance/baseline.json"
+    },
+    {
+      "command": "node scripts/perf/commit-latency.mjs",
+      "log": "performance/commit-latency.json",
+      "exit": 0,
+      "result": "commit p95 0.5 ms read-only, 0.9 ms row lock, 1.9 ms update"
+    },
+    {
+      "command": "docker compose -f compose.staging.yaml config (unfilled example env, no env, filled env)",
+      "log": "logs/compose-config.log",
+      "exit": 0,
+      "result": "unfilled/no env refused (required variables, by design); filled env valid"
+    },
+    {
+      "command": "compose/rehearse.sh: build, up, smoke.sh over HTTPS, second migrate, restart persistence, backup.sh, restore-verify.sh, corrupted dump, down -v",
+      "log": "logs/compose-rehearsal.log",
+      "exit": 0,
+      "result": "smoke PASS; restore PASS: 19 tables match; corrupted dump rejected (exit 1)"
+    }
+  ],
+  "gates": {
+    "critical_defects_open": 0,
+    "api_p95_local": "PASS",
+    "ui_local": "PASS",
+    "performance_on_staging": "NOT MEASURABLE (blocks)",
+    "request_ids_on_errors": "PASS",
+    "ownership_and_concurrency_suites": "PASS",
+    "setup_backup_restore_local_compose": "PASS",
+    "staging_setup_and_live_https_voice": "NOT MEASURABLE (blocks)",
+    "classification_gate": "NOT RUN (blocks)",
+    "voice_gate": "NOT RUN (blocks)",
+    "visual_usability_gate": "NOT ACCEPTED (blocks)",
+    "release": "BLOCKED"
+  },
+  "not_run": [
+    "live model or transcription provider (not authorized)",
+    "staging deployment (none exists)",
+    "rollback rehearsal",
+    "real Supabase sign-in",
+    "mobile device performance",
+    "concurrent-load throughput"
+  ]
+}

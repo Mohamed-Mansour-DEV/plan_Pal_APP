@@ -57,5 +57,8 @@ Pinned jose 6.2.15, @fastify/cors 11.4.1 and @supabase/supabase-js 2.119.0 using
 | @expo/vector-icons | 15.1.1 | One outline icon family (Ionicons outline) |
 | jest 30.5.2, jest-expo 58.0.16, @react-native/jest-preset 0.88.2, @testing-library/react-native 14.1.1, test-renderer 1.3.3 | dev | Native unit and navigation tests (iOS and Android presets) |
 | typescript 6.0.3, @types/react 19.3.4, @types/jest 30.0.0, @types/node 24.19.2 | dev | Type checking |
+| expo-secure-store | 58.0.4 | DC-036: Keychain/Keystore session storage (Expo SDK 58 bundled version, via `npx expo install`) |
+| @supabase/supabase-js | 2.119.0 | DC-036: same identity client version as `apps/web` |
+| react-native-url-polyfill | 4.0.0 | DC-036: WHATWG `URL` for supabase-js on React Native (pure JS, no native code) |
 
 `npx expo install --check` and expo-doctor 1.21.9 (20/20 checks) passed on Windows. Android development-build compilation, iOS project generation and builds, physical devices, EAS projects and signing are not verified by DC-035; see `docs/evidence/dc035/handoff.md`.
