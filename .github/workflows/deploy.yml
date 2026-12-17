@@ -1,0 +1,160 @@
+name: Deploy
+
+# DC-044. Manual only: nothing here runs on push, merge or a tag. Each run waits for the required
+# reviewer of the chosen GitHub environment, and the AWS role trusts only that environment.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [rehearsal, production]
+        default: rehearsal
+        required: true
+      action:
+        type: choice
+        options: [plan, deploy, destroy]
+        default: plan
+        required: true
+      confirm:
+        description: Type the environment name to deploy or destroy.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: ${{ inputs.environment }}
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      ACTION: ${{ inputs.action }}
+      CONFIRM: ${{ inputs.confirm }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+      TF_IN_AUTOMATION: 'true'
+      TF_VAR_region: ${{ vars.AWS_REGION }}
+      TF_VAR_supabase_url: ${{ vars.SUPABASE_URL }}
+      TF_VAR_supabase_publishable_key: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+      TF_VAR_budget_email: ${{ vars.BUDGET_EMAIL }}
+      TF_VAR_monthly_budget_usd: ${{ vars.MONTHLY_BUDGET_USD || '0' }}
+    steps:
+      - name: Refuse unsafe requests
+        run: |
+          if [ "$ACTION" != plan ] && [ "$CONFIRM" != "$ENVIRONMENT" ]; then
+            echo "Type '$ENVIRONMENT' in the confirm box."; exit 1
+          fi
+          if [ "$ACTION" = destroy ] && [ "$ENVIRONMENT" != rehearsal ]; then
+            echo "Only the rehearsal can be destroyed from here."; exit 1
+          fi
+          if [ "$ENVIRONMENT" = production ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "Production is deployed from main only."; exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.21.0
+          cache: npm
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Terraform init
+        working-directory: infra/terraform/platform
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="key=$ENVIRONMENT/platform.tfstate" \
+            -backend-config="region=$AWS_REGION"
+          echo "TF_VAR_api_image=$ECR_REPOSITORY:$GITHUB_SHA" >> "$GITHUB_ENV"
+
+      - name: Plan
+        if: inputs.action != 'destroy'
+        working-directory: infra/terraform/platform
+        run: terraform plan -input=false -var-file="env/$ENVIRONMENT.tfvars" -out=tfplan
+
+      - name: Build and push the API image
+        if: inputs.action == 'deploy'
+        run: |
+          name=${ECR_REPOSITORY#*/}
+          if aws ecr describe-images --repository-name "$name" --image-ids imageTag="$GITHUB_SHA" >/dev/null 2>&1; then
+            echo "Image for this commit already exists."
+          else
+            aws ecr get-login-password | docker login --username AWS --password-stdin "${ECR_REPOSITORY%%/*}"
+            docker build --target api \
+              --build-arg VITE_SUPABASE_URL="$TF_VAR_supabase_url" \
+              --build-arg VITE_SUPABASE_PUBLISHABLE_KEY="$TF_VAR_supabase_publishable_key" \
+              -t "$ECR_REPOSITORY:$GITHUB_SHA" .
+            docker push "$ECR_REPOSITORY:$GITHUB_SHA"
+          fi
+
+      - name: Apply
+        if: inputs.action == 'deploy'
+        working-directory: infra/terraform/platform
+        run: terraform apply -input=false tfplan
+
+      - name: Migrate the database, then release the API
+        if: inputs.action == 'deploy'
+        working-directory: infra/terraform/platform
+        run: |
+          out() { terraform output -raw "$1"; }
+          cluster=$(out cluster)
+          # The database proxy can need a few minutes after it is first created, so try a few times.
+          # Migrations run in one transaction and skip what is already applied, so a repeat is safe.
+          code=none
+          for attempt in 1 2 3 4 5; do
+            task=$(aws ecs run-task --cluster "$cluster" --launch-type FARGATE \
+              --task-definition "$(out migrate_task_definition)" \
+              --network-configuration "awsvpcConfiguration={subnets=[$(out app_subnets)],securityGroups=[$(out api_security_group)],assignPublicIp=DISABLED}" \
+              --query 'tasks[0].taskArn' --output text)
+            aws ecs wait tasks-stopped --cluster "$cluster" --tasks "$task"
+            code=$(aws ecs describe-tasks --cluster "$cluster" --tasks "$task" --query 'tasks[0].containers[0].exitCode' --output text)
+            if [ "$code" = 0 ]; then break; fi
+            echo "Migration attempt $attempt failed (exit $code)."; sleep 60
+          done
+          if [ "$code" != 0 ]; then echo "Migration failed. The API was not moved to the new version."; exit 1; fi
+          aws ecs update-service --cluster "$cluster" --service "$(out service)" --task-definition "$(out api_task_definition)" >/dev/null
+          aws ecs wait services-stable --cluster "$cluster" --services "$(out service)"
+
+      - name: Publish the web app and check it
+        if: inputs.action == 'deploy'
+        env:
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          out() { terraform -chdir=infra/terraform/platform output -raw "$1"; }
+          npm ci --no-fund
+          npm run build
+          aws s3 sync apps/web/dist "s3://$(out web_bucket)" --delete --exclude index.html
+          aws s3 cp apps/web/dist/index.html "s3://$(out web_bucket)/index.html" --cache-control no-cache
+          aws cloudfront create-invalidation --distribution-id "$(out cloudfront_distribution_id)" --paths '/*' >/dev/null
+          if [ "$(out public_access)" = true ]; then
+            aws cloudfront wait distribution-deployed --id "$(out cloudfront_distribution_id)"
+            bash infra/scripts/smoke.sh "$(out app_url)"
+          else
+            echo "public_access is false: nothing is served, so there is no address to check."
+          fi
+
+      - name: Destroy the rehearsal
+        if: inputs.action == 'destroy'
+        working-directory: infra/terraform/platform
+        run: terraform destroy -input=false -auto-approve -var-file="env/$ENVIRONMENT.tfvars"
+
+      - name: Outputs
+        if: inputs.action == 'deploy'
+        working-directory: infra/terraform/platform
+        run: |
+          { echo '```'; terraform output; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

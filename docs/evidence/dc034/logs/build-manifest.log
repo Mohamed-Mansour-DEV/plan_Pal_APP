@@ -1,0 +1,3 @@
+$ node docs/evidence/dc034/build-manifest.mjs --check
+PASS: manifest matches git
+exit 0

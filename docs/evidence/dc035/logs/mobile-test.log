@@ -1,0 +1,6 @@
+Test Suites: 6 passed, 6 total
+Tests:       3 skipped, 35 passed, 38 total
+Snapshots:   0 total
+Time:        6.373 s, estimated 7 s
+Ran all test suites in 2 projects.
+Test results written to: ..\..\docs\evidence\dc035\logs\mobile-test-results.json

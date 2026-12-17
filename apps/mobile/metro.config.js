@@ -1,0 +1,11 @@
+// Metro configuration for the standalone native project (DC-035).
+// apps/mobile keeps its own lockfile, so React Native resolves its own React
+// copy. Only the shared DC-004 design tokens are read from outside the app.
+const path = require('node:path');
+const { getDefaultConfig } = require('expo/metro-config');
+
+const config = getDefaultConfig(__dirname);
+
+config.watchFolders = [...(config.watchFolders ?? []), path.resolve(__dirname, '../../docs/design')];
+
+module.exports = config;
