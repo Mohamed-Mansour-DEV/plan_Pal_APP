@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 
 import { NativeIdentity } from '../identity';
 import { createSecureAuthStorage } from '../storage';
-import { config, FakeAuth, fakeApi, MemorySecureStore, OWNER_A, OWNER_B, session } from './fakes';
+import { config, FakeAuth, fakeApi, fakeReauthenticate, MemorySecureStore, OWNER_A, OWNER_B, session } from './fakes';
 
 function setup(options: { linkDomain?: string | null; valid?: string[] } = {}) {
   const auth = new FakeAuth();
@@ -193,5 +193,32 @@ describe(`native identity adapter (${Platform.OS})`, () => {
     await identity.setForeground(false);
     expect(auth.startAutoRefresh).toHaveBeenCalledTimes(1);
     expect(auth.stopAutoRefresh).toHaveBeenCalledTimes(1);
+  });
+  it('DC-040 account deletion needs a signed-in account and a configured re-authentication', async () => {
+    const { auth, identity, api } = setup();
+    await expect(identity.deleteAccount('correct horse battery', 'key-1')).rejects.toThrow('Sign in again to delete your account.');
+    auth.stored = session(OWNER_A);
+    await identity.restore();
+    await expect(identity.deleteAccount('correct horse battery', 'key-1')).rejects.toThrow('Account deletion is unavailable right now. Nothing was deleted. Try again later.');
+    expect(api.calls.filter((call) => call.url.endsWith('/account/deletion'))).toHaveLength(0);
+    expect(identity.snapshot.status).toBe('signedIn');
+  });
+
+  it('DC-040 account deletion sends the fresh proof once and signs this device out', async () => {
+    const auth = new FakeAuth();
+    const store = new MemorySecureStore();
+    const api = fakeApi(new Set([`token-${OWNER_A}`]));
+    auth.accounts.set('a@example.test', { password: 'correct horse battery', ownerId: OWNER_A });
+    const reauthenticate = fakeReauthenticate(auth);
+    const identity = new NativeIdentity(auth, createSecureAuthStorage(store), config, api.fetchImpl, reauthenticate);
+    auth.stored = session(OWNER_A);
+    store.items.set('planpal.auth', JSON.stringify(auth.stored));
+    await identity.restore();
+    await expect(identity.deleteAccount('correct horse battery', 'key-1')).resolves.toBe('completed');
+    expect(reauthenticate).toHaveBeenCalledWith('a@example.test', 'correct horse battery');
+    const deletion = api.fetchImpl.mock.calls.find(([url]) => url.endsWith('/api/v1/account/deletion'));
+    expect(JSON.parse(String(deletion?.[1]?.body))).toEqual({ reauthentication_token: `reauth-${OWNER_A}`, idempotency_key: 'key-1' });
+    expect(identity.snapshot).toMatchObject({ status: 'signedOut', session: null });
+    expect(store.items.size).toBe(0);
   });
 });

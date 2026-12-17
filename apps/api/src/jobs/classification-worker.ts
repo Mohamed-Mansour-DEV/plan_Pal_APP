@@ -11,6 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { ConfigurationError } from '../config.js';
 import { PostgresDatabase } from '../database.js';
 import { createAdapterFromEnv } from '../modules/classification/index.js';
+import { databaseConsentGate } from '../modules/consent/consent.js';
 import { DEFAULT_LIMITS } from '../modules/classification/adapter.js';
 import { classificationJobsConfig } from '../modules/jobs/config.js';
 import { purge, runNext } from '../modules/jobs/worker.js';
@@ -25,7 +26,7 @@ async function main() {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 4) throw new ConfigurationError(['CLASSIFICATION_WORKER_CONCURRENCY']);
 
   const database = new PostgresDatabase(url);
-  const extractEvidence = createAdapterFromEnv();
+  const extractEvidence = createAdapterFromEnv({ consent: databaseConsentGate(database) }); // DC-041: consent is read before every provider call
   const leaseMs = Number(process.env.CLASSIFIER_TIMEOUT_MS ?? DEFAULT_LIMITS.timeoutMs) + 40_000;
   const stopping = new AbortController();
   const stop = () => stopping.abort();

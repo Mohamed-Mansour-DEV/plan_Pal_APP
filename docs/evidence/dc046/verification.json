@@ -1,0 +1,239 @@
+{
+  "task": "DC-046",
+  "date": "2026-12-17",
+  "branch": "arda-dc-046",
+  "base": "cd729ad58d662ba63ea3eadd9687683149b1994e",
+  "tested": "149b39ca2ad27f968bea70bc89e533e3ec992ada plus the review round 1 changes (committed together as the Review round 1 commit)",
+  "runtime": {
+    "node": "v24.21.0",
+    "npm": "11.19.0",
+    "os": "Windows 11 (x64)",
+    "database": "PostgreSQL 18.6 (local, loopback, shared_buffers 128MB, single instance)"
+  },
+  "changed": [
+    ".env.example",
+    ".github/workflows/ci.yml",
+    "README.md",
+    "apps/api/src/data/owner-migration.ts",
+    "apps/api/src/data/owner-routing.ts",
+    "apps/api/src/data/pool-config.ts",
+    "apps/api/src/data/retention.ts",
+    "apps/api/src/database.ts",
+    "apps/api/src/jobs/data-retention.ts",
+    "apps/api/src/server.ts",
+    "db/migrations/007_dc046_large_data_access.sql",
+    "docs/architecture/dc046-data-access.md",
+    "docs/runbooks/data-growth-and-migration.md",
+    "package.json",
+    "scripts/contracts/test-db.mjs",
+    "scripts/db/dc046-dataset.mjs",
+    "scripts/db/dc046-explain.mjs",
+    "scripts/db/dc046-lib.mjs",
+    "scripts/db/dc046-measure.mjs",
+    "scripts/db/dc046-scale-rehearsal.mjs",
+    "tests/foundation/data-access.test.ts",
+    "tests/scale-db/helpers.mjs",
+    "tests/scale-db/owner-routing-move.test.mjs",
+    "tests/scale-db/query-plans.test.mjs",
+    "tests/scale-db/retention.test.mjs",
+    "vitest.scale-db.config.ts"
+  ],
+  "commands": [
+    {
+      "command": "npm run lint",
+      "log": "logs/lint.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run typecheck",
+      "log": "logs/typecheck.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run build",
+      "log": "logs/build.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm test",
+      "log": "logs/test.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:integration",
+      "log": "logs/test-integration.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:scale:db",
+      "log": "logs/test-scale-db.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:profile:db",
+      "log": "logs/test-profile-db.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:tasks:db",
+      "log": "logs/test-tasks-db.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:classification:db",
+      "log": "logs/test-classification-db.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:availability:db",
+      "log": "logs/test-availability-db.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:schedule:db",
+      "log": "logs/test-schedule-db.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:planner:db",
+      "log": "logs/test-planner-db.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:apply:db",
+      "log": "logs/test-apply-db.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:commands:db",
+      "log": "logs/test-commands-db.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:planner-race:db",
+      "log": "logs/test-planner-race-db.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:identity:db",
+      "log": "logs/test-identity-db.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:contracts:db",
+      "log": "logs/test-contracts-db.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run contracts:check",
+      "log": "logs/contracts-check.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:contracts",
+      "log": "logs/test-contracts.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run jobs:retention (against the kept 2.8M-task scratch database)",
+      "log": "logs/jobs-retention.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "node --import tsx scripts/db/dc046-measure.mjs --scale=full --keep",
+      "log": "not committed (raw output, 5 MB; regenerate with scripts/db/dc046-dataset.mjs)",
+      "exit": 0,
+      "result": "recorded (before/after p95 and EXPLAIN plans)"
+    },
+    {
+      "command": "node --import tsx scripts/db/dc046-scale-rehearsal.mjs --source=<kept scratch db>",
+      "log": "scale-rehearsal.json",
+      "exit": 0,
+      "result": "recorded (whale and hot owner moves verified; retention batches timed)"
+    },
+    {
+      "command": "mutation: comment out classifications_owner_task in migration 007, npm run test:scale:db -- query-plans",
+      "log": "logs/mutation-drop-index.log",
+      "exit": 1,
+      "result": "3 tests failed as intended; migration restored"
+    }
+  ],
+  "notRun": [
+    "Target-scale (2B rows / 10M accounts) data, load tests at 5,000 or 10,000 RPS, failover, restore and cost: not run; target support stays UNVERIFIED",
+    "Concurrent-load latency: all p95 values are single-client sequential on one local database",
+    "Replica reads against a real streaming replica: the LSN probe is tested only on a primary and with fake replicas",
+    "Linux/CI run of test:scale:db: not executed here; the CI step is added but unrun",
+    "Online (no-freeze) owner move, durable directory store, HTTP mapping of OwnerMovingError: not built"
+  ],
+  "dataset": {
+    "owners": 100000,
+    "tasks": 2783261,
+    "note": "about 0.14% of the 2B-row model; synthetic skew: 10 whales x100,000, 200 hot x5,000, 4,000 mid x100, 95,790 small 1-7 tasks"
+  },
+  "reviewRound1": {
+    "summary": "Owner move now waits for writes already open (bounded) before the snapshot; commit order and docs fixed.",
+    "commands": [
+      {
+        "command": "npm run lint",
+        "log": "logs/lint-r1.log",
+        "exit": 0,
+        "result": "passed"
+      },
+      {
+        "command": "npm run typecheck",
+        "log": "logs/typecheck-r1.log",
+        "exit": 0,
+        "result": "passed"
+      },
+      {
+        "command": "npm test",
+        "log": "logs/test-r1.log",
+        "exit": 0,
+        "result": "passed",
+        "counts": "751 passed, 3 skipped (41 files passed, 1 skipped)"
+      },
+      {
+        "command": "npm run test:integration",
+        "log": "logs/test-integration-r1.log",
+        "exit": 0,
+        "result": "passed",
+        "counts": "319 passed (13 files)"
+      },
+      {
+        "command": "npm run test:scale:db",
+        "log": "logs/test-scale-db-r1.log",
+        "exit": 0,
+        "result": "passed",
+        "counts": "24 passed (22 before, 2 new open-write tests)"
+      },
+      {
+        "command": "npm run test:classification:db",
+        "log": "logs/test-classification-db-r1.log",
+        "exit": 0,
+        "result": "passed",
+        "counts": "23 passed"
+      }
+    ],
+    "notRerun": "build and the other DB suites (profile, tasks, availability, schedule, planner, apply, commands, planner-race, identity, contracts): no code they cover changed in this round."
+  }
+}

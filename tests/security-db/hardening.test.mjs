@@ -18,6 +18,7 @@ import { createApp } from '../../apps/api/src/app.ts';
 import { PostgresDatabase } from '../../apps/api/src/database.ts';
 import { SupabaseIdentity } from '../../apps/api/src/modules/identity/auth.ts';
 import { insertDraft } from '../../apps/api/src/modules/commands/store.ts';
+import { AI_SHARING_DOCUMENT_VERSION } from '../../apps/api/src/modules/consent/consent.ts';
 import { operations, schemas } from '../../packages/contracts/src/definitions.mjs';
 import { multipart, wav, wavWithMarker } from '../fixtures/security/audio.ts';
 import { fakeOpenAI, fakeSupabase } from '../fixtures/security/fakes.mjs';
@@ -79,6 +80,8 @@ describe('DC-029 provider outage never blocks manual work', () => {
     commands.allowedOwners = new Set([owner]); transcription.allowedOwners = new Set([owner]);
     const { app } = inProcess({ commands, transcription });
     await ok(app, owner, 'GET', '/me', 200);
+    // DC-041: this owner has agreed to AI sharing, so the provider paths are reached.
+    await ok(app, owner, 'PATCH', '/consents', 200, { expected_version: 1, ai_sharing: true, document_version: AI_SHARING_DOCUMENT_VERSION });
     const pending = call(app, owner, 'POST', '/commands/interpret', { text: 'Plan my week' });
     while (interpretCalls === 0) await new Promise((resolve) => setTimeout(resolve, 5));
 
@@ -254,6 +257,8 @@ describe('DC-029 the built API process logs no private content', () => {
       expect(created.status).toBe(201);
       expect((await send('GET', `/tasks?q=${encodeURIComponent(SECRET)}`)).status).toBe(200);
       expect((await send('PATCH', `/tasks/${created.json.id}`, { expected_version: created.json.version, notes: `${SECRET} edited` })).status).toBe(200);
+      // DC-041: the built server reads consent from the database; agree first, through the real endpoint.
+      expect((await send('PATCH', '/consents', { expected_version: 1, ai_sharing: true, document_version: AI_SHARING_DOCUMENT_VERSION })).status).toBe(200);
       const interpreted = await send('POST', '/commands/interpret', { text: `remind me about ${SECRET}` });
       expect(interpreted.status).toBe(200); // the transient 503 was retried once inside the 20 s
       expect(openai.state.seen.filter((entry) => entry.path === '/v1/responses')).toHaveLength(2);

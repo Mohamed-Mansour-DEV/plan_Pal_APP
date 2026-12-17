@@ -15,6 +15,9 @@ import { createOpenAITranscriber } from '../../apps/api/src/modules/transcriptio
 import { transcriptionConfig } from '../../apps/api/src/modules/transcription/config.js';
 import { checkWav, MAX_UPLOAD_BYTES } from '../../apps/api/src/modules/transcription/wav.js';
 
+// DC-041: these tests cover other rules, so the owner has AI-sharing consent (consent itself: tests/foundation/consent.test.ts, tests/consent-db).
+const CONSENTED = { allowsAiSharing: async () => true };
+
 const PAID = '11111111-1111-4111-8111-111111111111';
 const FREE = '22222222-2222-4222-8222-222222222222';
 const identity: IdentityVerifier = {
@@ -59,7 +62,7 @@ class FakeProvider implements TranscriptionProvider {
 const apps: Array<{ close(): Promise<unknown> }> = [];
 afterEach(async () => { while (apps.length) await apps.pop()!.close(); });
 function build(provider?: FakeProvider, extra: Partial<{ timeoutMs: number }> = {}) {
-  const app = createApp({ identity, ...(provider ? { transcription: { provider, model: 'test-model', allowedOwners: new Set([PAID]), ...extra } } : {}) });
+  const app = createApp({ identity, consent: CONSENTED, ...(provider ? { transcription: { provider, model: 'test-model', allowedOwners: new Set([PAID]), ...extra } } : {}) });
   apps.push(app);
   return app;
 }

@@ -29,9 +29,16 @@ test.beforeEach(async ({ page }) => {
     COMMANDS_ENABLED: 'true', COMMANDS_ALLOWED_OWNERS: owner, OPENAI_MODEL_ID: 'fixture', OPENAI_API_KEY: 'local-fixture',
     OPENAI_BASE_URL: 'http://127.0.0.1:' + (provider.address() as AddressInfo).port + '/v1',
   }) });
+  await grantAiConsent(stack);
   await stack.open(page, { 'POST tasks': 'createTask', 'POST plans': 'createPlan', 'POST plans/{id}/apply': 'applyPlan',
     'POST commands/interpret': 'interpretCommand', 'POST commands/{id}/confirm': 'confirmCommand' });
 });
+/** DC-041: voice and commands start only after the owner agrees to AI processing; agree through the real endpoint. */
+async function grantAiConsent(live: LiveStack) {
+  const consent = await live.call<{ version: number }>('GET', '/consents');
+  await live.call('PATCH', '/consents', { expected_version: consent.version, ai_sharing: true, document_version: 'ai-sharing-2026-12-v1' });
+}
+
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'wait' });
   stack.assertContract();

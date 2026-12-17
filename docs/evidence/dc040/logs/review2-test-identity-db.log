@@ -1,0 +1,13 @@
+
+> plan-pal@0.0.0 test:identity:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.identity-db.config.ts
+
+
+ RUN  v5.1.0 <repo>
+
+
+ Test Files  1 passed (1)
+      Tests  35 passed (35)
+   Start at  01:08:46
+   Duration  3.20s (tests 82%, import 14%, transform 3%)
+

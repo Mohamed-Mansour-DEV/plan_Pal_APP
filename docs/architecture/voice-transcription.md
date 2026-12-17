@@ -85,7 +85,7 @@ If voice is on and a value is missing or invalid, startup fails and names the va
 | OpenAI retention (published) | OpenAI's "Your data" page (developers.openai.com/api/docs/guides/your-data, read 2026-12-15) lists `/v1/audio/transcriptions` as: not used for training, abuse-monitoring retention **None**, application-state retention **None**, eligible for Zero Data Retention. Re-check this page before release, because provider terms can change. |
 | Organisation controls | The OpenAI project used in production should be the team's own project; Zero Data Retention can be requested for it, but it is not required for this endpoint by the published table. |
 
-If the provider or its terms change, update the page text (`VoicePage.tsx`, `data-testid="voice-disclosure"`) and this table together. DC-041 adds the explicit consent step before the first transfer.
+If the provider or its terms change, update the page text (`VoicePage.tsx`, `data-testid="voice-disclosure"`) and this table together. DC-041 adds the explicit consent step before the first transfer ([ai-consent.md](ai-consent.md)): without it the upload is refused with `422 CONSENT_REQUIRED` before it is read.
 
 ## Shared decisions (to confirm with reviewer B)
 
@@ -105,4 +105,4 @@ If the provider or its terms change, update the page text (`VoicePage.tsx`, `dat
 - **Phones need a secure origin (https)** for the microphone. `localhost` counts as secure on the desktop. A phone needs USB port forwarding (Android) or an https tunnel (iPhone), and the tunnel origin must be added to `ALLOWED_ORIGINS`.
 - **Cancel during an upload** aborts the browser request at once, and the page ignores any late answer. If the request already reached the API, the server still finishes that one provider call (it can't be recalled); the text is discarded and nothing is stored.
 - **A future Content-Security-Policy** must allow `blob:` for `script-src` or `worker-src`, because the AudioWorklet module is loaded from a blob URL. There is no CSP today.
-- **Consent and entitlements are not built.** No AI-consent prompt exists yet (DC-041), and no plan or quota accounting exists yet (DC-056/058).
+- **Entitlements are not built.** No plan or quota accounting exists yet (DC-056/058). AI consent is enforced since DC-041.

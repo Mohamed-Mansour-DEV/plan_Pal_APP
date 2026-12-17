@@ -77,12 +77,12 @@ export function MetaText({ children }: { children: ReactNode }) {
  * native screens are not yet connected to account data; the notice says so
  * instead of showing invented content.
  */
-export function EmptyState({ title, next }: { title: string; next: string }) {
+export function EmptyState({ title, next, note }: { title: string; next: string; note?: string | null }) {
   return (
     <Surface>
       <SectionTitle>{title}</SectionTitle>
       <BodyText>{next}</BodyText>
-      <MetaText>Task data is not connected in this development build yet.</MetaText>
+      {note === null ? null : <MetaText>{note ?? 'Task data is not connected in this development build yet.'}</MetaText>}
     </Surface>
   );
 }

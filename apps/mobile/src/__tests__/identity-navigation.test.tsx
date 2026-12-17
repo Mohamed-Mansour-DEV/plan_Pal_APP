@@ -126,6 +126,27 @@ describe(`native identity screens (${Platform.OS})`, () => {
     await waitFor(() => expect(test.store.items.size).toBe(0));
   });
 
+  it('DC-040 deletes the account from settings after a password check and clears this device', async () => {
+    const test = createTestIdentity({ stored: session(OWNER_A) });
+    mockIdentity = test.identity;
+    await renderRouter(routes, { initialUrl: '/' });
+    await screen.findByTestId('screen-today');
+    await fireEvent.press(screen.getAllByLabelText('Settings')[0]!);
+    await screen.findByTestId('screen-settings');
+    test.identity.account.cache.set('tasks', ['private'], OWNER_A);
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete account' }));
+    await fireEvent.changeText(screen.getByLabelText('Enter your password to confirm it is you'), 'wrong password');
+    await fireEvent.press(screen.getByRole('button', { name: 'Permanently delete account' }));
+    expect(await screen.findByText('Your password could not be confirmed. Nothing was deleted.')).toBeTruthy();
+    expect(test.api.calls.some((call) => call.url.endsWith('/account/deletion'))).toBe(false);
+    await fireEvent.changeText(screen.getByLabelText('Enter your password to confirm it is you'), 'correct horse battery');
+    await fireEvent.press(screen.getByRole('button', { name: 'Permanently delete account' }));
+    expect(await screen.findByText('Your account and its data were deleted. You have been signed out on every device.')).toBeTruthy();
+    expect(screen).toHavePathname('/sign-in');
+    expect(test.identity.account.cache.size).toBe(0);
+    await waitFor(() => expect(test.store.items.size).toBe(0));
+  });
+
   it('switch account signs out first and asks for the other account', async () => {
     mockIdentity = createTestIdentity({ stored: session(OWNER_A) }).identity;
     await renderRouter(routes, { initialUrl: '/' });
