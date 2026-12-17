@@ -9,6 +9,9 @@ import { commandsConfig } from '../../apps/api/src/modules/commands/config.js';
 import { buildInterpreterParams, createOpenAIInterpreter, type InterpreterProvider } from '../../apps/api/src/modules/commands/provider.js';
 import { INTERPRETATION_SCHEMA, parseInterpretation, PROVIDER_SCHEMA, PROVIDER_UNSUPPORTED_KEYWORDS } from '../../apps/api/src/modules/commands/intent-schema.js';
 
+// DC-041: these tests cover other rules, so the owner has AI-sharing consent (consent itself: tests/foundation/consent.test.ts, tests/consent-db).
+const CONSENTED = { allowsAiSharing: async () => true };
+
 const PAID = '11111111-1111-4111-8111-111111111111';
 const FREE = '22222222-2222-4222-8222-222222222222';
 const identity = { async verify(token: string) {
@@ -21,7 +24,7 @@ const database: DatabaseDependency = { async ping() {}, async close() {}, async 
 const provider: InterpreterProvider & { calls: number } = { calls: 0, async interpret() { this.calls++; return { kind: 'timeout' }; } };
 const apps: Array<{ close(): Promise<unknown> }> = [];
 afterEach(async () => { while (apps.length) await apps.pop()!.close(); touched = 0; provider.calls = 0; });
-const build = (enabled = true) => { const app = createApp({ database, identity, ...(enabled ? { commands: { provider, model: 'm', allowedOwners: new Set([PAID]) } } : {}) }); apps.push(app); return app; };
+const build = (enabled = true) => { const app = createApp({ database, identity, consent: CONSENTED, ...(enabled ? { commands: { provider, model: 'm', allowedOwners: new Set([PAID]) } } : {}) }); apps.push(app); return app; };
 const post = (app: ReturnType<typeof build>, token: string | null, payload: unknown) =>
   app.inject({ method: 'POST', url: '/api/v1/commands/interpret', payload: payload as object, headers: token ? { authorization: `Bearer ${token}` } : {} });
 
@@ -122,7 +125,7 @@ describe('rate limits (review: the 429 path was untested)', () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
     const slowDb: DatabaseDependency = { async ping() {}, async close() {}, async transaction() { await held; throw new Error('stop here'); } };
-    const app = createApp({ database: slowDb, identity, commands: { provider, model: 'm', allowedOwners: new Set([PAID]) } });
+    const app = createApp({ database: slowDb, identity, consent: CONSENTED, commands: { provider, model: 'm', allowedOwners: new Set([PAID]) } });
     apps.push(app);
     const first = post(app, 'paid', { text: 'Plan my week' });
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -135,7 +138,7 @@ describe('rate limits (review: the 429 path was untested)', () => {
   });
   it('at most N per owner per rolling minute, then 429 until the minute has passed', async () => {
     let now = Date.parse('2026-12-16T10:00:00Z');
-    const app = createApp({ database, identity, commands: { provider, model: 'm', allowedOwners: new Set([PAID]), perMinute: 3, now: () => now } });
+    const app = createApp({ database, identity, consent: CONSENTED, commands: { provider, model: 'm', allowedOwners: new Set([PAID]), perMinute: 3, now: () => now } });
     apps.push(app);
     for (let i = 0; i < 3; i++) expect((await post(app, 'paid', { text: 'Plan my week' })).statusCode).toBe(500); // reached the (throwing) database
     const limited = await post(app, 'paid', { text: 'Plan my week' });
@@ -147,7 +150,7 @@ describe('rate limits (review: the 429 path was untested)', () => {
     expect(touched).toBe(4);
   });
   it('invalid or refused requests do not use up the limit', async () => {
-    const app = createApp({ database, identity, commands: { provider, model: 'm', allowedOwners: new Set([PAID]), perMinute: 1 } });
+    const app = createApp({ database, identity, consent: CONSENTED, commands: { provider, model: 'm', allowedOwners: new Set([PAID]), perMinute: 1 } });
     apps.push(app);
     for (let i = 0; i < 5; i++) expect((await post(app, 'paid', { text: '' })).statusCode).toBe(422);
     expect((await post(app, 'paid', { text: 'Plan my week' })).statusCode).toBe(500);

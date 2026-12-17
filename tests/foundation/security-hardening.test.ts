@@ -14,6 +14,9 @@ import { isTransientFailure, LIMITS, OwnerThrottle, readOwnerLimits, withBounded
 import type { AccessLogEntry } from '../../apps/api/src/security/access-log.js';
 import { multipart, wav, wavWithMarker } from '../fixtures/security/audio.js';
 
+// DC-041: these tests cover other rules, so the owner has AI-sharing consent (consent itself: tests/foundation/consent.test.ts, tests/consent-db).
+const CONSENTED = { allowsAiSharing: async () => true };
+
 const PAID = '11111111-1111-4111-8111-111111111111';
 const OTHER = '33333333-3333-4333-8333-333333333333';
 const identity: IdentityVerifier = { async verify(token) {
@@ -136,7 +139,7 @@ describe('DC-029 bounded retries (Section 12)', () => {
 
 describe('DC-029 transcription: per-owner limits and bounded retry', () => {
   const build = (provider: FakeTranscriber, limits = { perMinute: 2, perDay: 3 }, now?: () => number) =>
-    keep(createApp({ identity, transcription: { provider, model: 'm', allowedOwners: new Set([PAID, OTHER]), limits, ...(now ? { now } : {}) } }));
+    keep(createApp({ identity, consent: CONSENTED, transcription: { provider, model: 'm', allowedOwners: new Set([PAID, OTHER]), limits, ...(now ? { now } : {}) } }));
 
   it('quota yields 429 RATE_LIMITED with Retry-After, before the provider, per owner', async () => {
     let now = Date.parse('2026-12-16T10:00:00Z');
@@ -197,7 +200,7 @@ describe('DC-029 commands: daily limit and bounded retry', () => {
   it('the 24 h limit yields 429 with Retry-After before the provider', async () => {
     let now = Date.parse('2026-12-16T10:00:00Z');
     const provider = new FakeInterpreter();
-    const app = keep(createApp({ database: commandDatabase(), identity, commands: { provider, model: 'm', allowedOwners: new Set([PAID]), perMinute: 2, perDay: 3, now: () => now } }));
+    const app = keep(createApp({ database: commandDatabase(), identity, consent: CONSENTED, commands: { provider, model: 'm', allowedOwners: new Set([PAID]), perMinute: 2, perDay: 3, now: () => now } }));
     for (let i = 0; i < 3; i++) { expect((await interpret(app, 'Plan my week')).statusCode).toBe(200); now += MINUTE; }
     const limited = await interpret(app, 'Plan my week');
     expect(limited.statusCode).toBe(429);
@@ -208,7 +211,7 @@ describe('DC-029 commands: daily limit and bounded retry', () => {
   it('the minute limit now also says when to retry', async () => {
     const provider = new FakeInterpreter();
     const now = Date.parse('2026-12-16T10:00:00Z');
-    const app = keep(createApp({ database: commandDatabase(), identity, commands: { provider, model: 'm', allowedOwners: new Set([PAID]), perMinute: 1, now: () => now } }));
+    const app = keep(createApp({ database: commandDatabase(), identity, consent: CONSENTED, commands: { provider, model: 'm', allowedOwners: new Set([PAID]), perMinute: 1, now: () => now } }));
     expect((await interpret(app, 'Plan my week')).statusCode).toBe(200);
     const limited = await interpret(app, 'Plan my week');
     expect(limited.statusCode).toBe(429);
@@ -216,12 +219,12 @@ describe('DC-029 commands: daily limit and bounded retry', () => {
   });
   it('retries a dropped connection once; a persistent outage is 503 after exactly two attempts, nothing stored', async () => {
     const recovered = new FakeInterpreter([{ kind: 'error', httpStatus: null }]);
-    const app = keep(createApp({ database: commandDatabase(), identity, commands: { provider: recovered, model: 'm', allowedOwners: new Set([PAID]) } }));
+    const app = keep(createApp({ database: commandDatabase(), identity, consent: CONSENTED, commands: { provider: recovered, model: 'm', allowedOwners: new Set([PAID]) } }));
     expect((await interpret(app, 'Plan my week')).statusCode).toBe(200);
     expect(recovered.calls).toHaveLength(2);
     const inserts: string[] = [];
     const down = new FakeInterpreter([], { kind: 'error', httpStatus: 503 });
-    const broken = keep(createApp({ database: commandDatabase((sql) => { if (/INSERT/i.test(sql)) inserts.push(sql); }), identity, commands: { provider: down, model: 'm', allowedOwners: new Set([PAID]) } }));
+    const broken = keep(createApp({ database: commandDatabase((sql) => { if (/INSERT/i.test(sql)) inserts.push(sql); }), identity, consent: CONSENTED, commands: { provider: down, model: 'm', allowedOwners: new Set([PAID]) } }));
     expect((await interpret(broken, 'Plan my week')).statusCode).toBe(503);
     expect(down.calls).toHaveLength(2);
     expect(down.calls.every((call) => call.timeoutMs <= 20_000)).toBe(true);
@@ -267,7 +270,7 @@ describe('DC-029 JSON body size limit', () => {
   });
   it('command text over 2000 characters is 422 and never reaches the provider', async () => {
     const provider = new FakeInterpreter();
-    const app = keep(createApp({ database: commandDatabase(), identity, commands: { provider, model: 'm', allowedOwners: new Set([PAID]) } }));
+    const app = keep(createApp({ database: commandDatabase(), identity, consent: CONSENTED, commands: { provider, model: 'm', allowedOwners: new Set([PAID]) } }));
     expect((await interpret(app, 'a'.repeat(2001))).statusCode).toBe(422);
     expect(provider.calls).toHaveLength(0);
   });
@@ -287,7 +290,7 @@ describe('DC-029 redacted access log', () => {
     const interpreter = new FakeInterpreter();
     const app = keep(createApp({ database, identity: { async verify(token) { if (token.includes(SECRET)) return { ownerId: PAID, sessionId: 's' }; throw new Error(SECRET); } },
       transcription: { provider: transcriber, model: 'm', allowedOwners: new Set([PAID]) },
-      commands: { provider: interpreter, model: 'm', allowedOwners: new Set([PAID]) }, accessLog: sink }));
+      commands: { provider: interpreter, model: 'm', allowedOwners: new Set([PAID]) }, consent: CONSENTED, accessLog: sink }));
     const auth = { authorization: `Bearer token-${SECRET}` };
     const responses = [
       await app.inject({ method: 'POST', url: '/api/v1/tasks', headers: auth, payload: { title: SECRET, notes: SECRET } }),

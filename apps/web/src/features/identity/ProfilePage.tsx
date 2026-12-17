@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useIdentity } from '../identity/IdentityContext';
+import { AiConsentPanel } from '../consent/AiConsentPanel';
 
 type Entry = { id: string; title: string; description: string | null; active: boolean };
 type Profile = { version: number; timezone: string; planning_gap_minutes: number; goals: Entry[]; responsibilities: Entry[] };
@@ -107,5 +108,7 @@ function ProfileForm({ owner, onboarding }: { owner: string; onboarding: boolean
         {onboarding && <button className="pp-btn pp-btn--ghost" type="button" disabled={saving} onClick={() => { void save(true); }}>Skip goals and responsibilities</button>}
       </div>
     </form>}
+    {/* DC-041: the AI-sharing choice can be reviewed and revoked here at any time. */}
+    {!onboarding && <AiConsentPanel />}
   </div>;
 }

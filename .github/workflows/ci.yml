@@ -78,6 +78,8 @@ jobs:
         run: npm run test:identity:db
       - name: Verify DC-029 privacy, provider limits and access hardening on isolated PostgreSQL
         run: npm run test:security:db
+      - name: Verify DC-041 AI-sharing consent endpoints and server enforcement on isolated PostgreSQL
+        run: npm run test:consent:db
       - name: Verify DC-046 query plans, retention and owner move rehearsal on scratch databases
         run: npm run test:scale:db
       - name: Run the DC-046 data retention job once

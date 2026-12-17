@@ -14,6 +14,7 @@ import type { IdentityVerifier } from './modules/identity/auth.js';
 import { type DatabaseDependency, unavailableDatabase } from './database.js';
 import { LIMITS } from './security/limits.js';
 import { noteError, registerAccessLog, type AccessLogSink } from './security/access-log.js';
+import { databaseConsentGate, registerConsents, type ConsentGate } from './modules/consent/consent.js';
 
 /** A request-time content-type parser error with a 4xx status (Fastify `FST_ERR_CTP_*`). */
 function isClientBodyError(error: unknown, code: unknown) {
@@ -21,8 +22,10 @@ function isClientBodyError(error: unknown, code: unknown) {
   return String(code).startsWith('FST_ERR_CTP_') && status >= 400 && status < 500;
 }
 
-export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; accessLog?: AccessLogSink } = {}) {
+export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; accessLog?: AccessLogSink; consent?: ConsentGate } = {}) {
   const database = dependencies.database ?? unavailableDatabase;
+  // DC-041: AI-sharing consent read from the database before every provider transmission.
+  const consent = dependencies.consent ?? databaseConsentGate(database);
   // DC-029: no framework logger (it would record URLs with search text); the
   // access log below writes allow-listed fields only.
   const app = Fastify({ logger: false });
@@ -40,9 +43,10 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
   registerPlans(app, database);
   registerTasks(app, database);
   registerClassificationLifecycle(app, database);
-  registerTranscription(app, dependencies.transcription);
+  registerConsents(app, database);
+  registerTranscription(app, dependencies.transcription, consent);
   registerCommandExecution(app, database);
-  registerCommands(app, database, dependencies.commands);
+  registerCommands(app, database, dependencies.commands, consent);
   app.addHook('onClose', async () => database.close());
   app.setNotFoundHandler(async (request, reply) => {
     noteError(request, 'NOT_FOUND');
