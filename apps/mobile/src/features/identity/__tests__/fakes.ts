@@ -144,8 +144,8 @@ export function createTestIdentity(options: { stored?: Session | null; valid?: s
     createSecureAuthStorage(store),
     { ...config, linkDomain: options.linkDomain === undefined ? config.linkDomain : options.linkDomain },
     api.fetchImpl,
-    new OfflineStore(store),
     fakeReauthenticate(auth),
+    new OfflineStore(store),
   );
   return { identity, auth, store, api };
 }

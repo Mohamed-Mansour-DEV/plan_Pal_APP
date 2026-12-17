@@ -147,7 +147,12 @@ function Editor({ storage, close, listId, profile, detail }: Props & {
         const key = answers.find(a => error.detail?.includes(a.question_id))?.question_id;
         if (key) setErrors({ [key]: error.detail! });
         setMessage(error.detail ?? 'Check your task fields.');
-      } else setMessage(committed ? 'Task saved. Retry to finish setting priority.' : !task ? '' : 'Could not save. Check your connection and try again.');
+      } else if (committed) setMessage('Task saved. Retry to finish setting priority.');
+      else if (task) setMessage('Could not save. Check your connection and try again.');
+      // A new task: the server either refused it, or did not confirm it and the notice below says so.
+      else setMessage(!(error instanceof ApiError) || error.status >= 500 ? ''
+        : error.status === 404 ? 'The task was not added. Its list or goal may have been deleted. Choose another one and try again.'
+        : 'The task was not added. Wait a moment and try again.');
     } finally {
       setBusy(false);
       void cache.invalidateQueries({ queryKey: ['tasks', session?.user.id, 'page'] });

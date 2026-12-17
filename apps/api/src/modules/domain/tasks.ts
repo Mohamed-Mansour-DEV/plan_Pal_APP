@@ -53,6 +53,8 @@ async function createTaskOnce(client: Client, owner: string, { idempotency_key: 
   const prior = (await client.query('SELECT payload_hash,result FROM execution_records WHERE owner_id=$1 AND idempotency_key=$2', [owner,key])).rows[0];
   if (prior) {
     if (prior.payload_hash !== hash) throw new DomainError(409,'IDEMPOTENCY_KEY_REUSED','Use a new key for a different request.');
+    // The task was added and later deleted (see DELETE /tasks/:id). Adding it again is the person's choice.
+    if (prior.result.id === undefined) throw new DomainError(409,'IDEMPOTENCY_KEY_REUSED','This task was already added and then deleted.');
     return prior.result;
   }
   const created = await createTask(client,owner,data);
@@ -143,6 +145,8 @@ export function registerTasks(app: FastifyInstance, db: DatabaseDependency) {
     const removed = await client.query('DELETE FROM schedule_blocks WHERE owner_id=$1 AND task_id=$2',[owner,id]);
     if (removed.rowCount) await advanceSchedule(client,owner);
     await client.query('DELETE FROM tasks WHERE owner_id=$1 AND id=$2',[owner,id]);
+    // DC-039: the stored answer of createTask holds the title and notes. Only the used key stays, until retain_until.
+    await client.query("UPDATE execution_records SET result='{}' WHERE owner_id=$1 AND result->>'id'=$2",[owner,id]);
   });
   route(app,db,'GET','/lists','listLists',200,async (client,owner) => {
     await lockProfile(client,owner);

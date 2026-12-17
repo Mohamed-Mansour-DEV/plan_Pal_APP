@@ -183,6 +183,22 @@ it('DC-039: the key is refused for different fields, separate per owner, and not
   await request(a,'POST','/tasks',422,{title:'Bad key',idempotency_key:'has spaces'});
 });
 
+it('DC-039: deleting a task removes its stored copy, and its key does not bring it back', async () => {
+  const key = 'web-' + randomUUID();
+  const body = { title:'Private title 4711', notes:'Private notes 4711', idempotency_key:key };
+  const stored = async () => db.transaction(async client => JSON.stringify((await client.query('SELECT * FROM execution_records ORDER BY idempotency_key')).rows));
+  const kept = await request(a,'POST','/tasks',201,{title:'Kept task 4712',idempotency_key:'web-'+randomUUID()});
+  const task = await request(a,'POST','/tasks',201,body);
+  expect(await stored()).toContain('Private notes 4711');
+  await request(a,'DELETE','/tasks/'+task.id+'?expected_version='+task.version,204);
+  const after = await stored();
+  expect(after).not.toContain('4711');
+  expect(after).toContain(kept.title);
+  const again = await request(a,'POST','/tasks',409,body);
+  expect(again.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+  expect((await request(a,'GET','/tasks?q=4711',200)).items).toEqual([]);
+});
+
 it('DC-039: without a key two identical requests stay two tasks, as before', async () => {
   await request(a,'POST','/tasks',201,{title:'Twice on purpose'});
   await request(a,'POST','/tasks',201,{title:'Twice on purpose'});

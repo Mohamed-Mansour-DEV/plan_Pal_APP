@@ -27,7 +27,6 @@ export function createNativeIdentity(config: IdentityConfig, store?: SecureStore
     },
     ...(fetchImpl ? { global: { fetch: fetchImpl as typeof fetch } } : {}),
   });
-  return new NativeIdentity(client.auth, storage, config, fetchImpl, new OfflineStore(store ?? SecureStore));
   // DC-040: re-authentication uses a second client with memory-only storage, so
   // the signed-in session in secure storage is never replaced.
   const reauthenticate = async (email: string, password: string) => {
@@ -51,7 +50,7 @@ export function createNativeIdentity(config: IdentityConfig, store?: SecureStore
     if (result.error || !token) throw new Error('Re-authentication failed.');
     return token;
   };
-  return new NativeIdentity(client.auth, storage, config, fetchImpl, reauthenticate);
+  return new NativeIdentity(client.auth, storage, config, fetchImpl, reauthenticate, new OfflineStore(store ?? SecureStore));
 }
 
 let instance: NativeIdentity | null | undefined;

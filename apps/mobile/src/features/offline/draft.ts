@@ -15,7 +15,7 @@ export type TaskDraft = Readonly<{
   attemptedAt: number | null;
 }>;
 
-/** The server remembers a key for 24 hours. One hour of margin covers clock differences. */
+/** The server remembers a key for at least 24 hours and may forget it after that. One hour of margin covers clock differences. */
 export const KEY_LIFETIME_MS = 23 * 60 * 60 * 1000;
 
 export const emptyDraft = (): TaskDraft => ({ title: '', notes: '', duration: '', key: newIdempotencyKey(), attemptedAt: null });

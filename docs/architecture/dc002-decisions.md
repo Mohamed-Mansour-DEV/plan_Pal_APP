@@ -71,4 +71,6 @@ The adapted database harness passed all 39 checks on PostgreSQL 18.6 using the a
 
 `POST /tasks` accepts an optional `idempotency_key` (`TaskCreateRequest` = `TaskCreate` plus the key). It follows the rules above: the same key and fields return the recorded task, the same key with other fields returns 409 `IDEMPOTENCY_KEY_REUSED`, and the record is stored in the same transaction as the task. Requests without a key behave as before. `TaskCreate` itself is unchanged because command payloads use it and have their own key. No migration is needed: `execution_records` already exists.
 
+The record holds a copy of the new task. Deleting the task empties that copy, so its title and notes do not stay behind; only the used key and its hash remain. Sending that key again returns 409 `IDEMPOTENCY_KEY_REUSED`, not the deleted task. The DC-046 job `jobs:retention` removes records after `retain_until` (at least 24 hours).
+
 Input objects reject unknown fields, so an API without this change answers 422 to a client that sends the key. Deploy the API before the web and native clients.

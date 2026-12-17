@@ -74,11 +74,10 @@ export class NativeIdentity {
     private readonly storage: SecureAuthStorage,
     private readonly config: IdentityConfig,
     fetchImpl: Fetch = (input, init) => fetch(input, init),
+    private readonly reauthenticate?: Reauthenticate,
     /** The draft and saved lists kept for offline use (DC-039). */
     readonly offline: OfflineStore | null = null,
     private readonly monitor: ConnectionMonitor = connection,
-    fetchImpl?: Fetch,
-    private readonly reauthenticate?: Reauthenticate,
   ) {
     this.account = new AccountSession(
       config.apiUrl,

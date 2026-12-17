@@ -141,6 +141,25 @@ test('a draft changed after it was already added asks first instead of adding a 
   expect(await titles()).toEqual(['Buy milk', 'Buy oat milk']);
 });
 
+test('a new task the server refuses says so and keeps the draft', async ({ page }) => {
+  const network = await open(page);
+  await type(page, 'Buy milk');
+  const refuse = async (status: number, code: string) => {
+    await page.route('**/api/v1/tasks', (route) => route.request().method() === 'POST'
+      ? route.fulfill({ status, json: { error: { code, message: 'Refused.', requestId: 'req-1' } } }) : route.fallback(), { times: 1 });
+    await add(page).click();
+  };
+  await refuse(404, 'NOT_FOUND');
+  await expect(drawer(page).getByRole('alert')).toHaveText('The task was not added. Its list or goal may have been deleted. Choose another one and try again.');
+  await refuse(429, 'RATE_LIMITED');
+  await expect(drawer(page).getByRole('alert')).toHaveText('The task was not added. Wait a moment and try again.');
+  await expect(drawer(page).getByLabel('Title')).toHaveValue('Buy milk');
+  expect(network.posts).toEqual([]);
+  await add(page).click();
+  await expect(drawer(page)).toHaveCount(0);
+  expect(await titles()).toEqual(['Buy milk']);
+});
+
 test('signing out while offline removes the draft and the loaded tasks', async ({ page }) => {
   await stack.call('POST', '/tasks', { title: 'Write report' });
   const network = await open(page);

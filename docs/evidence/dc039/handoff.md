@@ -2,7 +2,7 @@
 
 Branch `ahmet-dc-039`. Owner: A. Reviewer: C. Jira: SCRUM-73.
 
-The branch starts from `m-dc-037` (PR #50, which contains DC-036, PR #40), with `main` merged in. Until those two are merged, their commits also show in the diff against `main`. **The DC-039 work is `c3f856c` and the commits after it, except the merge `3f837d1`.**
+The branch started from `m-dc-037` (PR #50). #40 and #50 are now in `main`, so the diff shows only DC-039.
 
 ## Behavior
 
@@ -65,13 +65,26 @@ Logs are in `logs/`. Windows 11, local PostgreSQL 18.
 
 **About the one failure:** `main` looks up the time zone on most API requests (D31-02). On this Windows machine that costs about 240 ms each, and under parallel tests some API requests hit the 1 second database limit and return 500. PR #44 fixes it. With only that fix added to the compiled API, all tests pass. The failed test also passed 5 of 5 times alone. The first run did not include the fix.
 
-**After merging `main` again (`3bfb050`):** `main` now has PR #40, #44 and #48, so the fix is included. The full e2e run has no failures: 101 passed, 2 skipped ([log](logs/test-e2e-r1.log)). `npm test`: 796 passed, 3 skipped. Integration 319, mobile 297, consent-db 9 and security-db 5 also pass.
+The table above is the first run. `main` now includes #44, and the timeout is gone (see below).
+
+## Review round 1 (Group C)
+
+| Finding | Change |
+| --- | --- |
+| A refused new task on the web showed no message | The form now says that the task was not added and what to do. The draft stays. New e2e test for 404 and 429. |
+| Conflicts with `main` | `main` is merged. The merge of 17 December had left the offline store out of the native app (`runtime.ts`) and a doubled parameter in `identity.ts`. Both are fixed, and account deletion (DC-040) is now tested to delete the offline data too. |
+| The stored copy of a task stayed after the task was deleted | Deleting a task now empties its copy in `execution_records`. Sending the same key again asks for a review and does not return the deleted task. The DC-046 job `jobs:retention` removes old records, if it is scheduled in the deployment. |
+| "Remembers a key for 24 hours" was not exact | The comments now say at least 24 hours. |
+| Saved lists after a revoked session | Added to the limits below. |
+
+Results after these changes, on `main` `e2a9247`: `npm test` 820 passed, 3 skipped. Mobile 325, integration 319, identity 82, tasks-db 12, deletion-db 19, scale-db 24, consent-db 9, security-db 5, commands-db 17 and apply-db 21 passed. Full e2e: 108 passed, 2 skipped ([log](logs/test-e2e-r1.log)). Four new mutation checks were caught.
 
 ## Limits
 
 - No physical device or emulator was used. Airplane mode, the Keychain/Keystore and process kill still need a check on a real iPhone and Android phone.
 - Offline was simulated by failing requests. The identity provider was a local stand-in; live Supabase was not used.
 - The web companion cannot be opened offline: there is no service worker. It handles losing the connection while it is open.
+- If the session was revoked on the server while the phone is offline, the app still shows the saved lists when it is opened. They are deleted when the app reconnects and the server rejects the session.
 - There is one native draft at a time. Edits to existing tasks are not kept as drafts on native.
 - A rejected session (401) also deletes the draft, like a sign-out.
 - The Matrix and Plan are not saved on the device.

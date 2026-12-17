@@ -9,7 +9,7 @@ export function clearTaskDrafts() {
   } catch { /* Storage may be unavailable. Sign-out must still complete. */ }
 }
 
-/** The server remembers an idempotency key for 24 hours; one hour of margin covers clock differences. */
+/** The server remembers an idempotency key for at least 24 hours and may forget it after that; one hour of margin covers clock differences. */
 export const KEY_LIFETIME_MS = 23 * 60 * 60 * 1000;
 
 /** An earlier send too old for the server to recognise: sending it again could add a second task. */

@@ -121,6 +121,7 @@ describe(`offline identity (${Platform.OS})`, () => {
         await test.identity.request('/api/v1/tasks').catch(() => undefined);
       },
     ],
+    ['account deletion', (test: ReturnType<typeof createTestIdentity>) => test.identity.deleteAccount('correct horse battery', 'key-1')],
   ])('%s deletes the draft and saved lists, also offline', async (_name, end) => {
     const test = createTestIdentity({ stored: session(OWNER_A) });
     await test.identity.restore();
