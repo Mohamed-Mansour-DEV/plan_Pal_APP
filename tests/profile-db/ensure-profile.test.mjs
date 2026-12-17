@@ -41,7 +41,7 @@ const profiles = async (owner) => Number((await client.query('SELECT count(*) FR
 
 it('creates a missing profile once, with the timezone trigger and the inbox trigger', async () => {
   const owner = randomUUID();
-  expect(await triggerCalls(ENSURE_PROFILE, [owner])).toEqual({ profile_timezone: 1, create_owner_inbox: 1 });
+  expect(await triggerCalls(ENSURE_PROFILE, [owner])).toEqual({ block_erased_owner: 1, profile_timezone: 1, create_owner_inbox: 1 });
   await client.query(ENSURE_PROFILE, [owner]);
   await client.query(ENSURE_PROFILE, [owner]);
   expect(await profiles(owner)).toBe(1);
@@ -52,7 +52,8 @@ it('runs no trigger when the profile exists (the old statement ran the timezone 
   const owner = randomUUID();
   await client.query(ENSURE_PROFILE, [owner]);
   expect(await triggerCalls(ENSURE_PROFILE, [owner])).toEqual({});
-  expect(await triggerCalls('INSERT INTO user_profiles(owner_id) VALUES ($1) ON CONFLICT DO NOTHING', [owner])).toEqual({ profile_timezone: 1 });
+  // DC-040: the plain INSERT also runs the erased-owner tombstone check (a BEFORE INSERT trigger).
+  expect(await triggerCalls('INSERT INTO user_profiles(owner_id) VALUES ($1) ON CONFLICT DO NOTHING', [owner])).toEqual({ block_erased_owner: 1, profile_timezone: 1 });
 });
 
 it('two first requests racing still leave one profile and no error', async () => {
