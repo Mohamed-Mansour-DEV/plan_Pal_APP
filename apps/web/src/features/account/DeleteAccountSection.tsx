@@ -74,7 +74,7 @@ export function AccountDeletedPage() {
       <p className="eyebrow">ACCOUNT DELETION</p>
       <h1 id="deleted-title">{state === 'processing' ? 'Deletion is in progress' : 'Your account was deleted'}</h1>
       <p role="status" className="notice">{state === 'processing'
-        ? 'Your account can no longer sign in. Deletion finishes automatically. A status link is sent to your email when email is configured.'
+        ? 'Your account can no longer be used. Deletion finishes automatically. A status link is sent to your email when email is configured.'
         : 'You have been signed out on every device and your data has been deleted. A status link is sent to your email when email is configured.'}</p>
     </section>
   </main>;
