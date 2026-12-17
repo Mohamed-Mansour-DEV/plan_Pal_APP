@@ -92,7 +92,7 @@ try {
   const seed = async () => {
     for (const owner of owners) {
       await db.query('INSERT INTO user_profiles(owner_id) VALUES ($1) ON CONFLICT DO NOTHING', [owner]);
-      await db.query("INSERT INTO consents(owner_id,ai_sharing,document_version,granted_at) VALUES ($1,true,'drill',now()) ON CONFLICT DO NOTHING", [owner]);
+      await db.query("INSERT INTO consents(owner_id,ai_sharing,document_version,granted_at) VALUES ($1,true,'ai-sharing-2026-12-v1',now()) ON CONFLICT DO NOTHING", [owner]);
       const task = (await db.query("INSERT INTO tasks(owner_id,title) VALUES ($1,'Drill task') RETURNING id", [owner])).rows[0].id;
       await db.query("INSERT INTO classifications(task_id,owner_id,context_version,state) SELECT $1,$2,context_version,'pending' FROM user_profiles WHERE owner_id=$2", [task, owner]);
       await db.query("INSERT INTO jobs(owner_id,kind,state,task_id,source_version,context_version,attempt,max_attempts,trace_id) VALUES ($1,'classification','queued',$2,1,1,4,5,$3)", [owner, task, randomUUID()]);

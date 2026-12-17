@@ -18,10 +18,6 @@ import { type DatabaseDependency, unavailableDatabase } from './database.js';
 import { AccountErasure, type AccountErasureDependencies } from './modules/account/erasure.js';
 import { registerAccount, type AccountRouteLimits } from './modules/account/routes.js';
 
-export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions } = {}) {
-  const database = dependencies.database ?? unavailableDatabase;
-  const app = Fastify({ logger: false, genReqId: (request) => traceIdFrom(request.headers[TRACE_HEADER]) });
-  registerObservability(app); // first, so refused requests are traced too
 declare module 'fastify' { interface FastifyInstance { accountIdle(): Promise<void> } }
 
 export type AccountDependencies = Omit<AccountErasureDependencies, 'database'> & { limits?: AccountRouteLimits };
@@ -36,13 +32,15 @@ function isClientBodyError(error: unknown, code: unknown) {
   return String(code).startsWith('FST_ERR_CTP_') && status >= 400 && status < 500;
 }
 
-export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[] } = {}) {
+export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[] } = {}) {
   const database = dependencies.database ?? unavailableDatabase;
   // DC-041: AI-sharing consent read from the database before every provider transmission.
   const consent = dependencies.consent ?? databaseConsentGate(database);
   // DC-029: no framework logger (it would record URLs with search text); the
   // access log below writes allow-listed fields only.
-  const app = Fastify({ logger: false, trustProxy: dependencies.trustedProxies?.length ? dependencies.trustedProxies : false });
+  // DC-047: a trace id per request (from the trace header when it is well formed).
+  const app = Fastify({ logger: false, genReqId: (request) => traceIdFrom(request.headers[TRACE_HEADER]), trustProxy: dependencies.trustedProxies?.length ? dependencies.trustedProxies : false });
+  registerObservability(app); // first, so refused requests are traced too
   // DC-029: JSON and text bodies are capped well above the largest contract-valid
   // body (instead of Fastify's 1 MiB default); the audio route keeps its own parser and limit.
   const json = app.getDefaultJsonParser('error', 'error');
@@ -59,16 +57,9 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
   registerTasks(app, database, classify);
   registerJobs(app, database, dependencies.classification);
   registerClassificationLifecycle(app, database);
-  registerTranscription(app, dependencies.transcription);
-  registerCommandExecution(app, database, classify);
-  registerCommands(app, database, dependencies.commands);
-  app.addHook('onClose', async () => database.close());
-  app.setNotFoundHandler(async (request, reply) => reply.code(404).send({
-    error: { code: 'NOT_FOUND', message: 'Resource not found.', requestId: request.id },
-  }));
   registerConsents(app, database);
   registerTranscription(app, dependencies.transcription, consent);
-  registerCommandExecution(app, database);
+  registerCommandExecution(app, database, classify);
   registerCommands(app, database, dependencies.commands, consent);
   const { limits, ...account } = dependencies.account ?? {};
   const erasure = new AccountErasure({ database, ...account }); // DC-040

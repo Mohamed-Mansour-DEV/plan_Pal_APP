@@ -277,7 +277,7 @@ describe('DC-029 the built API process logs no private content', () => {
     expect(output).not.toContain(SECRET);
     expect(output).not.toContain(token);
     expect(output).not.toMatch(/Bearer|eyJ[A-Za-z0-9_-]{10,}|test-only-key|synthetic-public-key/);
-    const lines = output.split('\n').filter((line) => line.startsWith('{')).map((line) => JSON.parse(line));
+    const lines = output.split('\n').filter((line) => line.startsWith('{')).map((line) => JSON.parse(line)).filter((line) => !line.event); // DC-047 also writes event and metric lines
     expect(lines.length).toBeGreaterThanOrEqual(7); // one per request above
     for (const line of lines) expect(Object.keys(line).sort()).toEqual(expect.arrayContaining(['at', 'method', 'ms', 'request_id', 'route', 'status']));
     expect(lines.map((line) => `${line.method} ${line.route} ${line.status}`)).toEqual(expect.arrayContaining([

@@ -10,6 +10,7 @@ import { classifyEvidence } from '../../apps/api/src/modules/classification/adap
 import { classificationJobsConfig } from '../../apps/api/src/modules/jobs/config.ts';
 import { claimJob, retryDelayMs } from '../../apps/api/src/modules/jobs/queue.ts';
 import { purge, runJob, runNext } from '../../apps/api/src/modules/jobs/worker.ts';
+import { AI_SHARING_DOCUMENT_VERSION } from '../../apps/api/src/modules/consent/consent.ts';
 import { sampleQueue } from '../../apps/api/src/observability/gauges.ts';
 import { configureLogging } from '../../apps/api/src/observability/log.ts';
 import { FakeProvider, testConfig } from '../integration/classification/fakeProvider.ts';
@@ -62,8 +63,8 @@ async function request(owner, method, path, status, payload) {
 }
 const consent = (owner, on) => sql(`
   INSERT INTO consents(owner_id, ai_sharing, document_version, granted_at, revoked_at)
-  VALUES ($1, $2, 'test', now(), CASE WHEN $2 THEN NULL ELSE now() END)
-  ON CONFLICT (owner_id) DO UPDATE SET ai_sharing=$2, revoked_at=excluded.revoked_at`, [owner, on]);
+  VALUES ($1, $2, '${AI_SHARING_DOCUMENT_VERSION}', now(), CASE WHEN $2 THEN NULL ELSE now() END)
+  ON CONFLICT (owner_id) DO UPDATE SET ai_sharing=$2, revoked_at=excluded.revoked_at, document_version=excluded.document_version`, [owner, on]);
 const unknown = { value: 'unknown', quotes: [], reason: '' };
 const output = { critical_obligation: unknown, explicit_low_impact: unknown, time_sensitive_consequence: unknown,
   goal_matches: [], date_mentions: [], duration_mentions: [], questions: [] };
@@ -267,6 +268,25 @@ describe('stale results never overwrite newer state', () => {
 
 // --- consent and deletion --------------------------------------------------------------------------
 describe('a job never starts after consent is revoked or the account is deleted', () => {
+  it('DC-041: a grant for an older notice queues nothing and refuses an explicit request', async () => {
+    await sql("UPDATE consents SET document_version='ai-sharing-old' WHERE owner_id=$1", [a]);
+    const task = await newTask(a);
+    expect(await jobs(a)).toEqual([]);
+    const body = await request(a, 'POST', `/tasks/${task.id}/classify`, 422, { expected_version: task.version });
+    expect(body.error.code).toBe('CONSENT_REQUIRED');
+  });
+  it('DC-041: turning AI processing off cancels the waiting jobs at once, without any worker', async () => {
+    const task = await newTask(a);
+    expect((await jobs(a))[0].state).toBe('queued');
+    const current = await request(a, 'GET', '/consents', 200);
+    await request(a, 'PATCH', '/consents', 200, { expected_version: current.version, ai_sharing: false, document_version: AI_SHARING_DOCUMENT_VERSION });
+    expect((await jobs(a))[0].state).toBe('cancelled');
+    const seen = provider();
+    expect(await runNext(worker(seen))).toBeNull();
+    expect(seen.seen).toEqual([]);
+    expect(task.id).toBeTruthy();
+  });
+
   it('revoked consent: cancelled, nothing sent', async () => {
     const task = await newTask(a);
     await consent(a, false);

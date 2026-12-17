@@ -2,7 +2,6 @@ import { createApp } from './app.js';
 import { every, samplePool, sampleQueue } from './observability/gauges.js';
 import { configureLogging, installCrashReporter } from './observability/log.js';
 import { observedFetch } from './observability/provider.js';
-import { ConfigurationError, readApiConfig } from './config.js';
 import { ConfigurationError, readApiConfig, readTrustedProxies } from './config.js';
 import { PostgresDatabase } from './database.js';
 import { readDatabasePoolConfig } from './data/pool-config.js';
@@ -28,17 +27,11 @@ async function main() {
   const verifier = identity ? new SupabaseIdentity(identity) : undefined;
   const commands = commandsConfig(process.env); // DC-021: undefined (off) unless COMMANDS_ENABLED=true
   const classification = classificationJobsConfig(process.env); // DC-045: undefined (off) unless CLASSIFICATION_ENABLED=true
-  const database = new PostgresDatabase(config.databaseUrl);
-  const app = createApp({ database,
-    ...(identity ? { identity: new SupabaseIdentity(identity) } : {}),
-    allowedOrigins: readAllowedOrigins(process.env.ALLOWED_ORIGINS),
-    ...(voice ? { transcription: {
-      provider: createOpenAITranscriber(new OpenAI({ apiKey: voice.apiKey, maxRetries: 0, fetch: observedFetch('transcription') })),
-      model: voice.model, allowedOwners: voice.allowedOwners,
   const limits = readOwnerLimits(process.env); // DC-029: per-owner provider limits (defaults in security/limits.ts)
   const accessLog = (process.env.API_ACCESS_LOG ?? '').trim().toLowerCase();
   if (!['', 'on', 'off'].includes(accessLog)) throw new ConfigurationError(['API_ACCESS_LOG']);
-  const app = createApp({ database: new PostgresDatabase(config.databaseUrl, readDatabasePoolConfig(process.env)),
+  const database = new PostgresDatabase(config.databaseUrl, readDatabasePoolConfig(process.env));
+  const app = createApp({ database,
     trustedProxies: readTrustedProxies(process.env),
     ...(accessLog === 'off' ? {} : { accessLog: stdoutAccessLog }), // DC-029: allow-listed fields only
     ...(verifier ? { identity: verifier } : {}),
@@ -50,7 +43,7 @@ async function main() {
     },
     allowedOrigins: readAllowedOrigins(process.env.ALLOWED_ORIGINS),
     ...(voice ? { transcription: {
-      provider: createOpenAITranscriber(new OpenAI({ apiKey: voice.apiKey, maxRetries: 0 })),
+      provider: createOpenAITranscriber(new OpenAI({ apiKey: voice.apiKey, maxRetries: 0, fetch: observedFetch('transcription') })),
       model: voice.model, allowedOwners: voice.allowedOwners, limits: limits.transcription,
     } } : {}),
     ...(classification ? { classification } : {}),

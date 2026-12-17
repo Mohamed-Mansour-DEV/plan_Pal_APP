@@ -225,7 +225,6 @@ resource "aws_iam_role_policy" "scheduler" {
     Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = "ecs:RunTask", Resource = [for name in ["maintenance", "synthetic"] : "${aws_ecs_task_definition.app[name].arn_without_revision}:*"] },
-      { Effect = "Allow", Action = "ecs:RunTask", Resource = "${aws_ecs_task_definition.app["maintenance"].arn_without_revision}:*" },
       { Effect = "Allow", Action = "iam:PassRole", Resource = [aws_iam_role.execution.arn, aws_iam_role.task.arn] },
     ]
   })
