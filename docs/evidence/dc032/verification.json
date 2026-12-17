@@ -1,0 +1,76 @@
+{
+  "task": "DC-032",
+  "date": "2026-12-16",
+  "branch": "ahmet-dc-032",
+  "base": "72649c3f780318987f7bfe26b0c772560512fdd8",
+  "complete": false,
+  "usability": {
+    "status": "NOT RUN",
+    "participants": 0,
+    "gatePassed": false
+  },
+  "runtime": {
+    "node": "v24.21.0",
+    "database": "Loopback PostgreSQL, disposable databases",
+    "provider": "Loopback fixture only"
+  },
+  "files": {
+    "apps/web/src/features/RoutePage.tsx": "0af8a84b998111be5f08fd64772e4549723b6498",
+    "apps/web/src/features/tasks/TasksPage.tsx": "0582a9cb996463b809c5fc72ff5390fb5b2be0c5",
+    "apps/web/src/features/help/HelpPage.tsx": "7fdc9bc0da0f22f408dce2eb845f1a728f843756",
+    "apps/web/src/features/help/content.ts": "13aa0c4622df28bda116e99813ede7440675255d",
+    "apps/web/src/features/help/help.css": "a8c9eddf0059dcedd6cbef240567fc919e0f3145",
+    "tests/e2e/help-live.spec.ts": "2adba7172705088e1019525626a03fddd7a10b31",
+    "tests/fixtures/commands/help-examples.ts": "47a33a496e72bb2fd9b4f3b81ec9f86c7db05420",
+    "tests/foundation/help-content.test.ts": "9ec7beb09614bd43f5c074099c57f95be6461453"
+  },
+  "commands": [
+    {
+      "command": "npm run lint",
+      "exit": 0
+    },
+    {
+      "command": "npm run typecheck",
+      "exit": 0
+    },
+    {
+      "command": "npm run build",
+      "exit": 0
+    },
+    {
+      "command": "npm test",
+      "exit": 0,
+      "passed": 725,
+      "skipped": 3
+    },
+    {
+      "command": "npm run test:integration",
+      "exit": 0,
+      "passed": 319
+    },
+    {
+      "command": "CI=1 E2E_WEB_PORT=5195 npm run test:e2e",
+      "exit": 0,
+      "passed": 93,
+      "skipped": 1
+    }
+  ],
+  "mutationChecks": [
+    {
+      "change": "Help says \"Q3 Delegate\"",
+      "result": "quadrant name test fails"
+    },
+    {
+      "change": "Help says 60 seconds of recording",
+      "result": "recording limit test fails"
+    },
+    {
+      "change": "Help says \"No quadrant\" for an unplaced task",
+      "result": "unplaced reason test fails"
+    },
+    {
+      "change": "Command example \"due Friday\"",
+      "result": "weekday example test fails"
+    }
+  ]
+}

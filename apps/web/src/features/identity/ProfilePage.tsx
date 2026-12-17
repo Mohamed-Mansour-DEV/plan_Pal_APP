@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useIdentity } from '../identity/IdentityContext';
 import { DeleteAccountSection } from '../account/DeleteAccountSection';
+import { AiConsentPanel } from '../consent/AiConsentPanel';
 
 type Entry = { id: string; title: string; description: string | null; active: boolean };
 type Profile = { version: number; timezone: string; planning_gap_minutes: number; goals: Entry[]; responsibilities: Entry[] };
@@ -108,6 +109,8 @@ function ProfileForm({ owner, email, onboarding }: { owner: string; email: strin
         {onboarding && <button className="pp-btn pp-btn--ghost" type="button" disabled={saving} onClick={() => { void save(true); }}>Skip goals and responsibilities</button>}
       </div>
     </form>}
+    {/* DC-041: the AI-sharing choice can be reviewed and revoked here at any time. */}
+    {!onboarding && <AiConsentPanel />}
     {!onboarding && <DeleteAccountSection email={email} />}
   </div>;
 }

@@ -1,8 +1,9 @@
 import Constants from 'expo-constants';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { BodyText, Button, MetaText, Notice, Page, SectionTitle, Surface, TextField } from '../src/components/ui';
+import { AiConsentSection } from '../src/features/consent/AiConsentSection';
 import { useIdentity } from '../src/features/identity/IdentityProvider';
 import type { NativeIdentity } from '../src/features/identity/identity';
 import { useTheme } from '../src/theme/useTheme';
@@ -12,6 +13,10 @@ export default function SettingsScreen() {
   const theme = useTheme();
   const config = Constants.expoConfig;
   const { identity, snapshot } = useIdentity();
+  const request = useCallback(
+    (path: string, init?: RequestInit) => (identity ? identity.account.request(path, init) : Promise.reject(new Error('Sign in to continue.'))),
+    [identity],
+  );
   return (
     <Page testID="screen-settings">
       <Surface>
@@ -25,6 +30,8 @@ export default function SettingsScreen() {
         />
         <Button label="Sign out" onPress={() => void identity?.signOut()} />
       </Surface>
+      {/* DC-041: AI-sharing choice, stored on the server and revocable at any time. */}
+      {identity ? <AiConsentSection request={request} /> : null}
       <Surface>
         <SectionTitle>About this build</SectionTitle>
         <BodyText>{`Plan Pal ${config?.version ?? 'unknown'}`}</BodyText>

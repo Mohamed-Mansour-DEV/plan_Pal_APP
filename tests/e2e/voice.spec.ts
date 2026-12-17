@@ -16,7 +16,7 @@ test.use({
 });
 
 type Upload = { seconds: number; bytes: number; peak: number; part: string };
-type Mode = 'paid' | 'free' | 'off' | 'provider-down' | 'slow';
+type Mode = 'paid' | 'free' | 'off' | 'provider-down' | 'slow' | 'no-consent';
 
 /** Count every microphone stream and AudioContext the page creates, so "stopped" can be checked. */
 function spyOnAudio() {
@@ -60,6 +60,9 @@ async function setUp(page: Page, mode: Mode = 'paid', options: { clock?: boolean
   const uploads: Upload[] = [];
   const created: unknown[] = [];
   const hosts = new Set<string>();
+  // DC-041: the account's AI-sharing choice, kept like the API keeps it.
+  const consent = { owner_id: owner, version: 1, ai_sharing: mode !== 'no-consent', document_version: 'ai-sharing-2026-12-v1', granted_at: mode !== 'no-consent' ? '2026-12-16T09:00:00.000Z' : null, revoked_at: null as string | null };
+  const consentPatches: unknown[] = [];
   page.on('request', (request) => hosts.add(new URL(request.url()).host));
   await page.addInitScript(spyOnAudio);
   await page.route('https://dc007-auth.example.test/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
@@ -76,6 +79,7 @@ async function setUp(page: Page, mode: Mode = 'paid', options: { clock?: boolean
     const request = route.request();
     if (mode === 'off') return route.fulfill(error(503, 'PROVIDER_UNAVAILABLE', 'Voice transcription is not available right now. You can add tasks by typing.'));
     if (mode === 'free') return route.fulfill(error(429, 'QUOTA_EXHAUSTED', 'Voice capture is part of paid plans. You can add tasks by typing for free.'));
+    if (!consent.ai_sharing) return route.fulfill(error(422, 'CONSENT_REQUIRED', 'Voice capture sends your recording to our AI provider. Turn on AI processing to use it, or add tasks by typing.'));
     const body = request.postDataBuffer() ?? Buffer.alloc(0);
     const start = body.indexOf('RIFF');
     if (start < 0) return route.fulfill(error(422, 'VALIDATION_ERROR', 'Attach one recording in the "audio" field.'));
@@ -94,6 +98,18 @@ async function setUp(page: Page, mode: Mode = 'paid', options: { clock?: boolean
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Buy milk tomorrow' }) });
   });
+  await page.route('**/api/v1/commands/interpret', (route) => route.fulfill(consent.ai_sharing
+    ? error(503, 'PROVIDER_UNAVAILABLE', 'Commands are unavailable right now. Nothing was changed. Try again.')
+    : error(422, 'CONSENT_REQUIRED', 'Command preview sends your command text to our AI provider. Turn on AI processing to use it, or add tasks by typing.')));
+  await page.route('**/api/v1/consents', async (route) => {
+    if (route.request().method() === 'PATCH') {
+      const patch = route.request().postDataJSON() as { expected_version: number; ai_sharing: boolean; document_version: string };
+      consentPatches.push(patch);
+      Object.assign(consent, { version: consent.version + 1, ai_sharing: patch.ai_sharing, document_version: patch.document_version,
+        ...(patch.ai_sharing ? { granted_at: new Date().toISOString(), revoked_at: null } : { revoked_at: new Date().toISOString() }) });
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(consent) });
+  });
   await page.route('**/api/v1/tasks', async (route) => {
     const body = route.request().postDataJSON() as { title: string; notes?: string };
     created.push(body);
@@ -110,8 +126,8 @@ async function setUp(page: Page, mode: Mode = 'paid', options: { clock?: boolean
   await expect(page.getByRole('heading', { name: /signed in/ })).toBeVisible();
   if (options.clock) await page.clock.install();
   await page.goto('/voice');
-  await expect(page.getByRole('heading', { name: 'Voice capture', level: 1 })).toBeVisible();
-  return { uploads, created, hosts };
+  await expect(page.getByRole('heading', { name: 'Type or speak a command', level: 1 })).toBeVisible();
+  return { uploads, created, hosts, consentPatches };
 }
 
 const start = async (page: Page) => {
@@ -119,7 +135,7 @@ const start = async (page: Page) => {
   await expect(page.getByText('Recording', { exact: true })).toBeVisible();
 };
 
-test('records the microphone, uploads one 16 kHz WAV and turns the editable text into a task', async ({ page }) => {
+test('records the microphone, uploads one 16 kHz WAV and shows editable text; nothing is saved', async ({ page }) => {
   const api = await setUp(page);
   const before = await storage(page);
   expect((await audioState(page)).micRequests).toBe(0); // nothing is asked until the person starts
@@ -147,16 +163,21 @@ test('records the microphone, uploads one 16 kHz WAV and turns the editable text
   expect(await audioState(page)).toMatchObject({ micRequests: 1, liveTracks: 0, contexts: ['closed'] });
 
   await box.fill('Buy oat milk at five');
-  await page.getByRole('button', { name: 'Add as task' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Task added.' })).toBeVisible();
-  expect(api.created).toEqual([{ title: 'Buy oat milk at five' }]);
-  await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible();
+  await expect(box).toHaveValue('Buy oat milk at five'); // the transcript is editable
+  // The page stops here (Section 6: interpret -> preview -> confirm happens in the command panel).
+  await expect(page.getByTestId('voice-next-step')).toContainText('Nothing has been saved');
+  await expect(page.getByRole('button', { name: 'Add as task' })).toHaveCount(0);
+  await page.context().grantPermissions(['microphone', 'clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copy text' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Text copied.' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Buy oat milk at five');
+  expect(api.created).toEqual([]); // no task was created
 
   // No audio in browser storage, and the browser only talked to Plan Pal and the (stubbed) sign-in service.
   const after = await storage(page);
   expect(after.keys).toEqual(before.keys);
   expect(after).toMatchObject({ audioLike: false, indexedDb: before.indexedDb, caches: [] });
-  expect([...api.hosts].sort()).toEqual(['127.0.0.1:5173', 'dc007-auth.example.test']);
+  expect([...api.hosts].sort()).toEqual([new URL(page.url()).host, 'dc007-auth.example.test']);
 });
 
 test('cancel stops every microphone track, closes audio and sends nothing', async ({ page }) => {
@@ -189,7 +210,7 @@ test('leaving the page while the microphone prompt is open never starts a backgr
   await expect(page.getByText('Waiting for the microphone')).toBeVisible();
   // In-app navigation (same document), the case where the old code kept going in the background.
   await page.evaluate(() => { history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate')); });
-  await expect(page.getByRole('heading', { name: 'Voice capture', level: 1 })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Type or speak a command', level: 1 })).toHaveCount(0);
   await page.evaluate(() => (window as unknown as { __allowMic: () => void }).__allowMic()); // the person allows it late
   await expect.poll(async () => (await audioState(page)).micRequests).toBe(1);
   await page.waitForTimeout(500);
@@ -347,6 +368,41 @@ test('voice switched off on the server: explicit, and no microphone', async ({ p
   await setUp(page, 'off');
   await expect(page.getByRole('heading', { name: 'Voice capture is not available right now' })).toBeVisible();
   expect((await audioState(page)).micRequests).toBe(0);
+});
+
+test('AI processing off (DC-041): the notice comes first, the microphone is not requested, and agreeing enables capture', async ({ page }) => {
+  const api = await setUp(page, 'no-consent');
+  await expect(page.getByRole('heading', { name: 'AI processing' })).toBeVisible();
+  await expect(page.getByText('Voice capture: your recording (up to 30 seconds) is sent to turn it into text.', { exact: false })).toBeVisible();
+  await expect(page.getByText('The microphone is separate', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start recording' })).toHaveCount(0);
+  expect((await audioState(page)).micRequests).toBe(0);
+  await page.getByRole('button', { name: 'Agree and turn on AI processing' }).click();
+  await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible();
+  expect(api.consentPatches).toEqual([{ expected_version: 1, ai_sharing: true, document_version: 'ai-sharing-2026-12-v1' }]);
+  expect((await audioState(page)).micRequests).toBe(0); // agreeing to AI sharing is not microphone permission
+  expect(api.uploads).toEqual([]);
+});
+
+test('AI off (DC-041 review): Preview then Cancel shows the consent notice once', async ({ page }) => {
+  await setUp(page, 'no-consent');
+  await page.locator('#cmd-text').fill('Add buy milk tomorrow');
+  await page.getByRole('button', { name: 'Preview command' }).click();
+  await expect(page.getByTestId('ai-consent')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByTestId('ai-consent')).toHaveCount(1);
+});
+
+test('AI off (DC-041 review): agreeing from the command panel, then clearing the text, offers Start recording', async ({ page }) => {
+  await setUp(page, 'no-consent');
+  await page.locator('#cmd-text').fill('Add buy milk tomorrow');
+  await page.getByRole('button', { name: 'Preview command' }).click();
+  await expect(page.getByTestId('ai-consent')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Agree and turn on AI processing' }).click();
+  await expect(page.getByTestId('ai-consent')).toHaveCount(0); // agreed: the command panel's notice is gone
+  await page.locator('#cmd-text').fill('');
+  await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible();
+  await expect(page.getByTestId('ai-consent')).toHaveCount(0);
 });
 
 test('the voice page fits phone, tablet and desktop widths', async ({ page }) => {

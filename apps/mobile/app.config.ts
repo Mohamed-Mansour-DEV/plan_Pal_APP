@@ -38,6 +38,55 @@ function identityExtra(domain: string | undefined) {
   return { supabaseUrl: supabaseUrl ?? null, supabaseKey: supabaseKey ?? null, apiUrl: apiUrl ?? null, linkDomain: domain ?? null };
 }
 
+/**
+ * DC-041 iOS privacy manifest (written to PrivacyInfo.xcprivacy by prebuild).
+ *
+ * Required-reason APIs: the union of the reasons declared by the native SDKs this app links
+ * (React Native, expo-constants, expo-file-system, expo-system-ui, react-native-worklets), so the
+ * declarations survive static linking. Collected data: only what this build sends. It signs in
+ * with email and password (Supabase Auth) and calls the Plan Pal API with the account's user ID;
+ * the password is a credential, not a collected data type. No tracking, no tracking domains, no
+ * analytics, advertising or crash SDK. Native voice, tasks and AI features are not in this build:
+ * when they ship, add their data types here and in docs/architecture/sdk-privacy-inventory.md.
+ */
+export const IOS_PRIVACY_MANIFEST = {
+  NSPrivacyTracking: false,
+  NSPrivacyTrackingDomains: [] as string[],
+  NSPrivacyAccessedAPITypes: [
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1', '0A2A.1', '3B52.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace', NSPrivacyAccessedAPITypeReasons: ['E174.1', '85F4.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime', NSPrivacyAccessedAPITypeReasons: ['35F9.1'] },
+  ],
+  NSPrivacyCollectedDataTypes: [
+    {
+      NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeEmailAddress',
+      NSPrivacyCollectedDataTypeLinked: true,
+      NSPrivacyCollectedDataTypeTracking: false,
+      NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+    },
+    {
+      NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeUserID',
+      NSPrivacyCollectedDataTypeLinked: true,
+      NSPrivacyCollectedDataTypeTracking: false,
+      NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+    },
+  ],
+};
+
+/**
+ * DC-041 Android permission audit. The prebuild template and expo-file-system add these, but no
+ * screen uses an overlay, vibration or shared storage, so they are removed from the merged manifest.
+ * INTERNET stays (API and sign-in). RECORD_AUDIO is not requested: the microphone is a separate,
+ * runtime permission that arrives only with native voice capture.
+ */
+export const ANDROID_BLOCKED_PERMISSIONS = [
+  'android.permission.SYSTEM_ALERT_WINDOW',
+  'android.permission.VIBRATE',
+  'android.permission.READ_EXTERNAL_STORAGE',
+  'android.permission.WRITE_EXTERNAL_STORAGE',
+];
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const easProjectId = optionalEnv('PLAN_PAL_EAS_PROJECT_ID');
   const domain = linkDomain();
@@ -59,12 +108,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       supportsTablet: true,
       // Universal links need the owner's apple-app-site-association on this domain.
       ...(domain ? { associatedDomains: [`applinks:${domain}`] } : {}),
+      privacyManifests: IOS_PRIVACY_MANIFEST,
     },
     android: {
       package: optionalEnv('PLAN_PAL_ANDROID_PACKAGE') ?? DEV_ANDROID_PACKAGE,
       versionCode: 1,
       softwareKeyboardLayoutMode: 'resize',
       predictiveBackGestureEnabled: false,
+      blockedPermissions: ANDROID_BLOCKED_PERMISSIONS,
       // Verified App Links need the owner's assetlinks.json on this domain.
       ...(domain
         ? {

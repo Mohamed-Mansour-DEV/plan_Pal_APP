@@ -13,7 +13,9 @@ import { aliceContext, task } from "../../integration/classification/fixtures.js
 const enabled = Boolean(process.env.OPENAI_API_KEY && process.env.CLASSIFIER_MODEL);
 
 describe.skipIf(!enabled)("live demo (real provider)", () => {
-  const classify = enabled ? createAdapterFromEnv() : null;
+  // DC-041: the adapter checks the task owner's consent. This opt-in demo sends fixture tasks only
+  // (no user data), run by the owner who set the key, so the fixture owner is treated as consenting.
+  const classify = enabled ? createAdapterFromEnv({ consent: { allowsAiSharing: async () => true } }) : null;
   const cases = [
     task(),
     task({ id: "c0000000-0000-4000-8000-000000000002", title: "Send the signed contract on 03/04", notes: null }),
