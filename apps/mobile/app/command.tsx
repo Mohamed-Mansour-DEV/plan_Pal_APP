@@ -2,11 +2,13 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable } from 'react-native';
 
+import { OfflineBanner } from '../src/components/Offline';
 import { BodyText, Button, MetaText, Notice, Page, SectionTitle, Surface, TextField } from '../src/components/ui';
 import { describeError } from '../src/features/api/errors';
 import type { CommandDraft } from '../src/features/api/types';
 import { useApi } from '../src/features/api/useApi';
 import { describePayload, intentLabel, resultMessage } from '../src/features/command/describe';
+import { useConnection } from '../src/features/offline/connection';
 import { newIdempotencyKey } from '../src/features/planner/time';
 import { parseTitle } from '../src/features/tasks/form';
 import { useTheme } from '../src/theme/useTheme';
@@ -22,6 +24,7 @@ function deviceTimezone(): string {
 /** Type a command, check what was understood, then confirm. Nothing changes until Confirm. */
 export default function CommandScreen() {
   const api = useApi();
+  const { online } = useConnection();
   const router = useRouter();
   const theme = useTheme();
   const [text, setText] = useState('');
@@ -96,11 +99,12 @@ export default function CommandScreen() {
   }
 
   const lines = draft ? describePayload(draft) : [];
-  const canConfirm = draft !== null && draft.payload !== null && !busy;
+  const canConfirm = draft !== null && draft.payload !== null && !busy && online;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Page testID="screen-command">
+        <OfflineBanner>Commands need a connection. Nothing is sent or interpreted while you are offline.</OfflineBanner>
         {draft === null ? (
           <>
             <SectionTitle>What do you want to do?</SectionTitle>
@@ -117,7 +121,7 @@ export default function CommandScreen() {
             <MetaText>For example: Add a task to submit the assignment tomorrow.</MetaText>
             {error ? <Notice tone="error">{error}</Notice> : null}
             {done ? <Notice tone="info">{done}</Notice> : null}
-            <Button label="Interpret command" onPress={() => void interpret()} disabled={busy || !api || text.trim() === ''} />
+            <Button label="Interpret command" onPress={() => void interpret()} disabled={busy || !api || !online || text.trim() === ''} />
             <Button label="Close" kind="secondary" onPress={() => router.back()} />
           </>
         ) : (
@@ -146,7 +150,7 @@ export default function CommandScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={candidate.title}
                     accessibilityHint="Uses this task"
-                    disabled={busy}
+                    disabled={busy || !online}
                     onPress={() => void choose(candidate.task_id)}
                     style={{ minHeight: theme.touchTarget, justifyContent: 'center' }}
                   >

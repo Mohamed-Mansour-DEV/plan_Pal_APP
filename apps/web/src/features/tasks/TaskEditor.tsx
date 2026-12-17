@@ -5,7 +5,8 @@ import { useIdentity } from '../identity/IdentityContext';
 import { ApiError } from '../identity/session';
 import type { MatrixTaskDetail } from '../matrix/model';
 import { useShell } from '../../shell/ShellContext';
-import { draftPrefix } from './drafts';
+import { useConnection } from '../offline/connection';
+import { draftPrefix, tooOldToRetry } from './drafts';
 import { TaskFields, type Values } from './TaskFields';
 import { fields, prepare, questions, type Task, type Profile } from './model';
 import { json, useDetail, useLists, useProfile } from './data';
@@ -24,7 +25,11 @@ export function TaskEditor(props: Props) {
   return <Editor key={storage} {...props} storage={storage} detail={detail.data} profile={profile.data} />;
 }
 
-type Draft = { task?: Task | undefined; base: Values; values: Values };
+/**
+ * `key` goes with a new task, so a repeated send adds it once. `attemptedAt` is set while the server has
+ * not confirmed an earlier send of this draft.
+ */
+type Draft = { task?: Task | undefined; base: Values; values: Values; key?: string | undefined; attemptedAt?: number | undefined };
 function Editor({ storage, close, listId, profile, detail }: Props & {
   storage: string; profile?: Profile | undefined; detail?: MatrixTaskDetail | undefined;
 }) {
@@ -32,21 +37,28 @@ function Editor({ storage, close, listId, profile, detail }: Props & {
   const cache = useQueryClient();
   const { notify } = useShell();
   const lists = useLists();
+  const { online } = useConnection();
   const zone = profile?.timezone;
   const [draft, setDraft] = useState<Draft>(() => {
     try {
       const saved = sessionStorage.getItem(storage);
-      if (saved) return JSON.parse(saved) as Draft;
+      if (saved) {
+        const draft = JSON.parse(saved) as Draft;
+        return draft.task ? draft : { ...draft, key: draft.key ?? crypto.randomUUID() };
+      }
     } catch { /* Storage may be disabled. */ }
     const base = fields(detail?.task, zone ?? 'UTC');
-    return { task: detail?.task, base, values: { ...base, list_id: detail ? base.list_id! : listId ?? '' } };
+    return { task: detail?.task, ...(detail ? {} : { key: crypto.randomUUID() }), base, values: { ...base, list_id: detail ? base.list_id! : listId ?? '' } };
   });
   useEffect(() => { document.querySelector<HTMLElement>('dialog[open] .task-editor [data-autofocus]')?.focus(); }, []);
   const [conflict, setConflict] = useState<MatrixTaskDetail>();
   const [errors, setErrors] = useState<Values>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reused, setReused] = useState(false);
   const { values, base } = draft;
+  /** This draft may already be a task, and the server can no longer tell. Only the person can decide. */
+  const review = !draft.task && (reused || tooOldToRetry(draft.attemptedAt));
   const change = (key: string, value: string) => {
     setDraft({ ...draft, values: { ...values, [key]: value } });
     setErrors({ ...errors, [key]: '' });
@@ -63,8 +75,13 @@ function Editor({ storage, close, listId, profile, detail }: Props & {
     try { sessionStorage.removeItem(storage); } catch { /* Optional storage. */ }
     close();
   }
+  function remember(next: Draft) {
+    setDraft(next);
+    try { sessionStorage.setItem(storage, JSON.stringify(next)); } catch { /* In memory only. */ }
+  }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!online || review) return;
     const { body, errors, priority } = prepare(values, base, zone);
     for (const name of ['duration', 'deadline']) {
       if ((event.currentTarget.elements.namedItem(name) as HTMLInputElement).validity.badInput) errors[name] = 'Enter a valid value.';
@@ -85,6 +102,9 @@ function Editor({ storage, close, listId, profile, detail }: Props & {
     setMessage('');
     let task = conflict?.task ?? draft.task;
     let committed = false;
+    const before = draft.attemptedAt;
+    // Saved before the request leaves: if the tab reloads now, the next try still uses the same key.
+    if (!task) remember({ ...draft, attemptedAt: before ?? Date.now() });
     try {
       if (!task || Object.keys(body).length || answers.length) {
         if (answers.length && task) {
@@ -93,7 +113,7 @@ function Editor({ storage, close, listId, profile, detail }: Props & {
           task = result.task;
         } else {
           task = await account.request('/api/v1/tasks' + (task ? '/' + task.id : ''),
-            json(task ? 'PATCH' : 'POST', task ? { ...body, expected_version: task.version } : body)) as Task;
+            json(task ? 'PATCH' : 'POST', task ? { ...body, expected_version: task.version } : { ...body, idempotency_key: draft.key })) as Task;
         }
         committed = true;
         setConflict(undefined);
@@ -111,7 +131,13 @@ function Editor({ storage, close, listId, profile, detail }: Props & {
       notify(detail ? 'Task saved.' : 'Task added.');
       clear();
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409 && task) {
+      // A clear refusal of a new task: nothing was added by this try.
+      if (!task && error instanceof ApiError && error.status < 500) {
+        remember({ ...draft, attemptedAt: before });
+        if (error.code === 'IDEMPOTENCY_KEY_REUSED') setReused(true);
+      }
+      if (!task && error instanceof ApiError && error.code === 'IDEMPOTENCY_KEY_REUSED') setMessage('');
+      else if (error instanceof ApiError && error.status === 409 && task) {
         try {
           const current = await account.request('/api/v1/tasks/' + task.id) as MatrixTaskDetail;
           setConflict(current);
@@ -121,7 +147,7 @@ function Editor({ storage, close, listId, profile, detail }: Props & {
         const key = answers.find(a => error.detail?.includes(a.question_id))?.question_id;
         if (key) setErrors({ [key]: error.detail! });
         setMessage(error.detail ?? 'Check your task fields.');
-      } else setMessage(committed ? 'Task saved. Retry to finish setting priority.' : 'Could not save. Check your connection and try again.');
+      } else setMessage(committed ? 'Task saved. Retry to finish setting priority.' : !task ? '' : 'Could not save. Check your connection and try again.');
     } finally {
       setBusy(false);
       void cache.invalidateQueries({ queryKey: ['tasks', session?.user.id, 'page'] });
@@ -150,6 +176,13 @@ function Editor({ storage, close, listId, profile, detail }: Props & {
         onChange={e => change('consequence', e.target.value)} /></label>
       <Priority c={detail?.classification} values={values} errors={errors} change={change} />
       {message && <p role="alert" className="pp-error-text">{message}</p>}
+      {!draft.task && draft.attemptedAt !== undefined && !review && !busy && <p role="alert">
+        Check your connection. The server did not confirm that this task was added. Your draft is still here. Adding it again is safe: the task is added only once.</p>}
+      {review && <section role="alert"><strong>Check your tasks first</strong>
+        <p>This draft was sent before and may already be in your tasks, maybe with the earlier text. Nothing was added now.</p>
+        <button className="pp-btn" type="button" onClick={() => { setReused(false); remember({ ...draft, key: crypto.randomUUID(), attemptedAt: undefined }); }}>Keep it as a separate task</button>
+      </section>}
+      {!online && <p className="pp-hint">You are offline. {draft.task ? 'Save when you are connected.' : 'This draft stays in this tab. Add it when you are connected.'}</p>}
       {conflict && <section><strong>Current saved values</strong>
         <dl>{Object.entries(fields(conflict.task, zone ?? 'UTC')).map(([name, value]) =>
           <div key={name}><dt>{name === 'goal_id' ? 'Goal' : name === 'list_id' ? 'List' : name}</dt>
@@ -161,7 +194,7 @@ function Editor({ storage, close, listId, profile, detail }: Props & {
         <Status c={conflict.classification} />
       </section>}
       <div className="sh-actions">
-        <button className="pp-btn pp-btn--primary" type="submit">{busy ? 'Saving…' : conflict ? 'Reapply edits' : draft.task ? 'Save changes' : 'Add task'}</button>
+        <button className="pp-btn pp-btn--primary" type="submit" disabled={!online || review}>{busy ? 'Saving…' : conflict ? 'Reapply edits' : draft.task ? 'Save changes' : 'Add task'}</button>
         <button className="pp-btn" type="button" onClick={clear}>Discard</button>
       </div>
     </fieldset>

@@ -16,6 +16,7 @@ export default function SettingsScreen() {
         <SectionTitle>Account</SectionTitle>
         <BodyText>{`Signed in as ${snapshot.session?.user.email ?? 'unknown'}`}</BodyText>
         {/* Switching and signing out both clear this account's data from the device first. */}
+        <MetaText>Signing out or switching deletes the task draft and saved lists from this device.</MetaText>
         <Button
           label="Switch account"
           kind="secondary"

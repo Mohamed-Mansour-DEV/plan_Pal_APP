@@ -57,10 +57,10 @@ describe('native API client', () => {
 
   it('creates a task with a JSON body', async () => {
     const { calls, api } = recorder(task);
-    await api.createTask({ title: 'Write report', duration_minutes: 30 });
+    await api.createTask({ title: 'Write report', duration_minutes: 30 }, 'task-key');
     expect(calls[0]?.path).toBe('/api/v1/tasks');
     expect(calls[0]?.init?.method).toBe('POST');
-    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ title: 'Write report', duration_minutes: 30 });
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ title: 'Write report', duration_minutes: 30, idempotency_key: 'task-key' });
   });
 
   it('sends the expected version when changing, prioritising and deleting', async () => {

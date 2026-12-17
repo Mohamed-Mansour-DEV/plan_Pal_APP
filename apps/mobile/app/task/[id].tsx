@@ -2,12 +2,14 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 
+import { OfflineBanner, SavedNote } from '../../src/components/Offline';
 import { BodyText, Button, MetaText, Notice, Page, SectionTitle, Surface, TextField } from '../../src/components/ui';
 import type { Api } from '../../src/features/api/client';
 import { describeError } from '../../src/features/api/errors';
 import type { Quadrant, TaskDetail } from '../../src/features/api/types';
 import { useApi } from '../../src/features/api/useApi';
 import { useLoad } from '../../src/features/api/useLoad';
+import { useConnection } from '../../src/features/offline/connection';
 import { parseDuration, parseTitle } from '../../src/features/tasks/form';
 import { useTheme } from '../../src/theme/useTheme';
 
@@ -16,11 +18,12 @@ const QUADRANTS: Quadrant[] = ['Q1', 'Q2', 'Q3', 'Q4'];
 export default function TaskDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const api = useApi();
-  const { state, reload } = useLoad(api && id ? () => api.getTask(id) : null, `task-${id}`);
+  const { state, reload } = useLoad(api && id ? () => api.getTask(id) : null, `task-${id}`, { refreshOnReconnect: false });
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Page testID="screen-task-detail">
+        <OfflineBanner>Changing a task needs a connection. What you typed here stays on screen but is not saved.</OfflineBanner>
         {state.status === 'loading' ? <MetaText>Loading task…</MetaText> : null}
         {state.status === 'error' ? (
           <>
@@ -28,6 +31,7 @@ export default function TaskDetailScreen() {
             <Button label="Try again" kind="secondary" onPress={reload} />
           </>
         ) : null}
+        {state.status === 'ready' ? <SavedNote savedAt={state.savedAt} /> : null}
         {state.status === 'ready' ? <DetailBody key={state.data.task.version} detail={state.data} reload={reload} /> : null}
       </Page>
     </KeyboardAvoidingView>
@@ -42,7 +46,10 @@ function DetailBody({ detail, reload }: { detail: TaskDetail; reload: () => void
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
   const [duration, setDuration] = useState(task.duration_minutes == null ? '' : String(task.duration_minutes));
-  const [busy, setBusy] = useState(false);
+  const [sending, setBusy] = useState(false);
+  const { online } = useConnection();
+  /** Actions are off while one runs and while offline. Typing is still possible offline. */
+  const busy = sending || !online;
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const completed = task.status === 'completed';
@@ -95,15 +102,15 @@ function DetailBody({ detail, reload }: { detail: TaskDetail; reload: () => void
       ))}
 
       <SectionTitle>Details</SectionTitle>
-      <TextField label="Title" nativeID="task-title" value={title} onChangeText={setTitle} editable={!busy} />
-      <TextField label="Notes" nativeID="task-notes" value={notes} onChangeText={setNotes} editable={!busy} />
+      <TextField label="Title" nativeID="task-title" value={title} onChangeText={setTitle} editable={!sending} />
+      <TextField label="Notes" nativeID="task-notes" value={notes} onChangeText={setNotes} editable={!sending} />
       <TextField
         label="Duration in minutes (optional)"
         nativeID="task-duration"
         value={duration}
         onChangeText={setDuration}
         keyboardType="number-pad"
-        editable={!busy}
+        editable={!sending}
       />
       {error ? <Notice tone="error">{error}</Notice> : null}
       <Button label="Save changes" onPress={save} disabled={busy} />
@@ -118,7 +125,7 @@ function DetailBody({ detail, reload }: { detail: TaskDetail; reload: () => void
         <Surface>
           <BodyText>Delete this task? This cannot be undone.</BodyText>
           <Button label="Delete task" disabled={busy} onPress={() => void run((client) => client.deleteTask(task.id, task.version), 'back')} />
-          <Button label="Keep task" kind="secondary" disabled={busy} onPress={() => setConfirmDelete(false)} />
+          <Button label="Keep task" kind="secondary" disabled={sending} onPress={() => setConfirmDelete(false)} />
         </Surface>
       ) : (
         <Button label="Delete" kind="secondary" disabled={busy} onPress={() => setConfirmDelete(true)} />

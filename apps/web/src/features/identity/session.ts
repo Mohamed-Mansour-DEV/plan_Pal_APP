@@ -1,3 +1,4 @@
+import { connection } from '../offline/connection';
 import { clearTaskDrafts } from '../tasks/drafts';
 import type { QueryClient } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
@@ -19,7 +20,9 @@ export class AccountSession {
   #epoch = 0;
   #locked = false;
   readonly #requests = new Set<AbortController>();
-  constructor(private readonly cache: QueryClient, private readonly changed: (session: Session | null) => void) {}
+  constructor(private readonly cache: QueryClient, private readonly changed: (session: Session | null) => void,
+    /** Asks the identity provider for a fresh session. Throws a TypeError when it cannot be reached. */
+    private readonly refresh?: () => Promise<Session | null>) {}
   get current() { return this.#session; }
   allowSignIn() { this.#locked = false; }
   accept(session: Session | null) {
@@ -43,6 +46,16 @@ export class AccountSession {
   async request(path: string, init: RequestInit = {}) {
     if (!this.#session || this.#locked) throw new Error('Sign in to continue.');
     if (!path.startsWith('/api/v1/') || path.includes('..')) throw new Error('Invalid API path.');
+    // After a long break the token has expired. Sending it would get a 401, which signs out and
+    // deletes the drafts, although the person only lost the connection (DC-039).
+    const { expires_at } = this.#session;
+    if (this.refresh && expires_at && expires_at * 1000 <= Date.now()) {
+      const owner = this.#session.user.id;
+      let fresh: Session | null;
+      try { fresh = await this.refresh(); } catch (error) { connection.lost(); throw error; }
+      if (fresh && fresh.user.id === owner && fresh.access_token !== this.#session?.access_token) this.accept(fresh);
+      if (!this.#session || this.#locked) throw new Error('Sign in to continue.');
+    }
     const epoch = this.#epoch;
     const controller = new AbortController();
     // A caller's own signal (e.g. Cancel during a voice upload) also aborts the request.
@@ -53,7 +66,14 @@ export class AccountSession {
     try {
       const headers = new Headers(init.headers);
       headers.set('Authorization', `Bearer ${this.#session.access_token}`);
-      const response = await fetch(path, { ...init, headers, cache: 'no-store', signal: controller.signal, redirect: 'error' });
+      let response: Response;
+      try {
+        response = await fetch(path, { ...init, headers, cache: 'no-store', signal: controller.signal, redirect: 'error' });
+      } catch (error) {
+        if (!controller.signal.aborted) connection.failed();
+        throw error;
+      }
+      connection.answered();
       if (epoch !== this.#epoch) throw new Error('Account changed.');
       if (response.status === 401) { this.signOut(); throw new Error('Your session has expired. Please sign in again.'); }
       if (!response.ok) {

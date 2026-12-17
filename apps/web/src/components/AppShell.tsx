@@ -2,6 +2,7 @@ import { useIdentity } from '../features/identity/IdentityContext';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useMatch } from 'react-router-dom';
 import { TaskEditor } from '../features/tasks/TaskEditor';
+import { ConnectionStatus } from '../features/offline/ConnectionStatus';
 import { useLists } from '../features/tasks/data';
 import { APP_ROUTES, SAMPLE_LISTS, activeNavTarget, mobileTabs, navByGroup, pageTitle } from '../shell/routes';
 import { ShellContext, type ShellApi } from '../shell/ShellContext';
@@ -49,6 +50,8 @@ export function AppShell() {
   const { pathname } = useLocation();
   const listRoute = useMatch('/lists/:listId');
   const [addOpen, setAddOpen] = useState(false);
+  // Set when a draft from another list is reopened; otherwise a new task goes to the list on screen.
+  const [draftList, setDraftList] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'warning' | 'error' } | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
@@ -61,7 +64,7 @@ export function AppShell() {
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 8000);
   }, []);
-  const api = useMemo<ShellApi>(() => ({ openAddTask: () => setAddOpen(true), notify }), [notify]);
+  const api = useMemo<ShellApi>(() => ({ openAddTask: () => { setDraftList(undefined); setAddOpen(true); }, notify }), [notify]);
   // On every route change: update the document title, close the mobile menu and move focus to the page heading.
   useEffect(() => {
     document.title = `${pageTitle(pathname)} · Plan Pal`;
@@ -113,6 +116,7 @@ export function AppShell() {
             <button type="button" className="pp-btn pp-btn--primary sh-add-head" onClick={api.openAddTask}><Icon name="plus" />Add task</button>
             <Link className="sh-avatar" to="/account" aria-label="Account">{session?.user.email?.slice(0, 2).toUpperCase() ?? '?'}</Link>
           </header>
+          <ConnectionStatus editing={addOpen} review={(list) => { setDraftList(list); setAddOpen(true); }} />
           <main id="main" ref={mainRef} tabIndex={-1} className="sh-main"><Outlet /></main>
           <button type="button" className="pp-btn pp-btn--primary sh-fab" onClick={api.openAddTask}><Icon name="plus" />Add task</button>
           <nav className="sh-bnav" aria-label="Primary">
@@ -130,7 +134,7 @@ export function AppShell() {
           {toast && <div className={`pp-toast pp-toast--${toast.tone}`}>{toast.message}<button type="button" className="pp-btn pp-btn--ghost" onClick={() => setToast(null)}>Dismiss</button></div>}
         </div>
         <Modal open={addOpen} title="Add task" variant="drawer" onClose={() => setAddOpen(false)}>
-          <TaskEditor listId={listRoute?.params.listId} close={() => setAddOpen(false)} />
+          <TaskEditor listId={draftList === undefined ? listRoute?.params.listId : draftList || undefined} close={() => setAddOpen(false)} />
         </Modal>
         <Modal open={menuOpen} title="Menu" variant="drawer" onClose={() => setMenuOpen(false)} shouldReturnFocus={() => !leftViaMenu.current}>
           <nav aria-label="All sections"><SideNav onNavigate={() => { leftViaMenu.current = true; setMenuOpen(false); }} /></nav>

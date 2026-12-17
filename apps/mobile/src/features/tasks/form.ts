@@ -2,6 +2,8 @@ export type Parsed<T> = { ok: true; value: T } | { ok: false; message: string };
 
 export const DURATION_MIN = 15;
 export const DURATION_MAX = 480;
+/** The contract's limit for a task title. */
+export const TITLE_MAX = 120;
 
 /** Empty means "no duration yet". Otherwise whole minutes within the contract range. */
 export function parseDuration(text: string): Parsed<number | null> {
@@ -18,6 +20,6 @@ export function parseDuration(text: string): Parsed<number | null> {
 export function parseTitle(text: string): Parsed<string> {
   const trimmed = text.trim();
   if (trimmed === '') return { ok: false, message: 'Give the task a title.' };
-  if (trimmed.length > 200) return { ok: false, message: 'Keep the title under 200 characters.' };
+  if ([...trimmed].length > TITLE_MAX) return { ok: false, message: `Keep the title to ${TITLE_MAX} characters or fewer.` };
   return { ok: true, value: trimmed };
 }

@@ -1,5 +1,7 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 
+import { connection, monitoredFetch, OfflineError, type ConnectionMonitor } from '../offline/connection';
+import type { OfflineStore } from '../offline/store';
 import { authRedirect, type IdentityConfig } from './config';
 import { AuthEvents } from './events';
 import { AccountCache, AccountSession, SessionExpiredError } from './session';
@@ -26,6 +28,28 @@ export type IdentitySnapshot = Readonly<{ status: IdentityStatus; session: Sessi
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
+const EXPIRED_NOTICE = 'Your session has expired. Please sign in again.';
+/** supabase-js refreshes a token this long before it expires. */
+const EXPIRY_MARGIN_MS = 90_000;
+/** How long a cold launch waits for an expired token to refresh before it opens the saved data. */
+export const OFFLINE_LAUNCH_MS = 5_000;
+/** How long one request waits for a token refresh. The refresh itself goes on in the background. */
+const REFRESH_WAIT_MS = 10_000;
+
+const timeLeft = (session: Session) => (session.expires_at ? session.expires_at * 1000 - Date.now() : Number.POSITIVE_INFINITY);
+
+/** The SDK could not reach the server, so the stored session is still the best knowledge. */
+const isConnectionFailure = (error: unknown) => error instanceof TypeError || (error instanceof Error && error.name === 'AuthRetryableFetchError');
+
+async function within<T>(work: Promise<T>, milliseconds: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([work, new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), milliseconds); })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const CODE = /^[A-Za-z0-9._~-]{8,512}$/;
 
 /**
@@ -47,7 +71,10 @@ export class NativeIdentity {
     private readonly auth: AuthApi,
     private readonly storage: SecureAuthStorage,
     private readonly config: IdentityConfig,
-    fetchImpl?: Fetch,
+    fetchImpl: Fetch = (input, init) => fetch(input, init),
+    /** The draft and saved lists kept for offline use (DC-039). */
+    readonly offline: OfflineStore | null = null,
+    private readonly monitor: ConnectionMonitor = connection,
   ) {
     this.account = new AccountSession(
       config.apiUrl,
@@ -55,15 +82,23 @@ export class NativeIdentity {
       () => undefined,
       // Any 401 from the API (expired, revoked, deleted account) ends the session on this device.
       () => {
-        this.#expiring = this.signOut('Your session has expired. Please sign in again.');
+        this.#expiring = this.signOut(EXPIRED_NOTICE);
       },
-      fetchImpl,
+      monitoredFetch(fetchImpl, monitor),
     );
-    auth.onAuthStateChange((event, session) => this.events.accept(event, session));
+    auth.onAuthStateChange((event, session) => {
+      // The SDK also reports "no session" when an expired token could not be refreshed because the
+      // device is offline. restore() decides what a launch without a fresh session means.
+      if (event === 'INITIAL_SESSION' && !session) return;
+      this.events.accept(event, session);
+    });
     this.events.subscribe((session, recovering) => {
       this.#recovering = Boolean(session && recovering);
       // A recovery session may only set a new password: it never reaches the API.
       this.account.accept(recovering ? null : session);
+      // Offline data belongs to one signed-in account. The end of that session, or another account, deletes it.
+      if (session && !recovering) this.offline?.open(session.user.id);
+      else if (this.offline?.scope) void this.offline.purge();
       // If the app is closed before the new password is saved, the next cold
       // launch must not treat the recovery session as a normal sign-in.
       if (session && recovering) void this.storage.setItem(this.storage.recoveryKey, '1');
@@ -104,7 +139,21 @@ export class NativeIdentity {
    * API then confirms the session is still active (not revoked or deleted).
    */
   async restore() {
-    const { data, error } = await this.auth.getSession();
+    const stored = await this.#storedSession();
+    const attempt = this.auth.getSession();
+    // Only an expired token needs the network here, and offline the SDK keeps trying for about 25 seconds.
+    const result = stored && timeLeft(stored) <= EXPIRY_MARGIN_MS ? await within(attempt, OFFLINE_LAUNCH_MS) : await attempt;
+    if (stored && (result === null || isConnectionFailure(result.error))) {
+      attempt.catch(() => undefined);
+      this.#ready = true;
+      this.monitor.lost();
+      // Not a sign-out: the server has not rejected anything. Saved data opens, and request() sends
+      // nothing until the token is fresh. A refresh that succeeds or is rejected later is an SDK event.
+      if (!this.events.session) this.events.accept('INITIAL_SESSION', stored);
+      else this.#publish(this.events.session, this.#recovering);
+      return;
+    }
+    const { data, error } = result ?? (await attempt);
     // The marker without a live recovery in this process means the app was
     // closed mid-recovery. A link handled during this launch is not stale.
     if (!error && data.session && !this.#recovering && (await this.storage.getItem(this.storage.recoveryKey))) {
@@ -117,6 +166,43 @@ export class NativeIdentity {
     if (session && session !== this.events.session) this.events.accept('INITIAL_SESSION', session);
     this.#publish(this.events.session, this.#recovering);
     if (this.#snapshot.status === 'signedIn') await this.verify();
+    // No session, and not because of the connection: nothing may stay on the device.
+    else if (this.#snapshot.status === 'signedOut' && !isConnectionFailure(error)) await this.offline?.purge();
+  }
+
+  /** The session saved on this device, also when its token has expired. Null while a password reset is unfinished. */
+  async #storedSession(): Promise<Session | null> {
+    try {
+      if (await this.storage.getItem(this.storage.recoveryKey)) return null;
+      const value = JSON.parse((await this.storage.getItem(this.storage.storageKey)) ?? 'null') as Partial<Session> | null;
+      return typeof value?.access_token === 'string' && typeof value.refresh_token === 'string' && typeof value.user?.id === 'string' ? (value as Session) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The only way screens reach the API. An expired token is refreshed first: sending it would get a
+   * 401, which ends the session and deletes the draft, although the person only lost the connection.
+   */
+  async request(path: string, init: RequestInit = {}): Promise<unknown> {
+    const session = this.events.session;
+    const left = session ? timeLeft(session) : Number.POSITIVE_INFINITY;
+    if (session && left <= EXPIRY_MARGIN_MS && !(left > 0 && !this.monitor.state.online)) {
+      if (!this.monitor.state.online) throw new OfflineError();
+      const result = await within(this.auth.getSession(), REFRESH_WAIT_MS);
+      const fresh = result?.data.session ?? null;
+      if (fresh && fresh.access_token !== this.events.session?.access_token) this.events.accept('TOKEN_REFRESHED', fresh);
+      if (!fresh && this.events.session === session && left <= 0) {
+        if (result && !isConnectionFailure(result.error)) {
+          await this.signOut(EXPIRED_NOTICE);
+          throw new SessionExpiredError();
+        }
+        this.monitor.lost();
+        throw new OfflineError();
+      }
+    }
+    return this.account.request(path, init);
   }
 
   /** Confirms the session with the API. 401 signs out; offline keeps the local session. */
@@ -140,7 +226,10 @@ export class NativeIdentity {
     if (this.#snapshot.status !== 'signedIn') return false;
     const { data, error } = await this.auth.getSession();
     // Offline refresh failure: keep the local session and do not send a stale token.
-    if (error) return false;
+    if (error) {
+      if (isConnectionFailure(error)) this.monitor.lost();
+      return false;
+    }
     if (data.session && data.session !== this.events.session) this.events.accept('TOKEN_REFRESHED', data.session);
     return this.#snapshot.status === 'signedIn' ? this.verify() : false;
   }
@@ -217,6 +306,7 @@ export class NativeIdentity {
     const attempt = ++this.#generation;
     this.events.signOut();
     this.account.signOut();
+    const purged = this.offline?.purge();
     this.#snapshot = { status: 'signedOut', session: null, notice };
     for (const listener of this.#listeners) listener(this.#snapshot);
     let confirmed = true;
@@ -228,6 +318,7 @@ export class NativeIdentity {
     }
     // Remove anything the SDK left behind unless a new sign-in already began.
     if (attempt === this.#generation) await this.storage.clear();
+    await purged;
     if (!confirmed && notice === null) {
       this.#notify('Signed out on this device. Server sign-out could not be confirmed. Please try again when connected.');
     }

@@ -36,7 +36,7 @@ export const responseExamples = {
 };
 export const requestExamples = {
   ProfilePatch: { expected_version: 1, timezone: 'Europe/Istanbul' },
-  TaskCreate: { title: 'Submit assignment' }, TaskQuery: { status: 'open', limit: 50 },
+  TaskCreate: { title: 'Submit assignment' }, TaskCreateRequest: { title: 'Submit assignment', idempotency_key: 'fixture-task-1' }, TaskQuery: { status: 'open', limit: 50 },
   TaskPatch: { expected_version: 2, notes: 'Updated notes' }, DeleteQuery: { expected_version: 1 },
   ClassifyRequest: { expected_version: 2 }, ClarifyRequest: { expected_version: 2, answers: [{ question_id: 'goal', answer: 'Pass course' }] },
   PriorityPatch: { expected_version: 2, important: true, urgent: false, important_lock: true, urgent_lock: true },
