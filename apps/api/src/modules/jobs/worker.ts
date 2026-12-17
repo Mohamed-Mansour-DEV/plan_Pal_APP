@@ -7,7 +7,10 @@
  *
  * A crash at any point leaves a lease that expires; the job is then retried.
  */
+import { randomUUID } from 'node:crypto';
 import type { DatabaseDependency } from '../../database.js';
+import { logError, logEvent } from '../../observability/log.js';
+import { runWithTrace } from '../../observability/trace.js';
 import type { AdapterResult, ClassifyInput } from '../classification/types.js';
 import { classifyTask } from '../classification/policy-service.js';
 import { createClassificationPorts, saveClassification } from '../domain/classifications.js';
@@ -65,7 +68,20 @@ async function begin(client: Client, deps: WorkerDeps, lease: Lease) {
   return true;
 }
 
-export async function runJob(deps: WorkerDeps, lease: Lease): Promise<JobOutcome> {
+/** Runs one leased job under the trace ID of the request that queued it. */
+export function runJob(deps: WorkerDeps, lease: Lease): Promise<JobOutcome> {
+  return runWithTrace(lease.trace_id ?? randomUUID(), async () => {
+    const started = performance.now();
+    const outcome = await execute(deps, lease);
+    logEvent('job', { job_id: lease.id, outcome, attempt: lease.attempt }, [
+      { name: 'JobsFinished', value: 1, unit: 'Count' },
+      { name: 'JobDuration', value: Math.round(performance.now() - started), unit: 'Milliseconds' },
+    ]);
+    return outcome;
+  });
+}
+
+async function execute(deps: WorkerDeps, lease: Lease): Promise<JobOutcome> {
   const tx = transactor(deps.database);
   const retry = (): Promise<JobOutcome> => tx(async (client) => {
     await holdLease(client, lease);
@@ -147,7 +163,7 @@ export async function runJob(deps: WorkerDeps, lease: Lease): Promise<JobOutcome
         await tx(async (client) => { await holdLease(client, lease); await cancelJob(client, lease.owner_id, lease.id); });
         return 'cancelled';
       }
-      if (!(error instanceof Retry)) process.stderr.write(`Classification job ${lease.id} failed unexpectedly.\n`);
+      if (!(error instanceof Retry)) logError('job_error', error, { job_id: lease.id });
       return await retry();
     } catch (after) {
       if (after instanceof LeaseLost) return 'superseded';

@@ -10,13 +10,16 @@ import { registerCommandExecution } from './modules/commands/apply.js';
 import { registerCommands, type CommandOptions } from './modules/commands/route.js';
 import { autoClassify, registerJobs, type ClassificationJobsOptions } from './modules/jobs/route.js';
 import Fastify from 'fastify';
+import { registerObservability } from './observability/http.js';
+import { TRACE_HEADER, traceIdFrom } from './observability/trace.js';
 import { registerIdentity } from './modules/identity/boundary.js';
 import type { IdentityVerifier } from './modules/identity/auth.js';
 import { type DatabaseDependency, unavailableDatabase } from './database.js';
 
 export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions } = {}) {
   const database = dependencies.database ?? unavailableDatabase;
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: false, genReqId: (request) => traceIdFrom(request.headers[TRACE_HEADER]) });
+  registerObservability(app); // first, so refused requests are traced too
   registerIdentity(app, dependencies.identity, dependencies.allowedOrigins ?? [], database);
   registerProfiles(app, database);
   registerAvailability(app, database);

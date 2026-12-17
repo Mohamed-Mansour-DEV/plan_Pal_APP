@@ -23,7 +23,7 @@ export { PROMPT_VERSION, SCHEMA_VERSION } from "./versions.js";
  * Reads OPENAI_API_KEY and CLASSIFIER_MODEL from the server environment.
  * There is deliberately no default model: the model is a configuration decision.
  */
-export function createAdapterFromEnv(env: NodeJS.ProcessEnv = process.env) {
+export function createAdapterFromEnv(env: NodeJS.ProcessEnv = process.env, fetchImpl?: typeof fetch) {
   const apiKey = env.OPENAI_API_KEY;
   const model = env.CLASSIFIER_MODEL;
   if (!apiKey) throw new Error("OPENAI_API_KEY is not set");
@@ -34,6 +34,6 @@ export function createAdapterFromEnv(env: NodeJS.ProcessEnv = process.env) {
     maxOutputTokens: Number(env.CLASSIFIER_MAX_OUTPUT_TOKENS ?? DEFAULT_LIMITS.maxOutputTokens),
     maxTaskChars: DEFAULT_LIMITS.maxTaskChars,
   };
-  const provider = createOpenAIProvider(new OpenAI({ apiKey }));
+  const provider = createOpenAIProvider(new OpenAI({ apiKey, ...(fetchImpl ? { fetch: fetchImpl } : {}) }));
   return (input: ClassifyInput): Promise<AdapterResult> => classifyEvidence(input, { provider, config });
 }

@@ -5,6 +5,7 @@
  * Lock order everywhere: user_profiles -> jobs -> tasks/classifications.
  */
 import type { Client } from '../domain/http.js';
+import { currentTraceId } from '../../observability/trace.js';
 
 export const KIND = 'classification';
 
@@ -74,8 +75,8 @@ export async function enqueueClassification(
   [owner, KIND, limits.total])).rows[0]!;
   if (counts.own >= limits.perOwner || counts.total >= limits.total) return { outcome: 'full' };
   const { rows } = await client.query<{ id: string }>(`
-    INSERT INTO jobs(owner_id, kind, state, task_id, source_version, context_version, max_attempts)
-    VALUES ($1,$2,'queued',$3,$4,$5,$6) RETURNING id`, [owner, KIND, taskId, sourceVersion, contextVersion, limits.maxAttempts]);
+    INSERT INTO jobs(owner_id, kind, state, task_id, source_version, context_version, max_attempts, trace_id)
+    VALUES ($1,$2,'queued',$3,$4,$5,$6,$7) RETURNING id`, [owner, KIND, taskId, sourceVersion, contextVersion, limits.maxAttempts, currentTraceId()]);
   await markPending(client, owner, taskId);
   return { outcome: 'queued', id: rows[0]!.id };
 }
@@ -92,7 +93,7 @@ export async function cancelJob(client: Client, owner: string, id: string) {
   if (taskId) await settlePending(client, owner, taskId, 'manual_required');
 }
 
-export type Lease = { id: string; owner_id: string; task_id: string; attempt: number; max_attempts: number; token: string };
+export type Lease = { id: string; owner_id: string; task_id: string; attempt: number; max_attempts: number; token: string; trace_id?: string | null };
 
 /** End a held job as failed (the dead-letter state: kept and visible, never retried). */
 export async function failJob(client: Client, lease: Lease, code: 'PROVIDER_UNAVAILABLE' | 'VALIDATION_ERROR' | 'INTERNAL_ERROR', message: string) {
@@ -164,7 +165,7 @@ export async function claimJob(client: Client, leaseMs: number, perOwnerRunning 
   const { rows } = await client.query<Lease>(`
     UPDATE jobs SET state='running', attempt=attempt+1, started_at=clock_timestamp(), lease_token=gen_random_uuid(),
       lease_expires_at=now() + make_interval(secs => $2), version=version+1, updated_at=now()
-    WHERE id=$1 RETURNING id, owner_id, task_id, attempt, max_attempts, lease_token AS token`, [next.id, leaseMs / 1000]);
+    WHERE id=$1 RETURNING id, owner_id, task_id, attempt, max_attempts, lease_token AS token, trace_id`, [next.id, leaseMs / 1000]);
   return rows[0]!;
 }
 

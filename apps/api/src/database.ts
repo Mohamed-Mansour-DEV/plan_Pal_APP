@@ -16,6 +16,7 @@ export function reportBackgroundDatabaseError(error: unknown) {
 export type DatabaseDependency = Readonly<{
   transaction?<T>(run: (client: pg.PoolClient) => Promise<T>): Promise<T>;
   ping(): Promise<void>;
+  poolStats?(): { total: number; idle: number; waiting: number };
   close(): Promise<void>;
   ownsResource?(identity: Identity, kind: OwnedResource, id: string): Promise<boolean>;
 }>;
@@ -52,6 +53,10 @@ export class PostgresDatabase implements DatabaseDependency {
 
   async ping() {
     await this.#pool.query('SELECT 1');
+  }
+
+  poolStats() {
+    return { total: this.#pool.totalCount, idle: this.#pool.idleCount, waiting: this.#pool.waitingCount };
   }
 
   async ownsResource(identity: Identity, kind: OwnedResource, id: string) {

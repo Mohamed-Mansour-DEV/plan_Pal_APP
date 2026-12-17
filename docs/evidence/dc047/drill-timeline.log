@@ -1,0 +1,13 @@
+2026-12-17T00:49:09.480Z baseline: healthy, no alarm
+2026-12-17T00:49:09.480Z break 1: the AI provider answers 429
+2026-12-17T00:49:10.554Z ALARM provider-429
+2026-12-17T00:49:14.558Z ALARM dead-letter
+2026-12-17T00:49:14.558Z break 2: kill the worker
+2026-12-17T00:52:13.769Z ALARM worker-silent
+2026-12-17T00:52:13.769Z break 3: cut the database
+2026-12-17T00:52:13.782Z ALARM synthetic-failure
+2026-12-17T00:52:13.786Z ALARM api-server-errors
+2026-12-17T00:52:13.786Z restore the database
+2026-12-17T00:52:13.792Z recovered: API is ready
+2026-12-17T00:52:13.794Z redaction: 111 log lines checked, none contains task text, key, provider message or connection string
+2026-12-17T00:52:13.794Z DRILL PASSED

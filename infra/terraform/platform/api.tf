@@ -51,6 +51,9 @@ locals {
     COMMANDS_ALLOWED_OWNERS       = var.commands_allowed_owners
     OPENAI_MODEL_ID               = var.openai_model_id
     OPENAI_TRANSCRIPTION_MODEL_ID = var.openai_transcription_model_id
+    CLASSIFICATION_ENABLED        = tostring(var.classification_enabled)
+    CLASSIFICATION_ALLOWED_OWNERS = var.classification_allowed_owners
+    PLANPAL_ENV                   = var.environment
   }
   database_secret = [{ name = "DATABASE_URL", valueFrom = aws_secretsmanager_secret.database_url.arn }]
 
@@ -73,6 +76,25 @@ locals {
       command     = ["node", "apps/api/dist/jobs/classification-refresh.js"]
       environment = { NODE_ENV = "production" }
       secrets     = local.database_secret
+      port        = null
+    }
+    worker = {
+      command = ["node", "apps/api/dist/jobs/classification-worker.js"]
+      environment = {
+        NODE_ENV                      = "production"
+        CLASSIFICATION_ENABLED        = tostring(var.classification_enabled)
+        CLASSIFICATION_ALLOWED_OWNERS = var.classification_allowed_owners
+        CLASSIFIER_MODEL              = var.classifier_model
+        PLANPAL_ENV                   = var.environment
+      }
+      secrets = concat(local.database_secret,
+      local.openai_needed ? [{ name = "OPENAI_API_KEY", valueFrom = aws_secretsmanager_secret.openai.arn }] : [])
+      port = null
+    }
+    synthetic = {
+      command     = ["node", "apps/api/dist/jobs/synthetic.js"]
+      environment = { NODE_ENV = "production", PLANPAL_ENV = var.environment, SYNTHETIC_BASE_URL = "http://${aws_lb.api.dns_name}" }
+      secrets     = []
       port        = null
     }
   }
@@ -202,7 +224,7 @@ resource "aws_iam_role_policy" "scheduler" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      { Effect = "Allow", Action = "ecs:RunTask", Resource = "${aws_ecs_task_definition.app["maintenance"].arn_without_revision}:*" },
+      { Effect = "Allow", Action = "ecs:RunTask", Resource = [for name in ["maintenance", "synthetic"] : "${aws_ecs_task_definition.app[name].arn_without_revision}:*"] },
       { Effect = "Allow", Action = "iam:PassRole", Resource = [aws_iam_role.execution.arn, aws_iam_role.task.arn] },
     ]
   })

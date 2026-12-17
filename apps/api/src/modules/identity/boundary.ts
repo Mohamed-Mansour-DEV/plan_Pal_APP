@@ -24,7 +24,8 @@ export function registerIdentity(app: FastifyInstance, verifier: IdentityVerifie
   void app.register(cors, {
     origin: [...allowedOrigins], credentials: false,
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key', 'X-Request-Id'], // DC-047 tracing
+    exposedHeaders: ['X-Request-Id'],
     strictPreflight: true,
   });
   // Root hook covers future domain handlers as well as unknown private routes.
