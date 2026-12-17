@@ -15,13 +15,18 @@ export const missing = () => new DomainError(404, 'NOT_FOUND', 'Resource not fou
 export const stale = () => new DomainError(409, 'VERSION_CONFLICT', 'Resource version has changed.');
 export const invalid = () => new DomainError(422, 'VALIDATION_ERROR', 'Invalid request.');
 
-const validator = createValidator(Ajv2020, formats) as {
+export const validator = createValidator(Ajv2020, formats) as {
+  validate(schema: string, value: unknown, context: { timezone: string }): { valid: boolean };
   request(operation: string, input: unknown, context?: { timezone: string }): { valid: boolean };
   response(operation: string, status: number, output: unknown): { valid: boolean };
 };
 
+/** Contract checks for handlers that cannot use route(), such as DC-040's public deletion paths. */
+export const validRequest = (operation: string, input: unknown) => validator.request(operation, input).valid;
+export const validResponse = (operation: string, status: number, output: unknown) => validator.response(operation, status, output).valid;
+
 const dateFields = new Set(['created_at','updated_at','completed_at','due_at','archived_at','classified_at','start_at','end_at']);
-function normalizeDates(value: unknown): unknown {
+export function normalizeDates(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(normalizeDates);
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).map(([key, item]) =>
@@ -55,8 +60,16 @@ export function route(app: FastifyInstance, db: DatabaseDependency,
   } });
 }
 
+/**
+ * Create the owner's profile row if it is missing. DC-031: the insert is attempted only when no
+ * row exists. A plain INSERT ... ON CONFLICT DO NOTHING fires the BEFORE INSERT timezone trigger
+ * (a pg_timezone_names scan, about 230 ms on the release test machine) on every request, even
+ * though the row already exists. ON CONFLICT still covers two first requests racing.
+ */
+export const ENSURE_PROFILE = 'INSERT INTO user_profiles(owner_id) SELECT $1 WHERE NOT EXISTS (SELECT 1 FROM user_profiles WHERE owner_id=$1) ON CONFLICT DO NOTHING';
+
 export async function lockProfile(client: Client, owner: string) {
-  await client.query('INSERT INTO user_profiles(owner_id) VALUES ($1) ON CONFLICT DO NOTHING', [owner]);
+  await client.query(ENSURE_PROFILE, [owner]);
   const { rows } = await client.query<{ version: string; context_version: string; schedule_version: string }>(
     'SELECT version, context_version, schedule_version FROM user_profiles WHERE owner_id=$1 FOR UPDATE', [owner]);
   return rows[0]!;

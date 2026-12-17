@@ -102,12 +102,30 @@ export function fakeApi(validTokens: Set<string>) {
     calls.push({ url, authorization });
     const token = authorization?.replace(/^Bearer /, '') ?? '';
     if (!validTokens.has(token)) return new Response(JSON.stringify({ error: { code: 'UNAUTHENTICATED', message: 'Sign in to continue.' } }), { status: 401 });
+    if (url.endsWith('/api/v1/account/deletion')) {
+      // DC-040 stand-in: the proof must be a fresh sign-in of the same owner; success revokes every token.
+      const body = JSON.parse(String(init?.body)) as { reauthentication_token?: string; idempotency_key?: string };
+      if (body.reauthentication_token !== `reauth-${token.replace(/^token-/, '')}` || !body.idempotency_key) {
+        return new Response(JSON.stringify({ error: { code: 'UNAUTHENTICATED', message: 'Sign in again to delete your account.' } }), { status: 401 });
+      }
+      validTokens.clear();
+      return new Response(JSON.stringify({ receipt_id: '30000000-0000-4000-8000-000000000001', state: 'completed', requested_at: '2026-12-16T10:00:00.000Z', completed_at: '2026-12-16T10:00:01.000Z' }), { status: 202 });
+    }
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
   });
   return { calls, fetchImpl };
 }
 
 /** A full adapter over the fakes, for screen and navigation tests. */
+/** DC-040 stand-in for a fresh password sign-in: returns a proof token for the matching account. */
+export function fakeReauthenticate(auth: FakeAuth) {
+  return jest.fn(async (email: string, password: string) => {
+    const account = auth.accounts.get(email);
+    if (!account || account.password !== password) throw new Error('Invalid login credentials');
+    return `reauth-${account.ownerId}`;
+  });
+}
+
 export function createTestIdentity(options: { stored?: Session | null; valid?: string[]; linkDomain?: string | null } = {}) {
   // Imported lazily so jest.mock factories can call this helper.
   const { NativeIdentity } = jest.requireActual<typeof import('../identity')>('../identity');
@@ -123,6 +141,7 @@ export function createTestIdentity(options: { stored?: Session | null; valid?: s
     createSecureAuthStorage(store),
     { ...config, linkDomain: options.linkDomain === undefined ? config.linkDomain : options.linkDomain },
     api.fetchImpl,
+    fakeReauthenticate(auth),
   );
   return { identity, auth, store, api };
 }
