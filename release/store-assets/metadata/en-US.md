@@ -15,7 +15,7 @@ owner actions, see `../README.md`).
 | Name | 30 | Plan Pal |
 | Subtitle | 30 | Plan your day by priority |
 | Promotional text | 170 | Sort tasks into four clear groups, see what matters today, and confirm every change before it is saved. |
-| Keywords | 100 | planner,tasks,priority,matrix,today,schedule,to-do,focus,organize,daily |
+| Keywords | 100 | tasks,priority,matrix,today,schedule,focus,organize,daily |
 
 ### Description (limit 4000)
 
@@ -36,11 +36,13 @@ shows you the proposed change and nothing is saved until you confirm it. If a
 suggestion is out of date, you are asked to start again instead of saving a
 wrong change.
 
-Your data stays yours. You can ask for your data to be exported or your account
-to be deleted from within the app or from the support page.
+AI command suggestions are used only after you give consent, and you review
+every suggestion before it is saved.
 
-Plan Pal is a plain, fast planner with system fonts, light and dark appearance,
-and support for larger text sizes.
+You can delete your account from Settings.
+
+Plan Pal is a plain planner with light and dark appearance and support for
+larger text sizes.
 
 Support: see the support link on this page.
 Privacy: see the privacy policy link on this page.
