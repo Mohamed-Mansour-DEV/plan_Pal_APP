@@ -57,7 +57,8 @@
     "test:mobile": "npm test --prefix apps/mobile",
     "export:mobile": "npm run export:check --prefix apps/mobile",
     "verify:mobile:native": "npm run verify:native --prefix apps/mobile",
-    "test:classification:db":"node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.classification-db.config.ts"
+    "test:classification:db":"node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.classification-db.config.ts",
+    "verify:security":"node scripts/verify-security.mjs"
   },
   "dependencies": {
     "pg": "8.23.1"
