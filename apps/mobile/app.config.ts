@@ -16,8 +16,116 @@ function optionalEnv(name: string): string | undefined {
   return value ? value : undefined;
 }
 
+/**
+ * Identity configuration (DC-036). The Supabase project, the API origin and the
+ * verified link domain are owner-controlled. The publishable key is public by
+ * design; never put a service-role key here. Missing values leave sign-in
+ * unavailable instead of pointing the app at a guessed project.
+ */
+const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+function linkDomain(): string | undefined {
+  const domain = optionalEnv('PLAN_PAL_LINK_DOMAIN')?.toLowerCase();
+  if (domain && !HOST.test(domain)) throw new Error('PLAN_PAL_LINK_DOMAIN must be a bare host name, such as app.example.com.');
+  return domain;
+}
+
+function identityExtra(domain: string | undefined) {
+  const supabaseUrl = optionalEnv('PLAN_PAL_SUPABASE_URL');
+  const supabaseKey = optionalEnv('PLAN_PAL_SUPABASE_PUBLISHABLE_KEY');
+  const apiUrl = optionalEnv('PLAN_PAL_API_URL');
+  if (!supabaseUrl && !supabaseKey && !apiUrl && !domain) return undefined;
+  return { supabaseUrl: supabaseUrl ?? null, supabaseKey: supabaseKey ?? null, apiUrl: apiUrl ?? null, linkDomain: domain ?? null };
+}
+
+/**
+ * DC-041 iOS privacy manifest (written to PrivacyInfo.xcprivacy by prebuild).
+ *
+ * Required-reason APIs: the union of the reasons declared by the native SDKs this app links
+ * (React Native, expo-constants, expo-file-system, expo-system-ui, react-native-worklets), so the
+ * declarations survive static linking. Collected data: only what this build sends. It signs in
+ * with email and password (Supabase Auth) and calls the Plan Pal API with the account's user ID;
+ * the password is a credential, not a collected data type. No tracking, no tracking domains, no
+ * analytics, advertising or crash SDK. Native voice, tasks and AI features are not in this build:
+ * when they ship, add their data types here and in docs/architecture/sdk-privacy-inventory.md.
+ */
+export const IOS_PRIVACY_MANIFEST = {
+  NSPrivacyTracking: false,
+  NSPrivacyTrackingDomains: [] as string[],
+  NSPrivacyAccessedAPITypes: [
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1', '0A2A.1', '3B52.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace', NSPrivacyAccessedAPITypeReasons: ['E174.1', '85F4.1'] },
+    { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime', NSPrivacyAccessedAPITypeReasons: ['35F9.1'] },
+  ],
+  NSPrivacyCollectedDataTypes: [
+    {
+      NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeEmailAddress',
+      NSPrivacyCollectedDataTypeLinked: true,
+      NSPrivacyCollectedDataTypeTracking: false,
+      NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+    },
+    {
+      NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeUserID',
+      NSPrivacyCollectedDataTypeLinked: true,
+      NSPrivacyCollectedDataTypeTracking: false,
+      NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+    },
+  ],
+};
+
+/**
+ * DC-041 Android permission audit. The prebuild template and expo-file-system add these, but no
+ * screen uses an overlay, vibration or shared storage, so they are removed from the merged manifest.
+ * INTERNET stays (API and sign-in). RECORD_AUDIO is not requested: the microphone is a separate,
+ * runtime permission that arrives only with native voice capture.
+ */
+export const ANDROID_BLOCKED_PERMISSIONS = [
+  'android.permission.SYSTEM_ALERT_WINDOW',
+  'android.permission.VIBRATE',
+  'android.permission.READ_EXTERNAL_STORAGE',
+  'android.permission.WRITE_EXTERNAL_STORAGE',
+];
+
+/**
+ * DC-042 release guard. Preview and production builds are signed with the owner's credentials and
+ * must carry the owner's store identifiers, never the development defaults above. The values come
+ * from the EAS environment for the profile (see docs/runbooks/mobile-release-builds.md). The commit
+ * that EAS built is embedded so a binary can be traced back to source.
+ */
+export const RELEASE_VARIANTS = ['preview', 'production'] as const;
+export type ReleaseVariant = (typeof RELEASE_VARIANTS)[number];
+const IOS_BUNDLE_ID = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+const ANDROID_PACKAGE = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
+
+export function releaseSettings(): { variant: ReleaseVariant; commit: string | null } | undefined {
+  const variant = optionalEnv('APP_VARIANT');
+  if (!variant || variant === 'development') return undefined;
+  if (!(RELEASE_VARIANTS as readonly string[]).includes(variant)) {
+    throw new Error(`APP_VARIANT must be development, preview or production, not "${variant}".`);
+  }
+  const required = ['PLAN_PAL_IOS_BUNDLE_ID', 'PLAN_PAL_ANDROID_PACKAGE', 'PLAN_PAL_EAS_PROJECT_ID'];
+  const missing = required.filter((name) => !optionalEnv(name));
+  if (missing.length) {
+    throw new Error(`A ${variant} build needs the owner's ${missing.join(', ')}. Set them in the EAS environment for this profile.`);
+  }
+  const ios = optionalEnv('PLAN_PAL_IOS_BUNDLE_ID') as string;
+  const android = optionalEnv('PLAN_PAL_ANDROID_PACKAGE') as string;
+  if (ios === DEV_IOS_BUNDLE_ID || android === DEV_ANDROID_PACKAGE) {
+    throw new Error(`A ${variant} build cannot use the development identifier ${DEV_IOS_BUNDLE_ID}.`);
+  }
+  if (!IOS_BUNDLE_ID.test(ios)) throw new Error('PLAN_PAL_IOS_BUNDLE_ID must be a reverse-DNS bundle ID, such as com.example.planpal.');
+  if (!ANDROID_PACKAGE.test(android)) throw new Error('PLAN_PAL_ANDROID_PACKAGE must be a Java package name, such as com.example.planpal.');
+  const commit = optionalEnv('EAS_BUILD_GIT_COMMIT_HASH') ?? optionalEnv('PLAN_PAL_GIT_COMMIT') ?? null;
+  if (commit && !/^[0-9a-f]{40}$/.test(commit)) throw new Error('The build commit must be a full 40-character git hash.');
+  return { variant: variant as ReleaseVariant, commit };
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => {
+  const release = releaseSettings();
   const easProjectId = optionalEnv('PLAN_PAL_EAS_PROJECT_ID');
+  const domain = linkDomain();
+  const identity = identityExtra(domain);
   return {
     ...config,
     name: 'Plan Pal',
@@ -33,15 +141,38 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       bundleIdentifier: optionalEnv('PLAN_PAL_IOS_BUNDLE_ID') ?? DEV_IOS_BUNDLE_ID,
       buildNumber: '1',
       supportsTablet: true,
+      // Universal links need the owner's apple-app-site-association on this domain.
+      ...(domain ? { associatedDomains: [`applinks:${domain}`] } : {}),
+      privacyManifests: IOS_PRIVACY_MANIFEST,
     },
     android: {
       package: optionalEnv('PLAN_PAL_ANDROID_PACKAGE') ?? DEV_ANDROID_PACKAGE,
       versionCode: 1,
       softwareKeyboardLayoutMode: 'resize',
       predictiveBackGestureEnabled: false,
+      blockedPermissions: ANDROID_BLOCKED_PERMISSIONS,
+      // Verified App Links need the owner's assetlinks.json on this domain.
+      ...(domain
+        ? {
+            intentFilters: [
+              {
+                action: 'VIEW',
+                autoVerify: true,
+                // Same paths as LINK_PATHS in src/features/identity/config.ts.
+                data: [
+                  { scheme: 'https', host: domain, path: '/auth/recovery' },
+                  { scheme: 'https', host: domain, path: '/sign-in' },
+                ],
+                category: ['BROWSABLE', 'DEFAULT'],
+              },
+            ],
+          }
+        : {}),
     },
     plugins: [
       'expo-router',
+      // Keychain/Keystore items are excluded from Android auto backup.
+      ['expo-secure-store', { configureAndroidBackup: true }],
       [
         'expo-audio',
         {
@@ -54,6 +185,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ],
     ],
     experiments: { typedRoutes: false },
-    extra: easProjectId ? { eas: { projectId: easProjectId } } : {},
+    extra: {
+      ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
+      ...(identity ? { identity } : {}),
+      ...(release ? { release } : {}),
+    },
   };
 };

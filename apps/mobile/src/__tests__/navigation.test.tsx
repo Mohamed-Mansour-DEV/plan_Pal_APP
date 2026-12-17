@@ -7,8 +7,20 @@ import MatrixScreen from '../../app/(tabs)/matrix';
 import PlanScreen from '../../app/(tabs)/plan';
 import TasksScreen from '../../app/(tabs)/tasks';
 import RootLayout from '../../app/_layout';
+import RecoveryScreen from '../../app/auth/recovery';
 import SettingsScreen from '../../app/settings';
+import SignInScreen from '../../app/sign-in';
 import NewTaskScreen from '../../app/task/new';
+import type { NativeIdentity } from '../features/identity/identity';
+import { createTestIdentity, OWNER_A, session } from '../features/identity/__tests__/fakes';
+
+// DC-036: app screens need a session. These navigation tests start signed in
+// through the real adapter, with Supabase mocked at its boundary.
+let mockIdentity: NativeIdentity | null = null;
+jest.mock('../features/identity/runtime', () => ({ getIdentity: () => mockIdentity }));
+beforeEach(() => {
+  mockIdentity = createTestIdentity({ stored: session(OWNER_A) }).identity;
+});
 
 const routes = {
   _layout: RootLayout,
@@ -19,6 +31,8 @@ const routes = {
   '(tabs)/plan': PlanScreen,
   'task/new': NewTaskScreen,
   settings: SettingsScreen,
+  'sign-in': SignInScreen,
+  'auth/recovery': RecoveryScreen,
 };
 
 const androidOnly = Platform.OS === 'android' ? it : it.skip;

@@ -1,0 +1,13 @@
+
+> plan-pal@0.0.0 test:profile:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.profile-db.config.ts
+
+
+ RUN  v5.1.0 <repo>
+
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  19:31:24
+   Duration  12.03s (tests 94%, import 5%, transform 1%)
+

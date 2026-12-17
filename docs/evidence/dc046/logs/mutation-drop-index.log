@@ -1,0 +1,79 @@
+
+ RUN  v5.1.0 <repo>
+
+ ❯ tests/scale-db/query-plans.test.mjs (5 tests | 3 failed) 4067ms
+   × migration 007 created every owner-first and retention index 11ms
+   × every owner-facing query reaches its rows through an index condition, never a table or whole-index scan 82ms
+   × the rows examined for one owner do not grow when the rest of the table grows 25x (no global scan per login) 1757ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/scale-db/query-plans.test.mjs > migration 007 created every owner-first and retention index
+AssertionError: classifications_owner_task: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/scale-db/query-plans.test.mjs:39:43
+     37|   for (const expected of ['classifications_owner_task', 'classificatio…
+     38|     'plan_proposals_expiry', 'command_drafts_expiry', 'execution_recor…
+     39|     expect(names.has(expected), expected).toBe(true);
+       |                                           ^
+     40|   }
+     41| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/scale-db/query-plans.test.mjs > every owner-facing query reaches its rows through an index condition, never a table or whole-index scan
+AssertionError: expected [ …(2) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "GET /tasks?quadrant=Q1 first page: whole-index scan classifications_pkey :: SELECT to_jsonb(item) AS value, item.created_at::text AS cursor_time FROM ( SELECT t.*, COALESCE(c.state,'manual_required') AS classificatio",
++   "POST /plans (plan proposal): whole-index scan classifications_pkey :: SELECT task_id, quadrant FROM classifications WHERE owner_id=$1 AND state='classified' AND quadrant IS NOT NULL AND ( (NOT stale AND context",
++ ]
+
+ ❯ tests/scale-db/query-plans.test.mjs:55:20
+     53|     }
+     54|   }
+     55|   expect(failures).toEqual([]);
+       |                    ^
+     56| });
+     57|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/scale-db/query-plans.test.mjs > the rows examined for one owner do not grow when the rest of the table grows 25x (no global scan per login)
+AssertionError: expected [ …(2) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "GET /tasks first page (login list load):classifications",
++   "GET /tasks first page (login list load):classifications",
++ ]
+
+ ❯ tests/scale-db/query-plans.test.mjs:93:21
+     91|   expect(after).toBeGreaterThan(n * 20);
+     92|   const grown = await examine();
+     93|   expect(grown.seq).toEqual([]);
+       |                     ^
+     94|   // A global scan would examine ~37,000 rows; owner-first access exam…
+     95|   for (const table of ['tasks', 'classifications']) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+   Start at  12:03:08
+   Duration  4.78s (tests 87%, import 9%, transform 3%)
+

@@ -1,0 +1,5 @@
+
+> @plan-pal/mobile@0.1.0 deps:check
+> expo install --check
+
+Dependencies are up to date

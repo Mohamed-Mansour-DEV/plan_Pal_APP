@@ -1,8 +1,31 @@
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { ConfigurationError } from '../../config.js';
 
 export type Identity = Readonly<{ ownerId: string; sessionId: string }>;
 export interface IdentityVerifier { verify(token: string): Promise<Identity> }
+/**
+ * DC-036: account deletion must end every session of the account, on every
+ * device. Call with the deleting request's own verified token before erasing
+ * data; a failure means sessions may survive, so the caller must not finish.
+ */
+export interface SessionRevoker { revokeAllSessions(token: string): Promise<void> }
+/**
+ * DC-040: destructive requests need proof of a recent primary sign-in, not just
+ * a refreshed token. The token must pass verify() and carry an `amr` entry for
+ * password, OTP or magic-link sign-in no older than REAUTHENTICATION_MAX_AGE_SECONDS.
+ */
+export interface Reauthenticator { verifyReauthentication(token: string): Promise<Identity> }
+export const REAUTHENTICATION_MAX_AGE_SECONDS = 300;
+export function recentPrimarySignIn(claims: Record<string, unknown>, nowSeconds = Date.now() / 1000) {
+  const amr = Array.isArray(claims.amr) ? claims.amr as unknown[] : [];
+  return amr.some(entry => {
+    if (!entry || typeof entry !== 'object') return false;
+    const { method, timestamp } = entry as { method?: unknown; timestamp?: unknown };
+    return typeof method === 'string' && ['password', 'otp', 'magiclink'].includes(method) &&
+      typeof timestamp === 'number' && Number.isFinite(timestamp) &&
+      timestamp <= nowSeconds + 60 && nowSeconds - timestamp <= REAUTHENTICATION_MAX_AGE_SECONDS;
+  });
+}
 export class IdentityError extends Error {
   constructor(readonly unavailable = false) { super('Identity verification failed.'); }
 }
@@ -18,7 +41,7 @@ export function identityConfig(env: NodeJS.ProcessEnv) {
   } catch { throw new ConfigurationError(['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY']); }
 }
 
-export class SupabaseIdentity implements IdentityVerifier {
+export class SupabaseIdentity implements IdentityVerifier, SessionRevoker, Reauthenticator {
   readonly #key: JWTVerifyGetKey;
   constructor(private readonly config: { url: string; key: string }) {
     this.#key = createRemoteJWKSet(new URL(`${config.url}/auth/v1/.well-known/jwks.json`), { timeoutDuration: 3000 });
@@ -55,5 +78,26 @@ export class SupabaseIdentity implements IdentityVerifier {
       if (await active.json() !== true) throw new IdentityError();
       return Object.freeze({ ownerId, sessionId });
     } catch (error) { throw error instanceof IdentityError ? error : new IdentityError(true); }
+  }
+  async verifyReauthentication(token: string): Promise<Identity> {
+    const identity = await this.verify(token);
+    // verify() has checked the signature, so the decoded claims are trusted.
+    if (!recentPrimarySignIn(decodeJwt(token))) throw new IdentityError();
+    return identity;
+  }
+  async revokeAllSessions(token: string): Promise<void> {
+    // Supabase's global sign-out deletes every auth.sessions row of the token's
+    // user. planpal_session_active() then rejects all their unexpired JWTs, so
+    // other phones and browsers get 401 on their next API call and clear local data.
+    let response: Response;
+    try {
+      response = await fetch(`${this.config.url}/auth/v1/logout?scope=global`, {
+        method: 'POST', headers: { apikey: this.config.key, Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(3000), redirect: 'error',
+      });
+    } catch { throw new IdentityError(true); }
+    // 401/403/404 mean this token's session is already gone, which does not
+    // prove the account's other sessions are: fail closed like any outage.
+    if (response.status !== 204 && response.status !== 200) throw new IdentityError(response.status !== 401 && response.status !== 403 && response.status !== 404);
   }
 }

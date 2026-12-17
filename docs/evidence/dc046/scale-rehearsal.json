@@ -1,0 +1,92 @@
+{
+  "ticket": "DC-046",
+  "measuredAt": "2026-12-17T09:00:13.732Z",
+  "moves": [
+    {
+      "tier": "whale",
+      "rows": 284188,
+      "perTable": {
+        "user_profiles": 1,
+        "profile_goals": 2,
+        "profile_responsibilities": 0,
+        "task_lists": 1,
+        "tasks": 100000,
+        "classifications": 100000,
+        "classification_inputs": 6087,
+        "classification_history": 72707,
+        "classification_history_archive": 0,
+        "availability": 120,
+        "schedule_blocks": 3000,
+        "plan_proposals": 200,
+        "command_drafts": 30,
+        "execution_records": 40,
+        "consents": 0,
+        "jobs": 2000
+      },
+      "copyAndVerifySeconds": 13.06,
+      "purgeSeconds": 3.12,
+      "verified": true,
+      "foreignOwnersUntouched": true,
+      "routedTo": "target"
+    },
+    {
+      "tier": "hot",
+      "rows": 14664,
+      "perTable": {
+        "user_profiles": 1,
+        "profile_goals": 2,
+        "profile_responsibilities": 0,
+        "task_lists": 1,
+        "tasks": 5000,
+        "classifications": 5000,
+        "classification_inputs": 304,
+        "classification_history": 3646,
+        "classification_history_archive": 0,
+        "availability": 120,
+        "schedule_blocks": 300,
+        "plan_proposals": 20,
+        "command_drafts": 30,
+        "execution_records": 40,
+        "consents": 0,
+        "jobs": 200
+      },
+      "copyAndVerifySeconds": 0.88,
+      "purgeSeconds": 0.14,
+      "verified": true,
+      "foreignOwnersUntouched": true,
+      "routedTo": "target"
+    }
+  ],
+  "retention": {
+    "historyOlderThanWindowBefore": 1205131,
+    "archive": {
+      "moved": 20000,
+      "deleted": 0,
+      "batches": 20,
+      "truncated": true,
+      "seconds": 7.17,
+      "secondsPerBatch": 0.359
+    },
+    "purge": {
+      "planProposals": {
+        "moved": 0,
+        "deleted": 20000,
+        "batches": 20,
+        "truncated": true
+      },
+      "commandDrafts": {
+        "moved": 0,
+        "deleted": 20000,
+        "batches": 20,
+        "truncated": true
+      },
+      "executionRecords": {
+        "moved": 0,
+        "deleted": 20000,
+        "batches": 20,
+        "truncated": true
+      },
+      "seconds": 0.41
+    }
+  }
+}

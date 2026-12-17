@@ -1,0 +1,720 @@
+{
+ "ticket": "DC-034 (SCRUM-39)",
+ "generatedFrom": {
+  "repository": "Project-SENG/plan_Pal_APP",
+  "main": "72649c3f780318987f7bfe26b0c772560512fdd8",
+  "baselineRefs": "docs/evidence/dc033/baseline-refs.txt",
+  "jiraSnapshot": "docs/evidence/dc033/jira-snapshot.json (2026-12-16T22:55+03:00)"
+ },
+ "states": {
+  "engineeringReady": false,
+  "storeSubmitted": false,
+  "storeApproved": false,
+  "publiclyLive": false
+ },
+ "releaseCandidate": {
+  "backend": null,
+  "web": null,
+  "ios": null,
+  "android": null,
+  "reason": "No release commit or tag exists (DC-031 I-01) and no signed build exists (DC-042 not started)."
+ },
+ "buildArtifacts": [],
+ "mobile": {
+  "project": "apps/mobile",
+  "appVersion": "0.1.0",
+  "expo": "58.1.3",
+  "reactNative": "0.88.2",
+  "runtimeVersionPolicy": "fingerprint",
+  "identifiers": "development defaults; real bundle ID, package name and EAS project come from PLAN_PAL_* variables set by the owner",
+  "latestNativeBranches": {
+   "foundation": "39e1887d5e2ed907c177c76a7d2df812a91129ed",
+   "identity": "cc10925b02cde38893c797283531d8b077a6c735",
+   "parity": "38169cd731e802845959b16ec5bd8fca53a6b022",
+   "audio": "09ce25c9596a2c175aa321be92011b92a92ba52e",
+   "erasure": "b488424962da7d9335c4b9a4f6532e8c96512397",
+   "consent": "6b43289cf6c851446c24691518d6b4cf6404f260"
+  }
+ },
+ "backend": {
+  "apiContract": {
+   "path": "docs/architecture/api.yaml",
+   "ref": "main",
+   "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+   "role": "DC-002 contract, 35 operations",
+   "bytes": 126021,
+   "sha256": "85d3eae189fd3e5c9bfe13d890cf01d0b17946144141d3c4a272ca2a385ae2f8"
+  },
+  "contractsPackageVersion": "0.1.0",
+  "migrations": [
+   {
+    "path": "db/migrations/001_dc001_baseline.sql",
+    "ref": "main",
+    "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+    "role": "migration on main",
+    "bytes": 208,
+    "sha256": "dd4522e5bf0afaa3adf50bbe2799f294b7648b153995f490eed25845820479a7"
+   },
+   {
+    "path": "db/migrations/002_dc002_contract_baseline.sql",
+    "ref": "main",
+    "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+    "role": "migration on main",
+    "bytes": 13749,
+    "sha256": "9ec983b37cbb2ee76068c6de6c47cf7fa782b0775cb1056660a4809e0bab3f8e"
+   },
+   {
+    "path": "db/migrations/003_dc011_classification_lifecycle.sql",
+    "ref": "main",
+    "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+    "role": "migration on main",
+    "bytes": 2236,
+    "sha256": "4abb3eaa99f05aa715060b1e9dfd6541e203f39f8e6a12e39ead5073db0fea53"
+   },
+   {
+    "path": "db/migrations/004_dc040_account_erasure.sql",
+    "ref": "arda-dc-040",
+    "commit": "b488424962da7d9335c4b9a4f6532e8c96512397",
+    "role": "migration on open branch (DC-040)",
+    "bytes": 4473,
+    "sha256": "0036e290a9f0a91efdcc0ace723ebd480660ce2386b531a3d3b511c6b9b58743"
+   }
+  ]
+ },
+ "operatorScripts": [
+  {
+   "path": "infra/scripts/backup.sh",
+   "ref": "main",
+   "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+   "role": "DC-030 staging and recovery",
+   "bytes": 1123,
+   "sha256": "9d1ae591c168ca9ffa0d4df18e31ce098e98d63b174d6436fbfa5d6098d0e87b"
+  },
+  {
+   "path": "infra/scripts/restore-verify.sh",
+   "ref": "main",
+   "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+   "role": "DC-030 staging and recovery",
+   "bytes": 1319,
+   "sha256": "20bf40053fd1958cc905be3eb3d1eaab649ca83e48c4a336ececb177091ca06e"
+  },
+  {
+   "path": "infra/scripts/smoke.sh",
+   "ref": "main",
+   "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+   "role": "DC-030 staging and recovery",
+   "bytes": 548,
+   "sha256": "ba76ad2a018d7d49be4508179dcdac302997918674efb532681c46cd94c9eb4d"
+  },
+  {
+   "path": "infra/scripts/fingerprint.sql",
+   "ref": "main",
+   "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+   "role": "DC-030 staging and recovery",
+   "bytes": 533,
+   "sha256": "c832b71cde35bb13b7bacc30c30ea6bc055aac7cb5cbd023667e438c8fe00d73"
+  },
+  {
+   "path": "infra/Caddyfile",
+   "ref": "main",
+   "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+   "role": "DC-030 staging and recovery",
+   "bytes": 206,
+   "sha256": "395fa47e74b08d0a13d8122366011ff64fea3cad37813690672c23edadadfba9"
+  },
+  {
+   "path": "infra/staging.env.example",
+   "ref": "main",
+   "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+   "role": "DC-030 staging and recovery",
+   "bytes": 529,
+   "sha256": "33fbe6a48b1d69436fa2053675160d7030fd19436a8418e47f0b25bf5ba81f8e"
+  },
+  {
+   "path": "compose.staging.yaml",
+   "ref": "main",
+   "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+   "role": "DC-030 staging and recovery",
+   "bytes": 2838,
+   "sha256": "4c97828a32ce357f43b6a2c22966216aee9a506ddb9f22394a25ec74d1b89cb4"
+  },
+  {
+   "path": "Dockerfile",
+   "ref": "main",
+   "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+   "role": "DC-030 staging and recovery",
+   "bytes": 550,
+   "sha256": "6404320eaa24de749ca869bb88ad54afb1bbaf6aa376d7f29b7fe491a5b661bd"
+  },
+  {
+   "path": "docs/runbooks/staging.md",
+   "ref": "main",
+   "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+   "role": "DC-030 staging and recovery",
+   "bytes": 3732,
+   "sha256": "014d1cc1cfea882d21c7ff92a2b2251330989fbecfe2b6e3704d9ee1e19d0c1c"
+  },
+  {
+   "path": "infra/supabase/dc003-session-check.sql",
+   "ref": "main",
+   "commit": "72649c3f780318987f7bfe26b0c772560512fdd8",
+   "role": "DC-030 staging and recovery",
+   "bytes": 749,
+   "sha256": "b7fabd578c85c21ff4bf49bb8631da044b68eeb91f8b65190d14676e1779a4db"
+  },
+  {
+   "path": "docs/runbooks/privacy-and-provider-limits.md",
+   "ref": "arda-dc-031",
+   "commit": "9840839d338bfa05f189baf49748adaf2006c47a",
+   "role": "DC-031 runbook (open branch)",
+   "bytes": 10380,
+   "sha256": "ee8589c0fb20e5e4c8a322e9046d9b8c5affa20e721bee8bf395367044a3f6ee"
+  }
+ ],
+ "specifications": {
+  "note": "SHA-256 as recorded in docs/architecture/source-review.md on 3 Nov 2026. The files are not in the repository; the owner confirms they are still current.",
+  "files": [
+   {
+    "name": "Plan-Pal-Execution-Blueprint-2.md",
+    "sha256": "2eb0820bd5bf9472ad8996ce47bf0f988debe9232de8ccffdb186a267493e08e"
+   },
+   {
+    "name": "Plan-Pal-Product-Backlog-2.md",
+    "sha256": "9bd6dfc6498d93ea31c842a0c6fca99df2c8e81147fa4ec0fe37493db4cbdf7a"
+   },
+   {
+    "name": "Plan-Pal-Engineering-Contents-and-Task-Index-1.md",
+    "sha256": "613abb95c7f94c3c654412cca013d091da906a3dd26ff82660094e2d7292e561"
+   },
+   {
+    "name": "Plan-Pal-Visual-Identity-and-Interface-Specification-2.md",
+    "sha256": "a8acf92f260d2ac9a5dbce09f9cd72069e67914e5d59cc2976067262d6fbf768"
+   }
+  ]
+ },
+ "storeEvidence": [
+  {
+   "path": "docs/architecture/sdk-privacy-inventory.md",
+   "ref": "arda-dc-041",
+   "commit": "6b43289cf6c851446c24691518d6b4cf6404f260",
+   "role": "SDK and data inventory, store privacy answers (DC-041)",
+   "bytes": 8760,
+   "sha256": "3b050c9ed4aafd82b5597ad62c6089956e2feebf75d1c098fc867e3769b24975"
+  },
+  {
+   "path": "docs/architecture/account-erasure.md",
+   "ref": "arda-dc-040",
+   "commit": "b488424962da7d9335c4b9a4f6532e8c96512397",
+   "role": "deletion paths and retention map (DC-040)",
+   "bytes": 10297,
+   "sha256": "e318b114c19d10159f9234d81d26be75b268f1623726e2f264f75aaf52a4a126"
+  },
+  {
+   "path": "docs/evidence/dc035/device-smoke.md",
+   "ref": "arda-dc-035",
+   "commit": "39e1887d5e2ed907c177c76a7d2df812a91129ed",
+   "role": "device checklist, NOT RUN",
+   "bytes": 1069,
+   "sha256": "5fc3472a8dd567ee5c16298c370e9e7eabd236025f0fb045098757d354a0f8de"
+  },
+  {
+   "path": "docs/evidence/dc038/device-report.md",
+   "ref": "c-dc-038",
+   "commit": "09ce25c9596a2c175aa321be92011b92a92ba52e",
+   "role": "device checklist, NOT RUN",
+   "bytes": 1284,
+   "sha256": "1e6e106662aaa3ba105e7a3c23a1295e4fcf5574c2e9d5aa1140d5e01bc00e5a"
+  }
+ ],
+ "dependencies": {
+  "DC-030": {
+   "jira": {
+    "key": "SCRUM-35",
+    "status": "Backlog",
+    "statusCategory": "Done",
+    "owner": "C",
+    "reviewer": "B",
+    "estimateHours": 10
+   },
+   "repository": "main",
+   "branch": null,
+   "tip": "72649c3f780318987f7bfe26b0c772560512fdd8",
+   "prs": [
+    36
+   ]
+  },
+  "DC-031": {
+   "jira": {
+    "key": "SCRUM-36",
+    "status": "ready",
+    "statusCategory": "In Progress",
+    "owner": "B",
+    "reviewer": "A",
+    "estimateHours": 10
+   },
+   "repository": "open",
+   "branch": "arda-dc-031",
+   "tip": "9840839d338bfa05f189baf49748adaf2006c47a",
+   "prs": [
+    44
+   ]
+  },
+  "DC-032": {
+   "jira": {
+    "key": "SCRUM-37",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "A",
+    "reviewer": "C",
+    "estimateHours": 8
+   },
+   "repository": "open",
+   "branch": "ahmet-dc-032",
+   "tip": "a3138a77bf71d56f8d409c7704f3ae41292a533c",
+   "prs": []
+  },
+  "DC-033": {
+   "jira": {
+    "key": "SCRUM-38",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "C",
+    "reviewer": "B",
+    "estimateHours": 10
+   },
+   "repository": "open",
+   "branch": "c-dc-033",
+   "tip": null,
+   "prs": [],
+   "note": "local branch, not yet pushed at snapshot time"
+  },
+  "DC-035": {
+   "jira": {
+    "key": "SCRUM-89",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "A",
+    "reviewer": "C",
+    "estimateHours": 16
+   },
+   "repository": "open",
+   "branch": "arda-dc-035",
+   "tip": "39e1887d5e2ed907c177c76a7d2df812a91129ed",
+   "prs": []
+  },
+  "DC-036": {
+   "jira": {
+    "key": "SCRUM-70",
+    "status": "ready",
+    "statusCategory": "In Progress",
+    "owner": "B",
+    "reviewer": "A",
+    "estimateHours": 14
+   },
+   "repository": "open",
+   "branch": "arda-dc-036",
+   "tip": "cc10925b02cde38893c797283531d8b077a6c735",
+   "prs": [
+    40
+   ]
+  },
+  "DC-037": {
+   "jira": {
+    "key": "SCRUM-71",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "A",
+    "reviewer": "C",
+    "estimateHours": 32
+   },
+   "repository": "open",
+   "branch": "m-dc-037",
+   "tip": "38169cd731e802845959b16ec5bd8fca53a6b022",
+   "prs": []
+  },
+  "DC-038": {
+   "jira": {
+    "key": "SCRUM-72",
+    "status": "Backlog",
+    "statusCategory": "Done",
+    "owner": "C",
+    "reviewer": "B",
+    "estimateHours": 16
+   },
+   "repository": "open",
+   "branch": "c-dc-038",
+   "tip": "09ce25c9596a2c175aa321be92011b92a92ba52e",
+   "prs": [
+    46
+   ]
+  },
+  "DC-039": {
+   "jira": {
+    "key": "SCRUM-73",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "A",
+    "reviewer": "C",
+    "estimateHours": 12
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-040": {
+   "jira": {
+    "key": "SCRUM-74",
+    "status": "ready",
+    "statusCategory": "In Progress",
+    "owner": "B",
+    "reviewer": "A",
+    "estimateHours": 20
+   },
+   "repository": "open",
+   "branch": "arda-dc-040",
+   "tip": "b488424962da7d9335c4b9a4f6532e8c96512397",
+   "prs": [
+    47
+   ]
+  },
+  "DC-041": {
+   "jira": {
+    "key": "SCRUM-75",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "B",
+    "reviewer": "A",
+    "estimateHours": 16
+   },
+   "repository": "open",
+   "branch": "arda-dc-041",
+   "tip": "6b43289cf6c851446c24691518d6b4cf6404f260",
+   "prs": [
+    48
+   ]
+  },
+  "DC-042": {
+   "jira": {
+    "key": "SCRUM-76",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "C",
+    "reviewer": "B",
+    "estimateHours": 16
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-043": {
+   "jira": {
+    "key": "SCRUM-77",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "A",
+    "reviewer": "C",
+    "estimateHours": 14
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-044": {
+   "jira": {
+    "key": "SCRUM-78",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "C",
+    "reviewer": "B",
+    "estimateHours": 24
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-045": {
+   "jira": {
+    "key": "SCRUM-79",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "C",
+    "reviewer": "B",
+    "estimateHours": 20
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-046": {
+   "jira": {
+    "key": "SCRUM-80",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "B",
+    "reviewer": "A",
+    "estimateHours": 24
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-047": {
+   "jira": {
+    "key": "SCRUM-81",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "C",
+    "reviewer": "B",
+    "estimateHours": 16
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-048": {
+   "jira": {
+    "key": "SCRUM-82",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "B",
+    "reviewer": "A",
+    "estimateHours": 14
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-049": {
+   "jira": {
+    "key": "SCRUM-83",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "C",
+    "reviewer": "B",
+    "estimateHours": 24
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-050": {
+   "jira": {
+    "key": "SCRUM-84",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "B",
+    "reviewer": "A",
+    "estimateHours": 20
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-051": {
+   "jira": {
+    "key": "SCRUM-85",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "B",
+    "reviewer": "A",
+    "estimateHours": 14
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-052": {
+   "jira": {
+    "key": "SCRUM-86",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "B",
+    "reviewer": "A",
+    "estimateHours": 18
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-053": {
+   "jira": {
+    "key": "SCRUM-87",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "A",
+    "reviewer": "C",
+    "estimateHours": 20
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-054": {
+   "jira": {
+    "key": "SCRUM-88",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "C",
+    "reviewer": "B",
+    "estimateHours": 10
+   },
+   "repository": "not started",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-055": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-056": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-057": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-058": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-059": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-060": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-061": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-062": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-063": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-064": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-065": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-066": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-067": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-068": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-069": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-070": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-071": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-072": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-073": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  },
+  "DC-074": {
+   "jira": null,
+   "repository": "not in Jira",
+   "branch": null,
+   "tip": null,
+   "prs": []
+  }
+ }
+}

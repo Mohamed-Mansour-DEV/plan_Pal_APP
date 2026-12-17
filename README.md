@@ -91,3 +91,6 @@ Follow the supplied Execution Blueprint Sections 3–8 and its latest appended r
 ## DC-002 contract package
 
 The contracts workspace adds the source-backed JSON Schemas/OpenAPI, synthetic fixtures, migration 002 and acceptance checks. Run npm run contracts:check and npm run test:contracts. With a loopback test DATABASE_URL configured, npm run test:contracts:db creates and removes its own isolated database through the shared runner. npm run verify:contracts verifies a fresh Git checkout and saves evidence. See docs/evidence/dc002/handoff.md for scope and reviewer acceptance. No product endpoint is implemented by this contract ticket.
+
+## DC-046 large-data access
+Owner-first indexes (migration 007), pool bounds, owner routing, retention (`npm run jobs:retention`) and an owner move rehearsal. Run `npm run test:scale:db` (loopback `DATABASE_URL`) and `npm run measure:dc046` (about 2.8M tasks, takes about an hour). Design: docs/architecture/dc046-data-access.md; runbook: docs/runbooks/data-growth-and-migration.md; evidence: docs/evidence/dc046/handoff.md. No target-scale claim is made.

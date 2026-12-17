@@ -1,0 +1,27 @@
+
+> plan-pal@0.0.0 test:mobile
+> npm test --prefix apps/mobile --verbose
+
+npm verbose cli C:\Program Files\nodejs\node.exe C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js
+npm info using npm@11.19.0
+npm info using node@v24.21.0
+npm verbose title npm test
+npm verbose argv "test" "--prefix" "apps/mobile" "--loglevel" "verbose"
+npm verbose logfile logs-max:10 dir:<home>\AppData\Local\npm-cache\_logs\2026-12-16T16_35_08_397Z-
+npm verbose logfile <home>\AppData\Local\npm-cache\_logs\2026-12-16T16_35_08_397Z-debug-0.log
+
+> @plan-pal/mobile@0.1.0 test
+> jest --ci
+
+
+Test Suites: 16 passed, 16 total
+Tests:       3 skipped, 121 passed, 124 total
+Snapshots:   0 total
+Time:        11.134 s, estimated 55 s
+Ran all test suites in 2 projects.
+npm verbose cwd <repo>
+npm verbose os Windows_NT 10.0.26300
+npm verbose node v24.21.0
+npm verbose npm  v11.19.0
+npm verbose exit 0
+npm info ok

@@ -1,0 +1,32 @@
+
+> plan-pal@0.0.0 pretest
+> npm run build --workspace @plan-pal/api
+
+
+> @plan-pal/api@0.0.0 prebuild
+> npm run build --workspace @plan-pal/domain
+
+
+> @plan-pal/domain@0.1.0 build
+> tsc --project tsconfig.json
+
+
+> @plan-pal/api@0.0.0 build
+> tsc --project tsconfig.json
+
+
+> plan-pal@0.0.0 test
+> vitest run
+
+
+ RUN  v5.1.0 <repo>
+
+
+ Test Files  41 passed | 1 skipped (42)
+      Tests  751 passed | 3 skipped (754)
+   Start at  17:31:39
+   Duration  31.80s (tests 72%, import 24%, transform 3%, worker 1%)
+
+    Isolate  42 workers spawned · ~139ms startup each (spawn + environment, per file)
+             at least ~5.71s faster with isolate: false — reuses workers across files instead of one per file
+
