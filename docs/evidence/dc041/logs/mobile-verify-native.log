@@ -1,0 +1,38 @@
+
+> plan-pal@0.0.0 verify:mobile:native
+> npm run verify:native --prefix apps/mobile
+
+
+> @plan-pal/mobile@0.1.0 verify:native
+> node scripts/verify-native-build.mjs
+
+{
+  "platforms": [
+    "android"
+  ],
+  "skipped": [
+    "ios: expo prebuild generates the iOS project only on macOS or Linux"
+  ],
+  "fingerprint": {
+    "before": "17cb9120dd841fa6aeb7daaf8cc58654779eefce",
+    "after": "17cb9120dd841fa6aeb7daaf8cc58654779eefce",
+    "match": true
+  },
+  "prebuild": {
+    "first": {
+      "android": {
+        "files": 36,
+        "sha256": "82be6cedb98fba5fc13754ae03c0678e8e13d31a8cdf131f6ea31f486ba881ac"
+      }
+    },
+    "second": {
+      "android": {
+        "files": 36,
+        "sha256": "82be6cedb98fba5fc13754ae03c0678e8e13d31a8cdf131f6ea31f486ba881ac"
+      }
+    },
+    "match": true,
+    "differing": []
+  },
+  "leftGeneratedProjects": false
+}

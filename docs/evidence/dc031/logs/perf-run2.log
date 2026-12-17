@@ -1,0 +1,10 @@
+
+> plan-pal@0.0.0 test:e2e
+> node scripts/run-e2e.mjs release-performance-live --workers=1
+
+
+Running 1 test using 1 worker
+
+  ok 1 [chromium] › tests\e2e\release-performance-live.spec.ts:36:1 › DC-031 performance sample: 100 tasks, API p95 and local UI interactions (8.8s)
+
+  1 passed (10.0s)

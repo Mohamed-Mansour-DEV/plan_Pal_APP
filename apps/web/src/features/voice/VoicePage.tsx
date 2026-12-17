@@ -6,6 +6,7 @@ import { useShell } from '../../shell/ShellContext';
 import { useIdentity } from '../identity/IdentityContext';
 import { CAPTURE_MESSAGES, formatSeconds, MAX_SECONDS, type CaptureProblem } from './audio';
 import { checkAvailability, transcribe, uploadFailure, type Availability, type UploadFailure } from './api';
+import { AiConsentPanel } from '../consent/AiConsentPanel';
 import { browserCaptureProblem, CaptureCancelled, CaptureError, VoiceRecorder } from './recorder';
 import './voice.css';
 
@@ -76,6 +77,7 @@ function VoiceCapture() {
       const failure = uploadFailure(error);
       if (!failure.retry) recording.current = null;
       if (failure.kind === 'paid') setAvailability('paid');
+      if (failure.kind === 'consent') setAvailability('consent');
       setStep({ kind: 'failed', failure });
     } finally {
       if (inFlight.current === controller) inFlight.current = null;
@@ -164,7 +166,7 @@ function VoiceCapture() {
   const typing = <button type="button" className="pp-btn" onClick={openAddTask}>Add task by typing</button>;
 
   const panel = (recorder: ReactNode) => <Page>
-    <CommandPanel text={text} setText={setText} spoken={step.kind === 'text'}
+    <CommandPanel text={text} setText={setText} spoken={step.kind === 'text'} onConsentGranted={probe}
       focusInput={step.kind === 'capture_problem'} reset={() => { setLimitReached(false); setStep({ kind: 'idle' }); }}
       recorder={recorder} extras={step.kind === 'text' && <>
         <button type="button" className="pp-btn" disabled={!text.trim()} onClick={() => void copy()}>Copy text</button>
@@ -183,6 +185,10 @@ function VoiceCapture() {
         </EmptyState>
       </>
     );
+  }
+  if (availability === 'consent') {
+    // DC-041: the disclosure comes before the first recording is sent; the microphone is not requested here.
+    return panel(<><AiConsentPanel headingLevel={3} onChange={allowed => { if (allowed) probe(); }} />{typing}</>);
   }
   if (availability === 'off') {
     return panel(<><EmptyState title="Voice capture is not available right now" text="Nothing was recorded. You can add tasks by typing.">{typing}</EmptyState></>);

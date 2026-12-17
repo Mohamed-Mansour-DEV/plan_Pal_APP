@@ -2,17 +2,34 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { IdentityProvider, useIdentity } from '../src/features/identity/IdentityProvider';
 import { useTheme } from '../src/theme/useTheme';
 
 /**
  * Root native stack. Tabs sit at the root; task entry and settings are pushed
  * on top so the platform back gesture, Android hardware back and the header
  * back button all return to the previous screen.
+ *
+ * DC-036: account screens are reachable only with a verified session. A
+ * recovery session reaches only the new-password screen.
  */
 export default function RootLayout() {
-  const theme = useTheme();
   return (
     <SafeAreaProvider>
+      <IdentityProvider>
+        <RootStack />
+      </IdentityProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function RootStack() {
+  const theme = useTheme();
+  const { status } = useIdentity().snapshot;
+  const signedIn = status === 'signedIn';
+  const signedOut = status === 'signedOut' || status === 'unconfigured' || status === 'loading';
+  return (
+    <>
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -23,10 +40,16 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: theme.color.canvas },
         }}
       >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Home' }} />
-        <Stack.Screen name="task/new" options={{ title: 'New task', presentation: 'modal' }} />
-        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Home' }} />
+          <Stack.Screen name="task/new" options={{ title: 'New task', presentation: 'modal' }} />
+          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={signedOut}>
+          <Stack.Screen name="sign-in" options={{ headerShown: false, title: 'Sign in' }} />
+        </Stack.Protected>
+        <Stack.Screen name="auth/recovery" options={{ title: 'Reset password' }} />
       </Stack>
-    </SafeAreaProvider>
+    </>
   );
 }

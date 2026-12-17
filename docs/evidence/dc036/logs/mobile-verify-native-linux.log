@@ -1,0 +1,51 @@
+tree: git archive of 8d1a2734fe0b4d697fe42596ae481b775742d396 (apps/mobile, docs/design/tokens.json)
+v24.24.0
+11.21.3
+== verify-native-build (iOS + Android) ==
+{
+  "platforms": [
+    "android",
+    "ios"
+  ],
+  "skipped": [],
+  "fingerprint": {
+    "before": "04af12673c55b783a232bbcbd99c97bfe9dbef8c",
+    "after": "04af12673c55b783a232bbcbd99c97bfe9dbef8c",
+    "match": true
+  },
+  "prebuild": {
+    "first": {
+      "android": {
+        "files": 36,
+        "sha256": "32cf3e552201e97d63cd001872fc8c3789a906580d5ac8e4544ecbd4e39314cd"
+      },
+      "ios": {
+        "files": 18,
+        "sha256": "ae44322881ed570333d5c883835e5889b9112aa841f47b4e839bca11c53ba867"
+      }
+    },
+    "second": {
+      "android": {
+        "files": 36,
+        "sha256": "32cf3e552201e97d63cd001872fc8c3789a906580d5ac8e4544ecbd4e39314cd"
+      },
+      "ios": {
+        "files": 18,
+        "sha256": "ae44322881ed570333d5c883835e5889b9112aa841f47b4e839bca11c53ba867"
+      }
+    },
+    "match": true,
+    "differing": []
+  },
+  "leftGeneratedProjects": false
+}
+== verified-link prebuild check with a synthetic domain ==
+android autoVerify filter:
+1
+android:host="links.example.test" android:path="/auth/recovery"
+android:host="links.example.test" android:path="/sign-in"
+ios entitlements:
+applinks:links.example.test
+android backup rules for secure store:
+dataExtractionRules="@xml/secure_store_data_extraction_rules"
+fullBackupContent="@xml/secure_store_backup_rules"

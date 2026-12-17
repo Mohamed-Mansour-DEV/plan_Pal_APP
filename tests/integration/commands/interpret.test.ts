@@ -16,6 +16,9 @@ import { PostgresDatabase } from '../../../apps/api/src/database.js';
 import type { InterpreterOutcome, InterpreterProvider, InterpreterRequest } from '../../../apps/api/src/modules/commands/provider.js';
 import { FIXTURES, FOREIGN_TASK_ID, NOW, SCHEDULE_VERSION, TASKS, TIMEZONE, interpretation } from '../../fixtures/commands/intent-fixtures.js';
 
+// DC-041: these tests cover other rules, so the owner has AI-sharing consent (consent itself: tests/foundation/consent.test.ts, tests/consent-db).
+const CONSENTED = { allowsAiSharing: async () => true };
+
 const OWNER = '30000000-0000-4000-8000-0000000000aa';
 const OTHER = '30000000-0000-4000-8000-0000000000bb';
 const NEWCOMER = '30000000-0000-4000-8000-0000000000cc';
@@ -46,6 +49,7 @@ const database = new PostgresDatabase(databaseUrl());
 const provider = new FakeInterpreter();
 const app = createApp({
   database,
+  consent: CONSENTED,
   identity: { async verify(token) { const ownerId = tokens[token]; if (!ownerId) throw new Error('bad token'); return { ownerId, sessionId: `${token}-session` }; } },
   commands: { provider, model: 'test-model', allowedOwners: new Set([OWNER, OTHER, NEWCOMER]), now: () => NOW, perMinute: 10_000 }, // many fixtures from one owner at a frozen clock; the limit itself is tested in commands-route.test.ts
 });

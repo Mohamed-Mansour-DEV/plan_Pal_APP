@@ -28,7 +28,14 @@ test.beforeAll(async () => {
     OPENAI_BASE_URL: `http://127.0.0.1:${(provider.address() as AddressInfo).port}/v1`,
     OPENAI_MODEL_ID: 'fixture', OPENAI_TRANSCRIPTION_MODEL_ID: 'gpt-transcribe', OPENAI_API_KEY: 'local-fixture',
   }) });
+  await grantAiConsent(stack);
 });
+/** DC-041: voice and commands start only after the owner agrees to AI processing; agree through the real endpoint. */
+async function grantAiConsent(live: LiveStack) {
+  const consent = await live.call<{ version: number }>('GET', '/consents');
+  await live.call('PATCH', '/consents', { expected_version: consent.version, ai_sharing: true, document_version: 'ai-sharing-2026-12-v1' });
+}
+
 test.afterAll(async () => {
   await stack?.stop();
   await new Promise((resolve) => (provider ? provider.close(resolve) : resolve(undefined)));

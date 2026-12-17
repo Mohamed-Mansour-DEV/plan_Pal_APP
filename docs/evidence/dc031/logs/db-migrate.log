@@ -1,0 +1,9 @@
+
+> plan-pal@0.0.0 db:migrate
+> node --env-file-if-exists=.env scripts/db/migrate.mjs
+
+.env not found. Continuing without it.
+Already applied 001_dc001_baseline.sql.
+Already applied 002_dc002_contract_baseline.sql.
+Already applied 003_dc011_classification_lifecycle.sql.
+Database migrations completed.

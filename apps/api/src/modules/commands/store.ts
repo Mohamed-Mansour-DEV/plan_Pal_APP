@@ -6,6 +6,7 @@
 import type pg from 'pg';
 import type { OwnedTask } from './resolve.js';
 import type { DraftCore } from './resolve.js';
+import { ENSURE_PROFILE } from '../domain/http.js';
 
 const MAX_TASKS = 2000;
 const iso = (value: Date | string | null) => (value === null ? null : new Date(value).toISOString());
@@ -45,7 +46,7 @@ export interface StoredDraft {
 
 /** Insert the draft (10-minute TTL from the DC-002 column default). The profile row is created if missing, as other routes do. */
 export async function insertDraft(client: pg.PoolClient, owner: string, core: DraftCore): Promise<StoredDraft> {
-  await client.query('INSERT INTO user_profiles(owner_id) VALUES ($1) ON CONFLICT DO NOTHING', [owner]);
+  await client.query(ENSURE_PROFILE, [owner]);
   const { rows } = await client.query<{ id: string; owner_id: string; version: string; intent: DraftCore['intent']; payload: DraftCore['payload'];
     candidates: DraftCore['candidates']; clarification_questions: DraftCore['clarification_questions']; expires_at: Date }>(
     `INSERT INTO command_drafts (owner_id, intent, payload, candidates, clarification_questions)

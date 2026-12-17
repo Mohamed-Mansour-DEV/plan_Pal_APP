@@ -1,0 +1,6 @@
+# DC-031 local rehearsal only: host ports 8080/8443 instead of 80/443.
+services:
+  web:
+    ports: !override
+      - "8080:80"
+      - "8443:443"

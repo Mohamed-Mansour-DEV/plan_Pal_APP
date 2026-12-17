@@ -108,5 +108,6 @@ describe('security guards', () => {
       expect(text, file).not.toMatch(/console\.|\.log\.(info|debug|warn|error|trace)|localStorage|sessionStorage|indexedDB|caches\.|writeFile|createWriteStream|INSERT INTO/);
     }
     expect(readFileSync(path.join(root, 'apps/api/src/app.ts'), 'utf8')).toMatch(/Fastify\(\{ logger: false\b/);
+    expect(readFileSync(path.join(root, 'apps/api/src/app.ts'), 'utf8')).toMatch(/Fastify\(\{ logger: false[ ,]/);
   });
 });

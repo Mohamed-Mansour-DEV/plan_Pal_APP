@@ -3,6 +3,7 @@ locals {
   # A secret that must be recreated in a rehearsal cannot stay in the 30-day recovery window.
   recovery_days = var.deletion_protection ? 30 : 0
   openai_needed = var.transcription_enabled || var.commands_enabled || var.classification_enabled
+  openai_needed = var.transcription_enabled || var.commands_enabled
 }
 
 resource "aws_secretsmanager_secret" "db_login" {

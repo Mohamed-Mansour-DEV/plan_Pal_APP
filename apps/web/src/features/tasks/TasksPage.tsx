@@ -187,7 +187,8 @@ export function TasksPage({ listId, today = false }: { listId?: string | undefin
           <Link to="/matrix">Needs clarification ({summary.clarification.length})</Link>
           <Link to="/schedule">Open schedule</Link>
         </div>
-        {!tasks.data.length && <p>{filtered ? 'No matching tasks. Try changing the filters.' : 'No tasks yet. Add a task to get started.'}</p>}
+        {!tasks.data.length && (filtered ? <p>No matching tasks. Try changing the filters.</p> :
+          <p>No tasks yet. Add a task to get started. <Link to="/help#getting-started">See how planning works</Link></p>)}
         {today ? <>
           <section><h2>Scheduled today ({summary.scheduled.length})</h2>
             {summary.scheduled.map(row)}

@@ -32,6 +32,8 @@
     "test:intentional-failure": "vitest run --config vitest.failure-proof.config.ts",
     "db:migrate": "node --env-file-if-exists=.env scripts/db/migrate.mjs",
     "db:seed": "node --env-file-if-exists=.env scripts/db/seed.mjs",
+    "db:erasure:export": "node --env-file-if-exists=.env scripts/db/erasure-log.mjs export",
+    "db:erasure:replay": "node --env-file-if-exists=.env scripts/db/erasure-log.mjs replay",
     "prejobs:classification:refresh": "npm run build --workspace @plan-pal/domain",
     "prejobs:classification:worker": "npm run build --workspace @plan-pal/domain",
     "jobs:classification:worker": "node --env-file-if-exists=.env --import tsx apps/api/src/jobs/classification-worker.ts",
@@ -39,6 +41,8 @@
     "ops:drill": "node --env-file-if-exists=.env --import tsx scripts/ops/drill.mjs",
     "test:jobs:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.jobs-db.config.ts",
     "jobs:classification:refresh": "node --env-file-if-exists=.env --import tsx apps/api/src/jobs/classification-refresh.ts",
+    "prejobs:account:erasure": "npm run build --workspace @plan-pal/domain",
+    "jobs:account:erasure": "node --env-file-if-exists=.env --import tsx apps/api/src/jobs/account-erasure.ts",
     "verify:models": "node --env-file-if-exists=.env scripts/verify-models.mjs",
     "verify:dc001": "node scripts/verify-part-a.mjs",
     "verify:part-a": "node scripts/verify-part-a.mjs",
@@ -56,13 +60,19 @@
     "test:apply:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.apply-db.config.ts",
     "test:commands:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.commands-db.config.ts",
     "test:planner-race:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.planner-race-db.config.ts",
+    "test:deletion:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.deletion-db.config.ts",
     "test:schedule:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.schedule-db.config.ts",
     "mobile:install": "npm ci --prefix apps/mobile --no-fund",
     "typecheck:mobile": "npm run typecheck --prefix apps/mobile",
     "test:mobile": "npm test --prefix apps/mobile",
     "export:mobile": "npm run export:check --prefix apps/mobile",
     "verify:mobile:native": "npm run verify:native --prefix apps/mobile",
-    "test:classification:db":"node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.classification-db.config.ts"
+    "test:classification:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.classification-db.config.ts",
+    "pretest:security:db": "npm run build --workspace @plan-pal/api",
+    "test:security:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.security-db.config.ts",
+    "security:scan": "node scripts/security/scan-secrets.mjs",
+    "pretest:consent:db": "npm run build --workspace @plan-pal/api",
+    "test:consent:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.consent-db.config.ts"
   },
   "dependencies": {
     "pg": "8.23.1"

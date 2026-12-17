@@ -12,7 +12,7 @@
    | Commands enabled | 503 |
    | Owner funded | 429 `QUOTA_EXHAUSTED`; Free gets this before any read or provider call |
    | `CommandInterpret` body (1–2000 characters) | 422 |
-   | One interpretation in flight per owner, and at most `COMMANDS_PER_MINUTE` (10) per owner per rolling minute | 429 `RATE_LIMITED` (invalid or refused requests don't count) |
+   | One interpretation in flight per owner, and at most `COMMANDS_PER_MINUTE` (10) per owner per rolling minute and (DC-029) `COMMANDS_PER_DAY` (500) per rolling 24 h | 429 `RATE_LIMITED` (invalid or refused requests don't count; the rolling limits send `Retry-After`) |
 
 2. **Snapshot.** A read-only, repeatable-read transaction loads:
    - the profile time zone and `schedule_version`;
@@ -20,7 +20,7 @@
 
    That's all the command may refer to.
 3. **Interpreter.** This uses the OpenAI Responses API with a **strict JSON schema** (`intent-schema.ts`):
-   - `store: false`, **no tools**, a 20 s timeout and no retries.
+   - `store: false`, **no tools**, a 20 s timeout. DC-029: one retry, only after a dropped connection or a 502/503/504, only inside the same 20 s (see `docs/runbooks/privacy-and-provider-limits.md`).
    - The instructions (`prompt.ts`, version **`dc021-intent-2`**) contain only the rules. **No date, time or time zone is given to the model**, so it has nothing to count from.
    - The user's text is passed separately, as data.
    - The model returns only: an intent, the user's words for the target task, field values, **the user's date and time words copied as said** ("tomorrow at 5pm", "by Friday"), plan options, and anything it finds unclear (`ambiguities`). **It never computes a date and is never given task ids.**
@@ -64,7 +64,7 @@
 |---|---|
 | Provider and endpoint | OpenAI Responses API (`OPENAI_MODEL_ID`), called from the API server only with the server-side key |
 | What is sent | The command text the person typed or spoke and the prompt version's fixed instructions (`instructions: buildInstructions()`, `input: text` in `route.ts`). **No** time zone, date or reference time, task ids, task titles, notes, account id or email. |
-| Output | Strict JSON schema only; no tools; no retries; 20 s timeout |
+| Output | Strict JSON schema only; no tools; 20 s timeout; DC-029: at most one retry of a dropped connection or 502/503/504 inside the same 20 s (the text may then reach the provider twice; `store: false` either way) |
 | Plan Pal storage | The resulting **draft** (`command_drafts`, 10-minute expiry, owner-scoped). The command text itself is not stored or logged. |
 | Provider storage setting | `store: false`, so no Responses application state is kept |
 | OpenAI retention (published) | OpenAI's "Your data" page (developers.openai.com/api/docs/guides/your-data, read 2026-12-15): API data is not used for training; `/v1/responses` keeps abuse-monitoring logs for up to 30 days by default (none with Zero Data Retention or Modified Abuse Monitoring, which need OpenAI's approval). Re-check before release. |
@@ -88,6 +88,6 @@
 - **Commands are English only** (Section 3 baseline).
 - **Draft editing and confirmation are DC-022; the command panel is DC-023.**
 - **No in-product disclosure yet** for typed commands: it belongs to the DC-023 panel and the DC-041 consent step (see Provider processing).
-- **No AI-consent check yet.** DC-002 says a request without consent gets 422; the consent records arrive with DC-041. Until then the endpoint is off by default and allowlisted. When DC-041 lands, its check goes right after the allowlist check.
+- **AI consent (DC-041).** Right after the allowlist check, an owner without a current AI-sharing grant gets `422 CONSENT_REQUIRED` before the body is checked or anything is sent. If the grant is revoked while the interpreter runs, the output is discarded and no draft is saved. See [ai-consent.md](ai-consent.md).
 - **The provider schema has not been tried against the live API** (no funded key). It uses only the keywords DC-010's live schema also relies on (types, enums, required, `additionalProperties: false`), plus descriptions.
 - **Time helpers:** `commands/local-time.ts` is another copy of the local-time helpers. It behaves the same as the planner's; merging them into one shared module is a follow-up (debt, not a behaviour difference).

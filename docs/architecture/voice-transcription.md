@@ -28,7 +28,7 @@
    | 4 | Body ≤ 1 MiB + 16 KiB (checked while streaming) | 422 `VALIDATION_ERROR` |
    | 5 | Exactly one `audio` part, `audio/wav` | 422 |
    | 6 | Valid WAV: RIFF/WAVE, PCM, mono, 16 kHz, 16-bit, consistent chunk sizes, **real duration 0.25–30 s measured from the bytes** | 422 |
-   | 7 | One transcription in flight per owner | 429 `RATE_LIMITED` |
+   | 7 | One transcription in flight per owner; DC-029: at most 6 a minute and 300 a day per owner (`TRANSCRIPTIONS_PER_MINUTE`/`_PER_DAY`) | 429 `RATE_LIMITED` (+ `Retry-After` for the rolling limits) |
    | 8 | Provider call: 20-second timeout, no retries | 503 `PROVIDER_UNAVAILABLE` |
    | 9 | Text ≤ 2000 characters (DC-002), never truncated silently | 503 |
 
@@ -54,7 +54,7 @@
 | Rule | How |
 |---|---|
 | No raw audio in storage | Samples live in JS memory only and are zeroed on stop, cancel or error. The server overwrites the request buffer (`fill(0)`) after the provider call. Nothing is written to a database, file, cache, localStorage, sessionStorage or IndexedDB. The text is returned once and not stored either. |
-| No raw audio in logs | The API runs with `logger: false`. The upload object has no enumerable fields and serialises as `"[audio form]"`, so neither error handlers nor the DC-003 body walkers can print it. A unit test bans `console.*`, logger calls and storage APIs in the voice code. |
+| No raw audio in logs | The API runs with `logger: false`; DC-029's access log writes only allow-listed fields (request id, method, route template, status, duration, error code/class). The upload object has no enumerable fields and serialises as `"[audio form]"`, so neither error handlers nor the DC-003 body walkers can print it. A unit test bans `console.*`, logger calls and storage APIs in the voice code. |
 | Key absent from frontend | `OPENAI_API_KEY` is read by the API only. The browser talks to Plan Pal's API, never to the provider. A unit test scans `apps/web/src` (and `apps/web/dist` when built) for the key name, the provider host and `sk-` strings. An e2e test asserts the page makes no request to any other host. |
 | Free never triggers provider calls | Off by default, plus an allowlist checked before the body is read. A test asserts the provider is never called for a Free account. |
 
@@ -85,7 +85,7 @@ If voice is on and a value is missing or invalid, startup fails and names the va
 | OpenAI retention (published) | OpenAI's "Your data" page (developers.openai.com/api/docs/guides/your-data, read 2026-12-15) lists `/v1/audio/transcriptions` as: not used for training, abuse-monitoring retention **None**, application-state retention **None**, eligible for Zero Data Retention. Re-check this page before release, because provider terms can change. |
 | Organisation controls | The OpenAI project used in production should be the team's own project; Zero Data Retention can be requested for it, but it is not required for this endpoint by the published table. |
 
-If the provider or its terms change, update the page text (`VoicePage.tsx`, `data-testid="voice-disclosure"`) and this table together. DC-041 adds the explicit consent step before the first transfer.
+If the provider or its terms change, update the page text (`VoicePage.tsx`, `data-testid="voice-disclosure"`) and this table together. DC-041 adds the explicit consent step before the first transfer ([ai-consent.md](ai-consent.md)): without it the upload is refused with `422 CONSENT_REQUIRED` before it is read.
 
 ## Shared decisions (to confirm with reviewer B)
 
@@ -105,4 +105,4 @@ If the provider or its terms change, update the page text (`VoicePage.tsx`, `dat
 - **Phones need a secure origin (https)** for the microphone. `localhost` counts as secure on the desktop. A phone needs USB port forwarding (Android) or an https tunnel (iPhone), and the tunnel origin must be added to `ALLOWED_ORIGINS`.
 - **Cancel during an upload** aborts the browser request at once, and the page ignores any late answer. If the request already reached the API, the server still finishes that one provider call (it can't be recalled); the text is discarded and nothing is stored.
 - **A future Content-Security-Policy** must allow `blob:` for `script-src` or `worker-src`, because the AudioWorklet module is loaded from a blob URL. There is no CSP today.
-- **Consent and entitlements are not built.** No AI-consent prompt exists yet (DC-041), and no plan or quota accounting exists yet (DC-056/058).
+- **Entitlements are not built.** No plan or quota accounting exists yet (DC-056/058). AI consent is enforced since DC-041.
