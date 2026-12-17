@@ -1,0 +1,232 @@
+{
+  "ticket": "DC-031",
+  "measured_at": "2026-12-16T13:26:15.098Z",
+  "conditions": {
+    "dataset": "100 open tasks (30 min each) for one owner, 5 availability windows; POST/DELETE samples add and remove 34 extra tasks",
+    "api": "built API (apps/api/dist/server.js, NODE_ENV=test) on 127.0.0.1, access log on",
+    "database": "local PostgreSQL 18.6 on 127.0.0.1, fresh database with every migration",
+    "identity": "local Supabase stand-in on 127.0.0.1; each API request verifies the token against it (loopback round trip included, real Supabase latency NOT included)",
+    "model_provider": "local OpenAI stand-in on 127.0.0.1 that answers at once; real model latency NOT measured (no paid provider calls are authorized)",
+    "network": "none: client, API, database and stand-ins on one machine",
+    "warm_cold": "per operation: first call reported as first_ms (process already warm from setup requests), then 3 discarded warm-up calls, then 30 sequential measured calls; client-side wall time with keep-alive fetch",
+    "machine": {
+      "platform": "win32 10.0.26300 x64",
+      "cpu": "Intel(R) Core(TM) Ultra 9 185H",
+      "cores": 22,
+      "memory_gb": 15,
+      "node": "v24.21.0"
+    },
+    "browser": "chromium 158.0.8127.108"
+  },
+  "thresholds": {
+    "ordinary_api_p95_ms": 800,
+    "local_ui_ms": 200,
+    "min_samples": 30,
+    "tasks": 100
+  },
+  "api": {
+    "GET /me": {
+      "first_ms": 4.9,
+      "n": 30,
+      "p50": 3.6,
+      "p95": 5.3,
+      "max": 6,
+      "mean": 3.8
+    },
+    "GET /tasks (first page, limit 50)": {
+      "first_ms": 17.1,
+      "n": 30,
+      "p50": 5.7,
+      "p95": 7.2,
+      "max": 7.4,
+      "mean": 5.6
+    },
+    "GET /tasks?q= (search)": {
+      "first_ms": 3.7,
+      "n": 30,
+      "p50": 3.6,
+      "p95": 5.4,
+      "max": 5.5,
+      "mean": 3.8
+    },
+    "GET /tasks/{id}": {
+      "first_ms": 30.9,
+      "n": 30,
+      "p50": 5.8,
+      "p95": 8,
+      "max": 14.8,
+      "mean": 6.2
+    },
+    "GET /lists": {
+      "first_ms": 7,
+      "n": 30,
+      "p50": 3.1,
+      "p95": 5.2,
+      "max": 8.2,
+      "mean": 3.4
+    },
+    "GET /availability (week)": {
+      "first_ms": 8.6,
+      "n": 30,
+      "p50": 3.6,
+      "p95": 5.1,
+      "max": 5.9,
+      "mean": 3.8
+    },
+    "GET /schedule (week)": {
+      "first_ms": 5.4,
+      "n": 30,
+      "p50": 3,
+      "p95": 4.4,
+      "max": 4.5,
+      "mean": 3.1
+    },
+    "PATCH /tasks/{id}/priority": {
+      "first_ms": 30.6,
+      "n": 30,
+      "p50": 7.6,
+      "p95": 10.2,
+      "max": 11.5,
+      "mean": 7.6
+    },
+    "PATCH /tasks/{id}": {
+      "first_ms": 10.1,
+      "n": 30,
+      "p50": 7.3,
+      "p95": 9.2,
+      "max": 10,
+      "mean": 7.4
+    },
+    "POST /tasks": {
+      "first_ms": 5.5,
+      "n": 30,
+      "p50": 3.6,
+      "p95": 6,
+      "max": 7.5,
+      "mean": 3.9
+    },
+    "DELETE /tasks/{id}": {
+      "first_ms": 5.6,
+      "n": 30,
+      "p50": 4.1,
+      "p95": 5.2,
+      "max": 5.8,
+      "mean": 4.1
+    },
+    "POST /plans (preview, 100 tasks)": {
+      "first_ms": 48.3,
+      "n": 30,
+      "p50": 22.7,
+      "p95": 27.2,
+      "max": 28.5,
+      "mean": 21.9
+    }
+  },
+  "api_all_ordinary": {
+    "n": 360,
+    "p50": 4.5,
+    "p95": 20.9,
+    "max": 28.5,
+    "mean": 6.2
+  },
+  "api_server_ms": {
+    "GET /api/v1/tasks": {
+      "n": 68,
+      "p50": 4,
+      "p95": 6,
+      "max": 15,
+      "mean": 4.2
+    },
+    "PATCH /api/v1/tasks/:id": {
+      "n": 34,
+      "p50": 7,
+      "p95": 9,
+      "max": 10,
+      "mean": 7.1
+    },
+    "POST /api/v1/plans": {
+      "n": 34,
+      "p50": 22,
+      "p95": 27,
+      "max": 47,
+      "mean": 21.6
+    },
+    "POST /api/v1/commands/interpret": {
+      "n": 4,
+      "p50": 6,
+      "p95": 37,
+      "max": 37,
+      "mean": 15.3
+    }
+  },
+  "provider_stand_in": {
+    "POST /commands/interpret (stand-in model)": {
+      "n": 5,
+      "p50": 6.8,
+      "p95": 37.5,
+      "max": 37.5,
+      "mean": 14.7
+    },
+    "note": "API + stand-in round trip only; excluded from the ordinary API gate"
+  },
+  "ui": {
+    "list_ready_ms": 1207.1,
+    "list_load_api_requests": 106,
+    "list_load_request_kinds": {
+      "GET /api/v1/lists": 1,
+      "GET /api/v1/me": 2,
+      "GET /api/v1/tasks": 3,
+      "GET /api/v1/tasks/{id}": 100
+    },
+    "failed_api_requests": [
+      "GET /api/v1/me: net::ERR_ABORTED",
+      "GET /api/v1/tasks: net::ERR_ABORTED"
+    ],
+    "interactions": {
+      "open New task drawer": {
+        "n": 10,
+        "p50": 47.3,
+        "p95": 58.9,
+        "max": 58.9,
+        "mean": 48.9
+      },
+      "close drawer (Escape)": {
+        "n": 10,
+        "p50": 18.8,
+        "p95": 21.1,
+        "max": 21.1,
+        "mean": 19
+      },
+      "type one character in Title": {
+        "n": 10,
+        "p50": 34.7,
+        "p95": 43.3,
+        "max": 43.3,
+        "mean": 35.3
+      },
+      "Load more (25 rows, no request)": {
+        "n": 3,
+        "p50": 62.5,
+        "p95": 68.2,
+        "max": 68.2,
+        "mean": 63.3
+      }
+    },
+    "event_timing_entries_ge_16ms": 139,
+    "event_timing_worst_ms": 56,
+    "api_requests_during_load_more": 0,
+    "note": "wall time includes Playwright command round trips, so it is an upper bound on the interaction itself"
+  },
+  "gates": {
+    "api_p95": {
+      "worst_operation_p95_ms": 27.2,
+      "all_ordinary_p95_ms": 20.9,
+      "pass": true
+    },
+    "ui": {
+      "worst_interaction_p95_ms": 68.2,
+      "event_timing_worst_ms": 56,
+      "pass": true
+    }
+  }
+}

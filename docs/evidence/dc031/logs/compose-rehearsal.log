@@ -1,0 +1,82 @@
+
+== 13:23:07Z commit 7a1d7db009a420be239cb4bbb5be8b07ae549d48
+
+== 13:23:07Z build (at the commit)
+build exit=0 secs=84
+
+== 13:24:31Z up -d (fresh volumes)
+ Container planpal-dc031-api-1 Healthy 
+ Container planpal-dc031-web-1 Starting 
+ Container planpal-dc031-web-1 Started 
+up exit=0
+after 18s: api=healthy postgres=healthy web= 
+api running Up 11 seconds (healthy)
+migrate exited Exited (0) 11 seconds ago
+postgres running Up 18 seconds (healthy)
+web running Up Less than a second
+
+== 13:24:50Z migrate logs
+migrate-1  | Applied 001_dc001_baseline.sql.
+migrate-1  | Applied 002_dc002_contract_baseline.sql.
+migrate-1  | Applied 003_dc011_classification_lifecycle.sql.
+migrate-1  | Database migrations completed.
+caddy local root copied: 0
+
+== 13:24:53Z smoke.sh https://localhost:8443
+/health/live -> 200
+/health/ready -> 200
+PASS (microphone must still be checked by hand)
+smoke exit=0
+
+== 13:24:54Z extra HTTPS checks
+/ -> 200
+/tasks -> 200
+/api/v1/tasks -> 401
+foreign origin /api/v1/tasks -> 403
+error body: {"error":{"code":"UNAUTHENTICATED","message":"Sign in to continue.","requestId":"req-6"}}
+api access log line: {"at":"2026-12-16T13:24:55.015Z","request_id":"req-6","method":"GET","route":"/api/v1/tasks","status":401,"ms":1}
+
+== 13:24:55Z second migrate run (idempotent)
+Already applied 003_dc011_classification_lifecycle.sql.
+Database migrations completed.
+migrate exit=0
+
+== 13:24:56Z seed a profile and a task directly (sign-in needs a real Supabase project, not available)
+tasks for probe owner: 1
+seed exit=0
+
+== 13:24:56Z restart api and postgres
+ Container planpal-dc031-api-1 Started 
+ Container planpal-dc031-postgres-1 Started 
+api=healthy postgres=healthy web= 
+after restart: 1
+ready after restart -> 200
+
+== 13:25:09Z backup (runbook section 5)
+ Container planpal-dc031-ops-run-58dd92f9c04e Creating 
+ Container planpal-dc031-ops-run-58dd92f9c04e Created 
+backup ok: /backups/dc031-20261216-162509 (19 tables)
+backup exit=0
+drwxr-xr-x 1 <user> <group>     0 Dec 16 16:25 ..
+-rw-r--r-- 1 <user> <group>   156 Dec 16 16:25 SHA256SUMS
+-rw-r--r-- 1 <user> <group> 54169 Dec 16 16:25 db.dump
+-rw-r--r-- 1 <user> <group>  1106 Dec 16 16:25 fingerprint.txt
+
+== 13:25:13Z restore-verify (runbook section 6)
+ Container planpal-dc031-ops-run-7326805ab091 Creating 
+ Container planpal-dc031-ops-run-7326805ab091 Created 
+db.dump: OK
+fingerprint.txt: OK
+PASS: 19 tables match
+restore-verify exit=0
+
+== 13:25:15Z negative: corrupted dump must fail
+fingerprint.txt: OK
+sha256sum: WARNING: 1 of 2 computed checksums did NOT match
+restore-verify(corrupt) exit=1 (non-zero expected)
+ Container planpal-dc031-restore-db-1 Stopped 
+
+== 13:25:16Z teardown (down -v, remove local backups)
+ Volume planpal-dc031_db-data Removed 
+ Network planpal-dc031_default Removed 
+REHEARSAL-DONE
