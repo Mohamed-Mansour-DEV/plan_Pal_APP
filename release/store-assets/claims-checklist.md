@@ -12,9 +12,10 @@ release candidate exists (DC-042 not done).
 | Today screen shows what needs attention | `app/(tabs)/index.tsx` (DC-037, PR #50) | BRANCH |
 | Plain-words command, proposed change, nothing saved until Confirm | `app/command.tsx`, `src/features/command/` (DC-037) | BRANCH |
 | Out-of-date suggestion asks to start again | `errors.ts` STALE/EXPIRED message (DC-037) | BRANCH |
-| Export data / delete account in app or on support page | DC-040 (PR #47, PR #52) | BRANCH, public page BLOCKED (no host, DC-044) |
-| Privacy consent | DC-041 (PR #48) | BRANCH |
-| System fonts, light and dark appearance | `docs/design/tokens.json` | BRANCH |
+| Delete account from Settings | DC-040 (PR #47, PR #52): "Delete account" section in Settings | BRANCH |
+| Data export | no export code or screen found in #47, #48 or main (review of PR #58) | BLOCKED, removed from listing until a ticket ships it |
+| AI suggestions used only after consent, every suggestion reviewed before save | DC-041 consent (PR #48); confirm step (DC-037) | BRANCH |
+| Light and dark appearance | `docs/design/tokens.json` | BRANCH |
 | Larger text sizes supported | no device run yet | BLOCKED (owner device check) |
 | Voice commands (optional paragraph) | DC-038 (PR #46) | BRANCH, live service NOT RUN |
 
