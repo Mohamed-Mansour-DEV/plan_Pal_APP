@@ -1,0 +1,24 @@
+# DC-043 listing check, 2026-12-17T19:30Z, node v22.23.5
+$ node docs/evidence/dc043/check-listing.mjs
+Name: 8/30
+Subtitle: 25/30
+Promotional text: 103/170
+Keywords: 57/100
+App name: 8/30
+Short description: 63/80
+Description: 811/4000
+What's New: 14/4000
+PASS: 8 fields within limits, no banned names, no BLOCKED claims
+exit 0
+
+# same check on the listing before review round 2 (origin/m-dc-043 at 09da36c):
+FAIL (2)
+- banned name /\bplanner\b/i appears in the listing text
+- BLOCKED claim /larger text/i appears in the listing text
+
+# deliberate errors, one at a time (each must exit 1):
+subtitle with "Microsoft Planner" added  -> exit 1 (over limit, banned names)
+"You can export your data." added        -> exit 1 (BLOCKED claim export)
+"a To Do app" added                      -> exit 1 (banned name To Do)
+What's New of 4001 characters           -> exit 1 (over the 4000 limit)
+same listing with CRLF line endings      -> PASS

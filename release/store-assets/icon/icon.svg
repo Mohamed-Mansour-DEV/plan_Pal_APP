@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Plan Pal icon">
+  <!-- Flat, opaque, no gradients. Colours from docs/design/tokens.json (primary #0F6CBD, surface #FFFFFF). -->
+  <rect width="1024" height="1024" fill="#0F6CBD"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="40" stroke-linecap="round">
+    <rect x="232" y="232" width="560" height="560" rx="72"/>
+    <line x1="512" y1="232" x2="512" y2="792"/>
+    <line x1="232" y1="512" x2="792" y2="512"/>
+  </g>
+  <circle cx="372" cy="372" r="104" fill="#FFFFFF"/>
+</svg>
