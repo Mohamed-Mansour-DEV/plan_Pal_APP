@@ -6,5 +6,5 @@
     <line x1="512" y1="232" x2="512" y2="792"/>
     <line x1="232" y1="512" x2="792" y2="512"/>
   </g>
-  <rect x="268" y="268" width="208" height="208" rx="32" fill="#FFFFFF"/>
+  <circle cx="372" cy="372" r="104" fill="#FFFFFF"/>
 </svg>
