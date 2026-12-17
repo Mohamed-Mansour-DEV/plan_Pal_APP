@@ -59,3 +59,9 @@ Logout cleanup belongs to the pinned SDK: the UI must not clear session storage 
 The API authenticates decoded paths and the resolved Fastify route. Encoded static segments such as /%61pi/v1 or /api/%761 cannot skip identity verification. Ownership checks include database-valid UUIDs without assuming an RFC version/variant, including a nil UUID fixture. Known task/list/goal/block reference fields are checked recursively in body and query data, including selected_task_id and replan_task_ids, before the handler; inherited JavaScript object keys are not treated as field/table names. Foreign and nonexistent references return the same 404. These boundary checks do not replace owner predicates and nested-reference checks inside the actual domain transaction.
 
 The current acceptance registry audit finds the identity route but 0/35 product operations. See dc003-acceptance-dependency.md for the source dependency cycle. No acceptance threshold was waived and no missing domain handler was replaced with a passing placeholder.
+
+## DC-036 native clients and deletion revocation
+
+Native apps call the same API with `Authorization: Bearer <access token>` and no `Origin` header; the boundary already accepts that, and the per-request `planpal_session_active()` check applies unchanged. A 401 makes the app sign out and erase its local account data.
+
+`SupabaseIdentity.revokeAllSessions(token)` (`SessionRevoker`) calls Supabase's `POST /auth/v1/logout?scope=global` with the deleting request's verified token. That removes every `auth.sessions` row of the account, so every other phone and browser is rejected on its next request even while its JWT is unexpired. Anything but 200/204 throws `IdentityError`; the account-deletion handler (owned by the deletion ticket) must stop rather than erase data with sessions still alive. The public email/token deletion path has no user token: it needs a server-side admin revocation and stays with that ticket.
