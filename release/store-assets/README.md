@@ -32,7 +32,7 @@ re-checked by the owner in the consoles because store requirements change.
 2. Matrix: four groups
 3. Command panel with a proposed change before Confirm
 4. Task detail or edit
-5. Privacy / data request screen
+5. Settings → Delete account
 6. (Only if shipped) voice command review
 
 Per store: iPhone large display size set, iPad if iPad is supported, Android
