@@ -1,0 +1,33 @@
+$ docker compose -f compose.staging.yaml --env-file infra/staging.env.example config --quiet
+error while interpolating services.api.environment.ALLOWED_ORIGINS: required variable STAGING_DOMAIN is missing a value
+error while interpolating services.api.environment.DATABASE_URL: required variable POSTGRES_PASSWORD is missing a value
+error while interpolating services.api.environment.SUPABASE_PUBLISHABLE_KEY: required variable SUPABASE_PUBLISHABLE_KEY is missing a value
+error while interpolating services.api.environment.SUPABASE_URL: required variable SUPABASE_URL is missing a value
+error while interpolating services.migrate.build.args.VITE_SUPABASE_PUBLISHABLE_KEY: required variable SUPABASE_PUBLISHABLE_KEY is missing a value
+error while interpolating services.migrate.build.args.VITE_SUPABASE_URL: required variable SUPABASE_URL is missing a value
+error while interpolating services.migrate.environment.ALLOWED_ORIGINS: required variable STAGING_DOMAIN is missing a value
+error while interpolating services.migrate.environment.DATABASE_URL: required variable POSTGRES_PASSWORD is missing a value
+error while interpolating services.migrate.environment.SUPABASE_PUBLISHABLE_KEY: required variable SUPABASE_PUBLISHABLE_KEY is missing a value
+error while interpolating services.migrate.environment.SUPABASE_URL: required variable SUPABASE_URL is missing a value
+error while interpolating services.ops.environment.DATABASE_URL: required variable POSTGRES_PASSWORD is missing a value
+error while interpolating services.postgres.environment.POSTGRES_PASSWORD: required variable POSTGRES_PASSWORD is missing a value
+error while interpolating services.web.build.args.VITE_SUPABASE_PUBLISHABLE_KEY: required variable SUPABASE_PUBLISHABLE_KEY is missing a value
+error while interpolating services.web.build.args.VITE_SUPABASE_URL: required variable SUPABASE_URL is missing a value
+error while interpolating services.web.environment.STAGING_DOMAIN: required variable STAGING_DOMAIN is missing a value
+error while interpolating x-app.environment.ALLOWED_ORIGINS: required variable STAGING_DOMAIN is missing a value
+error while interpolating x-app.environment.DATABASE_URL: required variable POSTGRES_PASSWORD is missing a value
+error while interpolating x-app.environment.SUPABASE_PUBLISHABLE_KEY: required variable SUPABASE_PUBLISHABLE_KEY is missing a value
+error while interpolating x-app.environment.SUPABASE_URL: required variable SUPABASE_URL is missing a value
+error while interpolating x-db-env.POSTGRES_PASSWORD: required variable POSTGRES_PASSWORD is missing a value
+exit=1
+
+$ docker compose -p planpal-dc031 -f compose.staging.yaml -f <scratch>/compose/override.yaml --env-file <scratch>/compose/env config --quiet   # env: every variable filled, values not recorded
+exit=0
+
+$ docker compose -f compose.staging.yaml config --quiet   # no env file at all
+error while interpolating services.api.environment.ALLOWED_ORIGINS: required variable STAGING_DOMAIN is missing a value
+error while interpolating services.api.environment.DATABASE_URL: required variable POSTGRES_USER is missing a value
+error while interpolating services.api.environment.SUPABASE_PUBLISHABLE_KEY: required variable SUPABASE_PUBLISHABLE_KEY is missing a value
+exit=1
+docker server 29.10.1
+Docker Compose version v5.8.1

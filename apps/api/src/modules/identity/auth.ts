@@ -3,6 +3,12 @@ import { ConfigurationError } from '../../config.js';
 
 export type Identity = Readonly<{ ownerId: string; sessionId: string }>;
 export interface IdentityVerifier { verify(token: string): Promise<Identity> }
+/**
+ * DC-036: account deletion must end every session of the account, on every
+ * device. Call with the deleting request's own verified token before erasing
+ * data; a failure means sessions may survive, so the caller must not finish.
+ */
+export interface SessionRevoker { revokeAllSessions(token: string): Promise<void> }
 export class IdentityError extends Error {
   constructor(readonly unavailable = false) { super('Identity verification failed.'); }
 }
@@ -18,7 +24,7 @@ export function identityConfig(env: NodeJS.ProcessEnv) {
   } catch { throw new ConfigurationError(['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY']); }
 }
 
-export class SupabaseIdentity implements IdentityVerifier {
+export class SupabaseIdentity implements IdentityVerifier, SessionRevoker {
   readonly #key: JWTVerifyGetKey;
   constructor(private readonly config: { url: string; key: string }) {
     this.#key = createRemoteJWKSet(new URL(`${config.url}/auth/v1/.well-known/jwks.json`), { timeoutDuration: 3000 });
@@ -55,5 +61,20 @@ export class SupabaseIdentity implements IdentityVerifier {
       if (await active.json() !== true) throw new IdentityError();
       return Object.freeze({ ownerId, sessionId });
     } catch (error) { throw error instanceof IdentityError ? error : new IdentityError(true); }
+  }
+  async revokeAllSessions(token: string): Promise<void> {
+    // Supabase's global sign-out deletes every auth.sessions row of the token's
+    // user. planpal_session_active() then rejects all their unexpired JWTs, so
+    // other phones and browsers get 401 on their next API call and clear local data.
+    let response: Response;
+    try {
+      response = await fetch(`${this.config.url}/auth/v1/logout?scope=global`, {
+        method: 'POST', headers: { apikey: this.config.key, Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(3000), redirect: 'error',
+      });
+    } catch { throw new IdentityError(true); }
+    // 401/403/404 mean this token's session is already gone, which does not
+    // prove the account's other sessions are: fail closed like any outage.
+    if (response.status !== 204 && response.status !== 200) throw new IdentityError(response.status !== 401 && response.status !== 403 && response.status !== 404);
   }
 }
