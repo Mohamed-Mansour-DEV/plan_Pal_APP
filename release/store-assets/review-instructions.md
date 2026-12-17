@@ -16,16 +16,17 @@ environment. No credentials are stored in this repository.
 ## Notes to the reviewer (text to paste)
 
 ```
-Plan Pal is a task planner. Tasks live in four groups: Do first, Schedule,
+Plan Pal is a simple task app. Tasks live in four groups: Do first, Schedule,
 Handle quickly, Consider later.
 
 1. Sign in with the review account above.
-2. Planning: open the Tasks tab and add a task, open the Matrix tab to see
-   the four groups, open Today and confirm the task appears. (The Plan tab is
-   the calendar.)
-3. AI command: on Today, tap "Type a command", type "add buy milk", review the
-   proposed change, then Confirm. Nothing is saved until you confirm. Cancel
-   discards it.
+2. Planning: open the Tasks tab, tap "Add task" and save it; it appears in
+   the Tasks list. Open the Matrix tab to see the four groups. The Plan tab
+   is the calendar, and Today shows the tasks scheduled for today.
+3. AI command: on Today, tap "Type a command", type "Add a task to buy milk
+   tomorrow", tap "Interpret command", review the proposed change, then tap
+   "Confirm". Nothing is saved until you confirm. "Change command" lets you
+   edit it; "Close" leaves without saving.
 4. Voice (only if listed in the release notes): in the command screen, tap the
    microphone, allow microphone access, say the command, review, Confirm.
 5. Account deletion: Settings, then the Delete account section.

@@ -41,8 +41,7 @@ every suggestion before it is saved.
 
 You can delete your account from Settings.
 
-Plan Pal is a plain planner with light and dark appearance and support for
-larger text sizes.
+Plan Pal is a simple task app with light and dark appearance.
 
 Support: see the support link on this page.
 Privacy: see the privacy policy link on this page.

@@ -29,7 +29,7 @@ Capture real screens from the shipped native UI; no mock-ups. Sizes are
 re-checked by the owner in the consoles because store requirements change.
 
 1. Today with several tasks
-2. Plan: four groups
+2. Matrix: four groups
 3. Command panel with a proposed change before Confirm
 4. Task detail or edit
 5. Privacy / data request screen
