@@ -63,7 +63,9 @@ Logs are in `logs/`. Windows 11, local PostgreSQL 18.
 | Full e2e with the D31-02 fix | 98 passed, 1 skipped |
 | Mutation checks | 14 of 14 caught |
 
-**About the one failure:** `main` looks up the time zone on most API requests (D31-02). On this Windows machine that costs about 240 ms each, and under parallel tests some API requests hit the 1 second database limit and return 500. PR #44 fixes it. With only that fix added to the compiled API, all tests pass. The failed test also passed 5 of 5 times alone. This branch does not include the fix.
+**About the one failure:** `main` looks up the time zone on most API requests (D31-02). On this Windows machine that costs about 240 ms each, and under parallel tests some API requests hit the 1 second database limit and return 500. PR #44 fixes it. With only that fix added to the compiled API, all tests pass. The failed test also passed 5 of 5 times alone. The first run did not include the fix.
+
+**After merging `main` again (`7f3f6bc`):** `main` now has PR #40 and PR #44, so the fix is included. The full e2e run has no failures: 98 passed, 2 skipped ([log](logs/test-e2e-r1.log)). `npm test`: 784 passed, 3 skipped. Integration 319, mobile 281, security-db 5 and tasks-db 11 also pass.
 
 ## Limits
 

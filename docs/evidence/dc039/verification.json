@@ -92,5 +92,20 @@
     "emulator",
     "live Supabase",
     "other test:*:db suites locally (CI runs them)"
-  ]
+  ],
+  "after_main_merge": {
+    "commit": "7f3f6bc",
+    "includes": "PR #40 and PR #44 (with the D31-02 fix)",
+    "commands": {
+      "npm run build, typecheck, lint, contracts:check, security:scan": "pass",
+      "npm test": "784 passed, 3 skipped",
+      "npm run test:contracts": "50 passed",
+      "npm run test:identity": "72 passed",
+      "npm run test:security:db": "5 passed",
+      "npm run test:tasks:db": "11 passed",
+      "npm run test:integration": "319 passed",
+      "npm run test:mobile": "281 passed, 3 skipped",
+      "playwright full": "98 passed, 2 skipped, 0 failed (logs/test-e2e-r1.log)"
+    }
+  }
 }
