@@ -28,6 +28,30 @@ export function createNativeIdentity(config: IdentityConfig, store?: SecureStore
     ...(fetchImpl ? { global: { fetch: fetchImpl as typeof fetch } } : {}),
   });
   return new NativeIdentity(client.auth, storage, config, fetchImpl, new OfflineStore(store ?? SecureStore));
+  // DC-040: re-authentication uses a second client with memory-only storage, so
+  // the signed-in session in secure storage is never replaced.
+  const reauthenticate = async (email: string, password: string) => {
+    const memory = new Map<string, string>();
+    const proof = createClient(config.supabaseUrl, config.supabaseKey, {
+      auth: {
+        storage: {
+          getItem: (key: string) => memory.get(key) ?? null,
+          setItem: (key: string, value: string) => { memory.set(key, value); },
+          removeItem: (key: string) => { memory.delete(key); },
+        },
+        storageKey: 'planpal.reauth',
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+      ...(fetchImpl ? { global: { fetch: fetchImpl as typeof fetch } } : {}),
+    });
+    const result = await proof.auth.signInWithPassword({ email, password });
+    const token = result.data.session?.access_token;
+    if (result.error || !token) throw new Error('Re-authentication failed.');
+    return token;
+  };
+  return new NativeIdentity(client.auth, storage, config, fetchImpl, reauthenticate);
 }
 
 let instance: NativeIdentity | null | undefined;

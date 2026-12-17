@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useIdentity } from '../identity/IdentityContext';
+import { DeleteAccountSection } from '../account/DeleteAccountSection';
 import { AiConsentPanel } from '../consent/AiConsentPanel';
 
 type Entry = { id: string; title: string; description: string | null; active: boolean };
@@ -11,12 +12,12 @@ type Kind = 'goals' | 'responsibilities';
 export function ProfilePage({ onboarding = false }: { onboarding?: boolean }) {
   const { session } = useIdentity();
   // Remount private form state at the same boundary as the identity session.
-  return session ? <ProfileForm key={session.access_token} owner={session.user.id} onboarding={onboarding} /> :
+  return session ? <ProfileForm key={session.access_token} owner={session.user.id} email={session.user.email} onboarding={onboarding} /> :
     <div className="sh-page"><h1 tabIndex={-1}>Planning profile</h1><p>Sign in to save your goals and planning preferences.</p>
       <Link className="pp-btn pp-btn--primary" to="/sign-in">Sign in</Link></div>;
 }
 
-function ProfileForm({ owner, onboarding }: { owner: string; onboarding: boolean }) {
+function ProfileForm({ owner, email, onboarding }: { owner: string; email: string | undefined; onboarding: boolean }) {
   const { account } = useIdentity();
   const navigate = useNavigate();
   const loaded = useQuery({ queryKey: [owner, 'planning-profile'], queryFn: () => account.request('/api/v1/me') as Promise<Profile>, retry: false });
@@ -110,5 +111,6 @@ function ProfileForm({ owner, onboarding }: { owner: string; onboarding: boolean
     </form>}
     {/* DC-041: the AI-sharing choice can be reviewed and revoked here at any time. */}
     {!onboarding && <AiConsentPanel />}
+    {!onboarding && <DeleteAccountSection email={email} />}
   </div>;
 }

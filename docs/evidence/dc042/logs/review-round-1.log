@@ -1,0 +1,40 @@
+# DC-042 review round 1 — 2026-12-17T00:29Z
+# base: arda-dc-041 at 3ff07d6; DC-042 commits cherry-picked onto it, plus the review fixes (uncommitted when this ran)
+# node v22.23.5 (CI uses 24.21.0)
+
+$ npm run test:release (apps/mobile)
+ok 1 - a clean pair of production builds produces a manifest and checksums
+ok 2 - a secret inside an artifact blocks the manifest
+ok 3 - builds from another commit, profile or status are refused
+ok 4 - development or unexpected identifiers are refused
+ok 5 - the owner identifiers must be set, and a build without an identifier is refused
+ok 6 - a code or bundle entry that cannot be scanned blocks the manifest; other skipped entries warn
+ok 7 - entries over the size limit are skipped with a reason and flagged when they hold code
+ok 8 - a production Android build must be an AAB
+ok 9 - uncommitted changes in the source tree are refused
+ok 10 - symbol files are hashed when given
+ok 11 - the secret patterns match real key shapes and ignore the public publishable key
+ok 12 - the ZIP reader returns deflated entries
+ok 13 - the build driver checks the owner identifiers and never submits
+# tests 13
+# pass 13
+# fail 0
+
+$ npx jest --ci (apps/mobile)
+Test Suites: 22 passed, 22 total
+Tests:       3 skipped, 151 passed, 154 total
+
+$ npx tsc --noEmit (apps/mobile)
+exit 0
+
+$ node scripts/security/scan-secrets.mjs
+Secret scan: 642 files (3 in the web bundle), 0 findings.
+
+# deliberate errors, one at a time, then restored (pass/fail of test:release):
+owner-ID check skipped when PLAN_PAL_IOS_BUNDLE_ID is unset      -> pass 12 fail 1
+build with no recorded identifier allowed                         -> pass 12 fail 1
+unscanned code entry only warns                                   -> pass 12 fail 1
+.bundle not treated as a code entry                               -> pass 12 fail 1
+eas-cli unpinned                                                  -> pass 12 fail 1
+warning for other skipped entries dropped                         -> pass 12 fail 1
+restored                                                          -> pass 13 fail 0

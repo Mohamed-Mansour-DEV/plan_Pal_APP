@@ -1,0 +1,21 @@
+
+> plan-pal@0.0.0 test:deletion:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.deletion-db.config.ts --reporter=verbose
+
+
+ RUN  v5.1.0 <repo>
+
+ ✓ tests/deletion-db/erasure.test.mjs > DC-040 in-app deletion > refuses without a fresh re-authentication of the same account 137ms
+ ✓ tests/deletion-db/erasure.test.mjs > DC-040 in-app deletion > stops before erasing anything when a session survives revocation 279ms
+ ✓ tests/deletion-db/erasure.test.mjs > DC-040 in-app deletion > revokes every session, deletes the sign-in account, then erases every owned row in one lifecycle 609ms
+ ✓ tests/deletion-db/erasure.test.mjs > DC-040 provider outage and resume job > keeps data while the sign-in account cannot be deleted, then the job finishes erasure 1040ms
+ ✓ tests/deletion-db/erasure.test.mjs > DC-040 public web request path > answers the same for unknown and existing emails and only mails the account owner 512ms
+ ✓ tests/deletion-db/erasure.test.mjs > DC-040 public confirmation and restore rehearsal > rejects unknown and expired tokens, confirms once, replays the same key and refuses another 317ms
+ ✓ tests/deletion-db/erasure.test.mjs > DC-040 public confirmation and restore rehearsal > restore rehearsal: a pre-erasure backup is cleaned by replaying the exported erasure log 712ms
+ ✓ tests/deletion-db/erasure.test.mjs > DC-040 unconfigured owner pieces > answers 503 for every public request and in-app deletion when provider admin or mail is not configured 10ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  19:34:13
+   Duration  7.01s (tests 93%, import 5%, transform 2%)
+
