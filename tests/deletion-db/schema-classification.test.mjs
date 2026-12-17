@@ -24,6 +24,7 @@ const MAP = {
   tasks: { kind: 'erase', userColumns: ['owner_id'] },
   classifications: { kind: 'erase', userColumns: ['owner_id'] },
   classification_history: { kind: 'erase', userColumns: ['owner_id'] },
+  classification_history_archive: { kind: 'erase', userColumns: ['owner_id'] }, // DC-046: cold copy of classification_history
   classification_inputs: { kind: 'erase', userColumns: ['owner_id'] },
   availability: { kind: 'erase', userColumns: ['owner_id'] },
   schedule_blocks: { kind: 'erase', userColumns: ['owner_id'] },

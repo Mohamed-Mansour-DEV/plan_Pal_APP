@@ -5,6 +5,7 @@ import { observedFetch } from './observability/provider.js';
 import { ConfigurationError, readApiConfig } from './config.js';
 import { ConfigurationError, readApiConfig, readTrustedProxies } from './config.js';
 import { PostgresDatabase } from './database.js';
+import { readDatabasePoolConfig } from './data/pool-config.js';
 import { identityConfig, SupabaseIdentity } from './modules/identity/auth.js';
 import { readAllowedOrigins } from './modules/identity/origins.js';
 import OpenAI from 'openai';
@@ -37,7 +38,7 @@ async function main() {
   const limits = readOwnerLimits(process.env); // DC-029: per-owner provider limits (defaults in security/limits.ts)
   const accessLog = (process.env.API_ACCESS_LOG ?? '').trim().toLowerCase();
   if (!['', 'on', 'off'].includes(accessLog)) throw new ConfigurationError(['API_ACCESS_LOG']);
-  const app = createApp({ database: new PostgresDatabase(config.databaseUrl),
+  const app = createApp({ database: new PostgresDatabase(config.databaseUrl, readDatabasePoolConfig(process.env)),
     trustedProxies: readTrustedProxies(process.env),
     ...(accessLog === 'off' ? {} : { accessLog: stdoutAccessLog }), // DC-029: allow-listed fields only
     ...(verifier ? { identity: verifier } : {}),

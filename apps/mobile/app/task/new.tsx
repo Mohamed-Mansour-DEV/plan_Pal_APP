@@ -1,88 +1,61 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, Platform } from 'react-native';
 
-import { Button, MetaText } from '../../src/components/ui';
-import { useTheme } from '../../src/theme/useTheme';
+import { Button, MetaText, Notice, Page, TextField } from '../../src/components/ui';
+import { describeError } from '../../src/features/api/errors';
+import { useApi } from '../../src/features/api/useApi';
+import { parseDuration, parseTitle } from '../../src/features/tasks/form';
 
-/**
- * Task entry sheet. It proves keyboard avoidance and safe-area handling for
- * the native forms that DC-037 connects to the API. Saving is disabled and
- * labelled as such: this build does not pretend to store a task.
- */
+/** Add a task to the Inbox list. Title is the only required field. */
 export default function NewTaskScreen() {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
+  const api = useApi();
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
+  const [duration, setDuration] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const inputStyle = [
-    theme.text.body,
-    {
-      color: theme.color['text-primary'],
-      backgroundColor: theme.color.surface,
-      borderColor: theme.color['control-border'],
-      borderWidth: 1,
-      borderRadius: theme.radius.control,
-      minHeight: theme.touchTarget,
-      paddingHorizontal: theme.space[3],
-      paddingVertical: theme.space[2],
-    },
-  ];
-  const labelStyle = [theme.text.meta, { color: theme.color['text-secondary'], fontWeight: '600' as const }];
+  async function save() {
+    if (!api || busy) return;
+    const parsedTitle = parseTitle(title);
+    if (!parsedTitle.ok) return setError(parsedTitle.message);
+    const parsedDuration = parseDuration(duration);
+    if (!parsedDuration.ok) return setError(parsedDuration.message);
+    setBusy(true);
+    setError(null);
+    try {
+      await api.createTask({
+        title: parsedTitle.value,
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+        ...(parsedDuration.value !== null ? { duration_minutes: parsedDuration.value } : {}),
+      });
+      router.back();
+    } catch (failure) {
+      setError(describeError(failure));
+      setBusy(false);
+    }
+  }
 
   return (
-    <KeyboardAvoidingView
-      testID="screen-new-task"
-      style={{ flex: 1, backgroundColor: theme.color.canvas }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          padding: theme.space[3],
-          paddingLeft: theme.space[3] + insets.left,
-          paddingRight: theme.space[3] + insets.right,
-          paddingBottom: theme.space[5] + insets.bottom,
-          gap: theme.space[3],
-        }}
-      >
-        <View style={{ gap: theme.space[1] }}>
-          <Text style={labelStyle} nativeID="task-title-label">
-            Title
-          </Text>
-          <TextInput
-            accessibilityLabelledBy="task-title-label"
-            accessibilityLabel="Title"
-            autoFocus
-            value={title}
-            onChangeText={setTitle}
-            placeholder="What needs doing?"
-            placeholderTextColor={theme.color['text-secondary']}
-            returnKeyType="next"
-            style={inputStyle}
-          />
-        </View>
-        <View style={{ gap: theme.space[1] }}>
-          <Text style={labelStyle} nativeID="task-notes-label">
-            Notes
-          </Text>
-          <TextInput
-            accessibilityLabelledBy="task-notes-label"
-            accessibilityLabel="Notes"
-            value={notes}
-            onChangeText={setNotes}
-            multiline
-            placeholderTextColor={theme.color['text-secondary']}
-            style={[inputStyle, { minHeight: theme.touchTarget * 2, textAlignVertical: 'top' }]}
-          />
-        </View>
-        <MetaText>Saving tasks is not available in this development build yet.</MetaText>
-        <Button label="Add task" disabled onPress={() => undefined} />
-        <Button label="Cancel" kind="secondary" onPress={() => router.back()} />
-      </ScrollView>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Page testID="screen-new-task">
+        <TextField label="Title" nativeID="new-task-title" value={title} onChangeText={setTitle} returnKeyType="next" editable={!busy} />
+        <TextField label="Notes" nativeID="new-task-notes" value={notes} onChangeText={setNotes} editable={!busy} />
+        <TextField
+          label="Duration in minutes (optional)"
+          nativeID="new-task-duration"
+          value={duration}
+          onChangeText={setDuration}
+          keyboardType="number-pad"
+          editable={!busy}
+        />
+        <MetaText>A duration lets the planner place this task. You can add it later.</MetaText>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        <Button label="Add task" onPress={save} disabled={busy || title.trim() === '' || !api} />
+        <Button label="Cancel" kind="secondary" onPress={() => router.back()} disabled={busy} />
+      </Page>
     </KeyboardAvoidingView>
   );
 }

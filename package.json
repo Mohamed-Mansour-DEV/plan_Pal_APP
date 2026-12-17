@@ -72,7 +72,10 @@
     "test:security:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.security-db.config.ts",
     "security:scan": "node scripts/security/scan-secrets.mjs",
     "pretest:consent:db": "npm run build --workspace @plan-pal/api",
-    "test:consent:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.consent-db.config.ts"
+    "test:consent:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.consent-db.config.ts",
+    "test:scale:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.scale-db.config.ts",
+    "measure:dc046": "node --env-file-if-exists=.env --import tsx scripts/db/dc046-measure.mjs",
+    "jobs:retention": "node --env-file-if-exists=.env --import tsx apps/api/src/jobs/data-retention.ts"
   },
   "dependencies": {
     "pg": "8.23.1"

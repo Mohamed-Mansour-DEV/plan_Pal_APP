@@ -1,0 +1,6 @@
+
+> plan-pal@0.0.0 jobs:retention
+> node --env-file-if-exists=.env --import tsx apps/api/src/jobs/data-retention.ts
+
+.env not found. Continuing without it.
+Data retention: {"history":{"moved":50000,"deleted":0,"batches":50,"truncated":true},"purged":{"planProposals":{"moved":0,"deleted":50000,"batches":50,"truncated":true},"commandDrafts":{"moved":0,"deleted":11188,"batches":12,"truncated":false},"executionRecords":{"moved":0,"deleted":50000,"batches":50,"truncated":true}}}
