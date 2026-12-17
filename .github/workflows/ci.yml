@@ -74,6 +74,10 @@ jobs:
         run: npm run test:planner-race:db
       - name: Verify DC-003 owner boundaries on isolated PostgreSQL
         run: npm run test:identity:db
+      - name: Verify DC-046 query plans, retention and owner move rehearsal on scratch databases
+        run: npm run test:scale:db
+      - name: Run the DC-046 data retention job once
+        run: npm run jobs:retention
       - name: Verify DC-002 migrations and invariants on an isolated database
         run: npm run test:contracts:db
       - name: Install the pinned Playwright Chromium build

@@ -1,0 +1,180 @@
+import { createHash } from 'node:crypto';
+import type pg from 'pg';
+import type { OwnerDirectory, ShardId } from './owner-routing.js';
+
+/**
+ * DC-046 owner move (shard / partition migration) rehearsal logic. Moves ONE owner's complete data
+ * from a source database to a target database, proves nothing was lost or re-owned, then flips the
+ * routing directory. The caller supplies two connections; nothing here knows about services.
+ *
+ * Protocol: freeze writes for the owner -> copy in one target transaction -> verify counts, ids and
+ * content fingerprints -> flip the directory -> thaw -> (later, separately) purge the source copy.
+ * If anything fails before the flip the target transaction rolls back and the owner is thawed on
+ * the source: nothing changed anywhere.
+ */
+
+export type Queryable = Pick<pg.ClientBase, 'query'>;
+
+type TableSpec = Readonly<{
+  table: string;
+  /** Columns that identify a row and must be preserved exactly (empty: ids are shard-local, content is compared instead). */
+  keys: readonly string[];
+  /** Columns excluded from the content fingerprint (shard-local surrogate keys). */
+  volatile?: readonly string[];
+}>;
+
+/**
+ * Every owner-scoped table, in foreign-key order. tests/scale-db/owner-move.test.mjs fails if a
+ * table with an owner_id column exists that is neither listed here nor in EXCLUDED_TABLES, so a
+ * future ticket that adds an owner-scoped table cannot silently be left behind by a move.
+ */
+export const OWNER_TABLES: readonly TableSpec[] = [
+  { table: 'user_profiles', keys: ['owner_id'] },
+  { table: 'profile_goals', keys: ['id'] },
+  { table: 'profile_responsibilities', keys: ['id'] },
+  { table: 'task_lists', keys: ['id'] },
+  { table: 'tasks', keys: ['id'] },
+  { table: 'classifications', keys: ['task_id'] },
+  { table: 'classification_inputs', keys: ['task_id'] },
+  { table: 'classification_history', keys: [], volatile: ['id'] },
+  { table: 'classification_history_archive', keys: [], volatile: ['id', 'archived_at'] },
+  { table: 'availability', keys: ['id'] },
+  { table: 'schedule_blocks', keys: ['id'] },
+  { table: 'plan_proposals', keys: ['id'] },
+  { table: 'command_drafts', keys: ['id'] },
+  { table: 'execution_records', keys: ['idempotency_key'] },
+  { table: 'consents', keys: ['owner_id'] },
+  { table: 'jobs', keys: ['id'] },
+];
+
+/** Tables with an owner_id that are intentionally NOT moved with the owner, and why. */
+export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
+  account_deletion_receipts: 'Control-plane record; owner_id is nullable by design (SET NULL on erasure) and receipts must stay in one global place.',
+};
+
+export class OwnerMoveError extends Error {
+  constructor(message: string) { super(message); this.name = 'OwnerMoveError'; }
+}
+
+const INSERT_CHUNK = 2000;
+const ident = (name: string) => `"${name.replace(/"/g, '""')}"`;
+const ownerPredicate = () => 'owner_id = $1';
+
+/** Order-independent content fingerprint and row count of one owner's rows in one table. */
+export async function fingerprint(db: Queryable, spec: TableSpec, ownerId: string) {
+  const strip = (spec.volatile ?? []).map(column => ` - '${column}'`).join('');
+  const { rows } = await db.query(
+    `SELECT count(*)::bigint AS n,
+       COALESCE(md5(string_agg(h, '' ORDER BY h)), md5('')) AS content
+     FROM (SELECT md5((to_jsonb(t)${strip})::text) AS h FROM ${ident(spec.table)} t WHERE ${ownerPredicate()}) x`, [ownerId]);
+  let keys = md5Empty;
+  if (spec.keys.length) {
+    const columns = spec.keys.map(ident).join(', ');
+    const k = await db.query(`SELECT COALESCE(md5(string_agg(k, ',' ORDER BY k)), md5('')) AS keys FROM (SELECT concat_ws('|', ${columns}) AS k FROM ${ident(spec.table)} WHERE ${ownerPredicate()}) x`, [ownerId]);
+    keys = k.rows[0].keys;
+  }
+  return { count: Number(rows[0].n), content: String(rows[0].content), keys: String(keys) };
+}
+const md5Empty = createHash('md5').update('').digest('hex');
+
+export type TableReport = { table: string; source: number; target: number; keysMatch: boolean; contentMatch: boolean };
+export type MoveReport = {
+  ownerId: string; from: ShardId; to: ShardId; tables: TableReport[]; rows: number;
+  foreignOwnersUntouched: boolean; epochBefore: number; epochAfter: number;
+};
+
+async function schemaVersions(db: Queryable) {
+  return (await db.query('SELECT version, checksum FROM schema_migrations ORDER BY version')).rows.map(row => `${row.version}:${row.checksum}`).join(',');
+}
+
+async function foreignOwnerFingerprint(db: Queryable, ownerId: string) {
+  // Cheap isolation proof for the target: how many OTHER owners' rows exist, per core table.
+  const result: Record<string, number> = {};
+  for (const table of ['tasks', 'classifications', 'schedule_blocks']) {
+    result[table] = Number((await db.query(`SELECT count(*)::bigint AS n FROM ${ident(table)} WHERE owner_id <> $1`, [ownerId])).rows[0].n);
+  }
+  return JSON.stringify(result);
+}
+
+async function copyTable(source: Queryable, target: Queryable, spec: TableSpec, ownerId: string) {
+  const { table } = spec;
+  const { rows } = await source.query(`SELECT to_jsonb(t) AS row FROM ${ident(table)} t WHERE ${ownerPredicate()}${table.startsWith('classification_history') ? ' ORDER BY recorded_at, id' : ''}`, [ownerId]);
+  const records = rows.map(row => row.row);
+  if (table === 'task_lists') {
+    // The profile insert trigger already created an Inbox with a new id. Re-point it at the source Inbox id so
+    // every list id is preserved, then insert the remaining lists.
+    const inbox = records.find(record => record.is_inbox);
+    if (inbox) {
+      await target.query('UPDATE task_lists SET id = $2, name = $3, sort_order = $4, version = $5 WHERE owner_id = $1 AND is_inbox', [ownerId, inbox.id, inbox.name, inbox.sort_order, inbox.version]);
+    }
+    records.splice(0, records.length, ...records.filter(record => !record.is_inbox));
+  }
+  for (let offset = 0; offset < records.length; offset += INSERT_CHUNK) {
+    const chunk = JSON.stringify(records.slice(offset, offset + INSERT_CHUNK));
+    if (table.startsWith('classification_history')) {
+      // History ids are shard-local surrogate keys that nothing references: assign fresh ones from the target
+      // sequence, in recorded order, so ids stay unique on the target.
+      await target.query(
+        `INSERT INTO ${ident(table)}(id, owner_id, task_id, snapshot, recorded_at${table.endsWith('archive') ? ', archived_at' : ''}) ${table.endsWith('archive') ? '' : 'OVERRIDING SYSTEM VALUE'}
+         SELECT nextval(pg_get_serial_sequence('classification_history', 'id')), r.owner_id, r.task_id, r.snapshot, r.recorded_at${table.endsWith('archive') ? ', r.archived_at' : ''}
+         FROM jsonb_populate_recordset(null::${ident(table)}, $1::jsonb) r ORDER BY r.recorded_at`, [chunk]);
+    } else {
+      await target.query(`INSERT INTO ${ident(table)} SELECT * FROM jsonb_populate_recordset(null::${ident(table)}, $1::jsonb)`, [chunk]);
+    }
+  }
+}
+
+export type MoveOptions = Readonly<{
+  ownerId: string; from: ShardId; to: ShardId; directory: OwnerDirectory;
+  /** Test hook: runs after the copy and before the flip, e.g. to inject a failure. */
+  beforeFlip?: () => Promise<void>;
+}>;
+
+/**
+ * Moves one owner. `source` and `target` must each be a dedicated connection (the move uses a
+ * transaction on both). Throws OwnerMoveError and leaves the target empty of this owner on any mismatch.
+ */
+export async function moveOwner(source: pg.ClientBase, target: pg.ClientBase, options: MoveOptions): Promise<MoveReport> {
+  const { ownerId, directory } = options;
+  if (directory.shardOf(ownerId) !== options.from) throw new OwnerMoveError('Owner is not routed to the source shard.');
+  if (await schemaVersions(source) !== await schemaVersions(target)) throw new OwnerMoveError('Source and target schemas differ; migrate both first.');
+  if ((await target.query('SELECT 1 FROM user_profiles WHERE owner_id = $1', [ownerId])).rowCount) throw new OwnerMoveError('Target already has this owner.');
+  const epochBefore = directory.epoch;
+  const otherBefore = await foreignOwnerFingerprint(target, ownerId);
+
+  directory.freeze(ownerId);
+  const tables: TableReport[] = [];
+  try {
+    await source.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    await target.query('BEGIN');
+    for (const spec of OWNER_TABLES) await copyTable(source, target, spec, ownerId);
+    for (const spec of OWNER_TABLES) {
+      const [from, to] = [await fingerprint(source, spec, ownerId), await fingerprint(target, spec, ownerId)];
+      tables.push({ table: spec.table, source: from.count, target: to.count, keysMatch: from.keys === to.keys, contentMatch: from.content === to.content });
+    }
+    const bad = tables.find(t => t.source !== t.target || !t.keysMatch || !t.contentMatch);
+    if (bad) throw new OwnerMoveError(`Verification failed for ${bad.table}.`);
+    const foreignOwnersUntouched = await foreignOwnerFingerprint(target, ownerId) === otherBefore;
+    if (!foreignOwnersUntouched) throw new OwnerMoveError('Target rows of other owners changed.');
+    await options.beforeFlip?.();
+    await target.query('COMMIT');
+    await source.query('COMMIT');
+    directory.pin(ownerId, options.to);
+    return { ownerId, from: options.from, to: options.to, tables, rows: tables.reduce((sum, t) => sum + t.target, 0),
+      foreignOwnersUntouched, epochBefore, epochAfter: directory.epoch };
+  } catch (error) {
+    await target.query('ROLLBACK').catch(() => undefined);
+    await source.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    directory.thaw(ownerId);
+  }
+}
+
+/** Removes the source copy after the flip and a soak period. Refuses unless the directory already routes elsewhere. */
+export async function purgeMovedOwner(source: Queryable, ownerId: string, from: ShardId, directory: OwnerDirectory) {
+  if (directory.shardOf(ownerId) === from) throw new OwnerMoveError('Owner still routes to this shard; refusing to purge.');
+  // user_profiles cascades to every owner table (including the archive).
+  const { rowCount } = await source.query('DELETE FROM user_profiles WHERE owner_id = $1', [ownerId]);
+  return rowCount ?? 0;
+}

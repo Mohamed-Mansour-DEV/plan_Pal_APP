@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { ConfigurationError, readApiConfig } from './config.js';
 import { PostgresDatabase } from './database.js';
+import { readDatabasePoolConfig } from './data/pool-config.js';
 import { identityConfig, SupabaseIdentity } from './modules/identity/auth.js';
 import { readAllowedOrigins } from './modules/identity/origins.js';
 import OpenAI from 'openai';
@@ -14,7 +15,7 @@ async function main() {
   const identity = identityConfig(process.env);
   const voice = transcriptionConfig(process.env); // DC-020: undefined (off) unless TRANSCRIPTION_ENABLED=true
   const commands = commandsConfig(process.env); // DC-021: undefined (off) unless COMMANDS_ENABLED=true
-  const app = createApp({ database: new PostgresDatabase(config.databaseUrl),
+  const app = createApp({ database: new PostgresDatabase(config.databaseUrl, readDatabasePoolConfig(process.env)),
     ...(identity ? { identity: new SupabaseIdentity(identity) } : {}),
     allowedOrigins: readAllowedOrigins(process.env.ALLOWED_ORIGINS),
     ...(voice ? { transcription: {
