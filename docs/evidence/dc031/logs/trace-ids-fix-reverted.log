@@ -1,0 +1,38 @@
+
+ RUN  v5.1.0 <repo>
+
+ ❯ tests/foundation/trace-ids.test.ts (16 tests | 3 failed) 335ms
+   ❯ DC-031 request IDs on errors (16)
+     × malformed JSON: 422 VALIDATION_ERROR carries a request ID that matches the access log 10ms
+     × empty JSON body: 422 VALIDATION_ERROR carries a request ID that matches the access log 6ms
+     × unsupported content type: 422 VALIDATION_ERROR carries a request ID that matches the access log 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/foundation/trace-ids.test.ts > DC-031 request IDs on errors > malformed JSON: 422 VALIDATION_ERROR carries a request ID that matches the access log
+ FAIL  tests/foundation/trace-ids.test.ts > DC-031 request IDs on errors > empty JSON body: 422 VALIDATION_ERROR carries a request ID that matches the access log
+ FAIL  tests/foundation/trace-ids.test.ts > DC-031 request IDs on errors > unsupported content type: 422 VALIDATION_ERROR carries a request ID that matches the access log
+AssertionError: expected 500 to be 422 // Object.is equality
+
+- Expected
++ Received
+
+- 422
++ 500
+
+ ❯ tests/foundation/trace-ids.test.ts:70:33
+     68|     const app = build(db === 'none' || db === undefined ? {} : { datab…
+     69|     const response = await app.inject(request);
+     70|     expect(response.statusCode).toBe(status);
+       |                                 ^
+     71|     const body = response.json() as { error: { code: string; message: …
+     72|     expect(body.error.code).toBe(code);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 13 passed (16)
+   Start at  16:29:24
+   Duration  1.62s (import 51%, tests 29%, transform 19%, worker 1%)
+
