@@ -1,0 +1,14 @@
+
+> plan-pal@0.0.0 test:planner-race:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.planner-race-db.config.ts
+
+.env not found. Continuing without it.
+
+ RUN  v5.1.0 <repo>
+
+
+ Test Files  1 passed (1)
+      Tests  40 passed (40)
+   Start at  12:08:37
+   Duration  5.45s (tests 90%, import 7%, transform 3%)
+
