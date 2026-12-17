@@ -20,14 +20,15 @@ Plan Pal is a task planner. Tasks live in four groups: Do first, Schedule,
 Handle quickly, Consider later.
 
 1. Sign in with the review account above.
-2. Planning: open the Plan tab, add a task, move it between groups, open Today
-   and confirm it appears.
-3. AI command: on Today, open the command panel, type "add buy milk to
-   Handle quickly", review the proposed change, then Confirm. Nothing is saved
-   until you confirm. Cancel discards it.
-4. Voice (only if listed in the release notes): in the command panel, tap the
+2. Planning: open the Tasks tab and add a task, open the Matrix tab to see
+   the four groups, open Today and confirm the task appears. (The Plan tab is
+   the calendar.)
+3. AI command: on Today, tap "Type a command", type "add buy milk", review the
+   proposed change, then Confirm. Nothing is saved until you confirm. Cancel
+   discards it.
+4. Voice (only if listed in the release notes): in the command screen, tap the
    microphone, allow microphone access, say the command, review, Confirm.
-5. Account deletion and data requests: Settings, then Privacy.
+5. Account deletion: Settings, then the Delete account section.
 
 No in-app purchases, no ads, no third-party sign-in.
 Contact for review questions: <OWNER: email>
