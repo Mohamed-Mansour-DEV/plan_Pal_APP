@@ -92,11 +92,14 @@ describe('DC-003 signed-token and provider boundary (simulated provider HTTP)', 
     expect(response.json().owner_id).toBe(owner);
   });
   for (const operation of operations) {
-    it(`${operation.public || operation.receipt ? 'preserves unimplemented public proof flow' : 'rejects unauthenticated'} ${operation.method} /api/v1${operation.path}`, async () => {
+    // DC-040 implemented the public proof flow: it skips the account JWT gate but
+    // still fails closed (invalid input, or no receipt-scoped token).
+    it(`${operation.public || operation.receipt ? 'keeps public proof flow outside account auth and fails closed' : 'rejects unauthenticated'} ${operation.method} /api/v1${operation.path}`, async () => {
       const url = '/api/v1' + operation.path.replace(/\{[^}]+\}/g, owner);
       const response = await app.inject({ method: operation.method, url });
-      expect(response.statusCode).toBe(operation.public || operation.receipt ? 404 : 401);
-      expect(response.json().error.code).toBe(operation.public || operation.receipt ? 'NOT_FOUND' : 'UNAUTHENTICATED');
+      expect(response.statusCode).toBe(operation.public ? 422 : 401);
+      expect(response.json().error.code).toBe(operation.public ? 'VALIDATION_ERROR' : 'UNAUTHENTICATED');
+      if (operation.receipt) expect(response.json().error.message).toBe('A receipt link is required.');
     });
   }
   it('keeps health checks public and fails closed when auth is not configured', async () => {

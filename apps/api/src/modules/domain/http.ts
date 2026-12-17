@@ -21,6 +21,10 @@ export const validator = createValidator(Ajv2020, formats) as {
   response(operation: string, status: number, output: unknown): { valid: boolean };
 };
 
+/** Contract checks for handlers that cannot use route(), such as DC-040's public deletion paths. */
+export const validRequest = (operation: string, input: unknown) => validator.request(operation, input).valid;
+export const validResponse = (operation: string, status: number, output: unknown) => validator.response(operation, status, output).valid;
+
 const dateFields = new Set(['created_at','updated_at','completed_at','due_at','archived_at','classified_at','start_at','end_at']);
 export function normalizeDates(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(normalizeDates);

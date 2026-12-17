@@ -1,0 +1,13 @@
+
+> plan-pal@0.0.0 test:deletion:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.deletion-db.config.ts
+
+
+ RUN  v5.1.0 <repo>
+
+
+ Test Files  2 passed (2)
+      Tests  19 passed (19)
+   Start at  01:08:17
+   Duration  19.50s (tests 94%, import 4%, transform 2%)
+
