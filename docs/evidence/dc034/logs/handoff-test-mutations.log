@@ -1,0 +1,8 @@
+Each line: one deliberate error, then node --test docs/evidence/dc034/handoff.test.mjs, then the file restored.
+README gate summary changed -> # pass 6 # fail 1 
+manifest checksum changed -> # pass 5 # fail 2 
+manifest engineeringReady true -> # pass 5 # fail 2 
+matrix A2 marked PASS -> # pass 6 # fail 1 
+dossier store-approval claim -> # pass 6 # fail 1 
+README signature filled -> # pass 6 # fail 1 
+after restore -> # pass 7 # fail 0 
