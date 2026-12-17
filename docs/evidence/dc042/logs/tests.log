@@ -1,0 +1,21 @@
+$ npx jest --ci
+Test Suites: 22 passed, 22 total
+Tests:       3 skipped, 151 passed, 154 total
+
+$ npm run test:release
+ok 1 - a clean pair of production builds produces a manifest and checksums
+ok 2 - a secret inside an artifact blocks the manifest
+ok 3 - builds from another commit, profile or status are refused
+ok 4 - development or unexpected identifiers are refused
+ok 5 - a production Android build must be an AAB
+ok 6 - uncommitted changes in the source tree are refused
+ok 7 - symbol files are hashed when given
+ok 8 - the secret patterns match real key shapes and ignore the public publishable key
+ok 9 - the ZIP reader returns deflated entries
+ok 10 - the build driver checks the owner identifiers and never submits
+# tests 10
+# pass 10
+# fail 0
+
+$ npm run typecheck
+exit 0

@@ -1,0 +1,22 @@
+$ APP_VARIANT=production npx expo config --type public --json   (no owner identifiers)
+needs the owner's PLAN_PAL_IOS_BUNDLE_ID, PLAN_PAL_ANDROID_PACKAGE, PLAN_PAL_EAS_PROJECT_ID
+
+$ APP_VARIANT=production PLAN_PAL_*=<example owner values> EAS_BUILD_GIT_COMMIT_HASH=<HEAD> npx expo config --type public --json
+ios com.example.planpal android com.example.planpal extra.release {"variant": "production", "commit": "adf49f8cec6e558f42a053f716e87dc04fb6ff36"}
+
+$ APP_VARIANT=development npx expo config --type public --json
+ios app.planpal.dev extra.release absent
+
+$ node scripts/release-build.mjs --profile production --dry-run   (no owner identifiers in the shell)
+build: npx --yes eas-cli build --profile production --platform all --non-interactive --wait --json > release/production/builds.json
+FAIL: not starting (4 problems)
+- the working tree has uncommitted changes; EAS would build something other than the recorded commit
+- PLAN_PAL_IOS_BUNDLE_ID is not set in this shell; set it here and in the EAS "production" environment
+- PLAN_PAL_ANDROID_PACKAGE is not set in this shell; set it here and in the EAS "production" environment
+- PLAN_PAL_EAS_PROJECT_ID is not set in this shell; set it here and in the EAS "production" environment
+exit 1
+
+$ node scripts/release-build.mjs --profile production --dry-run   (clean tree, example owner identifiers in the shell)
+build: npx --yes eas-cli build --profile production --platform all --non-interactive --wait --json > release/production/builds.json
+dry run: preconditions met, nothing sent to EAS
+exit 0
