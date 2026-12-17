@@ -56,8 +56,16 @@ export function route(app: FastifyInstance, db: DatabaseDependency,
   } });
 }
 
+/**
+ * Create the owner's profile row if it is missing. DC-031: the insert is attempted only when no
+ * row exists. A plain INSERT ... ON CONFLICT DO NOTHING fires the BEFORE INSERT timezone trigger
+ * (a pg_timezone_names scan, about 230 ms on the release test machine) on every request, even
+ * though the row already exists. ON CONFLICT still covers two first requests racing.
+ */
+export const ENSURE_PROFILE = 'INSERT INTO user_profiles(owner_id) SELECT $1 WHERE NOT EXISTS (SELECT 1 FROM user_profiles WHERE owner_id=$1) ON CONFLICT DO NOTHING';
+
 export async function lockProfile(client: Client, owner: string) {
-  await client.query('INSERT INTO user_profiles(owner_id) VALUES ($1) ON CONFLICT DO NOTHING', [owner]);
+  await client.query(ENSURE_PROFILE, [owner]);
   const { rows } = await client.query<{ version: string; context_version: string; schedule_version: string }>(
     'SELECT version, context_version, schedule_version FROM user_profiles WHERE owner_id=$1 FOR UPDATE', [owner]);
   return rows[0]!;

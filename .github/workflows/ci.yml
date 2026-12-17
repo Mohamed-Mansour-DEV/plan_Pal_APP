@@ -40,6 +40,8 @@ jobs:
           cache: npm
       - run: npm ci --no-fund
       - run: npm run build
+      - name: Scan the built web bundle and tracked files for secrets (DC-029)
+        run: npm run security:scan
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
@@ -76,6 +78,8 @@ jobs:
         run: npm run test:planner-race:db
       - name: Verify DC-003 owner boundaries on isolated PostgreSQL
         run: npm run test:identity:db
+      - name: Verify DC-029 privacy, provider limits and access hardening on isolated PostgreSQL
+        run: npm run test:security:db
       - name: Verify DC-002 migrations and invariants on an isolated database
         run: npm run test:contracts:db
       - name: Install the pinned Playwright Chromium build
@@ -91,3 +95,74 @@ jobs:
       - name: Deliberate failing-test proof
         if: contains(github.event.head_commit.message, '[ci-failure-proof]')
         run: npm run test:intentional-failure
+
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up exact Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.21.0
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - name: Install the pinned native workspace
+        run: npm run mobile:install
+      - run: npm run typecheck:mobile
+      - run: npm run test:mobile
+      - name: Check native dependency versions against the Expo SDK
+        run: npm run deps:check --prefix apps/mobile
+      - name: Bundle iOS and Android JavaScript
+        run: npm run export:mobile
+      - name: Regenerate native projects twice and compare
+        run: npm run verify:mobile:native
+
+  # DC-035: compile the Android app and publish installable APKs for the physical-phone smoke test.
+  # Both are signed with the template's debug key: for testing only, never for a store.
+  mobile-android:
+    needs: mobile
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_NO_TELEMETRY: 1
+      CI: 1
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up exact Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.21.0
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - name: Install the pinned native workspace
+        run: npm run mobile:install
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --clean --no-install --platform android
+      - name: Compile the development and smoke-test APKs
+        working-directory: apps/mobile/android
+        run: |
+          set -o pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          # arm64 only: it covers current Android phones and avoids compiling native code four times.
+          if ! ./gradlew assembleDebug assembleRelease --no-daemon \
+            -PreactNativeArchitectures=arm64-v8a \
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" 2>&1 | tee gradle.log; then
+            echo "===== Why the build failed ====="
+            grep -A30 "What went wrong" gradle.log | head -80 || true
+            exit 1
+          fi
+      - name: Publish the APKs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plan-pal-android-apks
+          path: |
+            apps/mobile/android/app/build/outputs/apk/debug/*.apk
+            apps/mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14

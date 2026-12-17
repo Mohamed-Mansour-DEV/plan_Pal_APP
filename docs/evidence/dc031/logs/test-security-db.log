@@ -1,0 +1,30 @@
+
+> plan-pal@0.0.0 pretest:security:db
+> npm run build --workspace @plan-pal/api
+
+
+> @plan-pal/api@0.0.0 prebuild
+> npm run build --workspace @plan-pal/domain
+
+
+> @plan-pal/domain@0.1.0 build
+> tsc --project tsconfig.json
+
+
+> @plan-pal/api@0.0.0 build
+> tsc --project tsconfig.json
+
+
+> plan-pal@0.0.0 test:security:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.security-db.config.ts
+
+.env not found. Continuing without it.
+
+ RUN  v5.1.0 <repo>
+
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  16:00:46
+   Duration  14.90s (tests 90%, import 6%, transform 4%)
+

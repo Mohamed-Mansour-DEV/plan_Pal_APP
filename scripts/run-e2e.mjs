@@ -46,7 +46,7 @@ function stopServer() {
 let finalStatus = 1;
 try {
   await waitForServer();
-  const result = spawnSync(process.execPath, [playwrightCli, 'test'], {
+  const result = spawnSync(process.execPath, [playwrightCli, 'test', ...process.argv.slice(2)], {
     cwd: root,
     env: { ...process.env, E2E_WEB_ORIGIN: origin },
     stdio: 'inherit',

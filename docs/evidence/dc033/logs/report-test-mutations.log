@@ -1,0 +1,9 @@
+Each line: one deliberate error, then node --test docs/evidence/dc033/report.test.mjs, then the file restored.
+final-report.md sed 's/| W50 | 7–13 Dec | 56 |/| W50 | 7–13 Dec | 57 |/' -> # pass 7 # fail 1 
+final-report.md sed 's/332 h by Jira estimates/330 h by Jira estimates/' -> # pass 7 # fail 1 
+final-report.md sed 's/757 unit tests passed/758 unit tests passed/' -> # pass 7 # fail 1 
+final-report.md sed 's/(M5)/()/' -> # pass 7 # fail 1 
+final-report.md sed 's|pull/49)|pull/99)|' -> # pass 6 # fail 2 
+final-report.md sed 's/90 e2e tests passed, 2 skipped/90 e2e tests passed/' -> # pass 7 # fail 1 
+presentation.md slide 8 renamed 9 -> # pass 7 # fail 1 
+after restore -> # pass 8 # fail 0 
