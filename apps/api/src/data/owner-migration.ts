@@ -7,7 +7,8 @@ import type { OwnerDirectory, ShardId } from './owner-routing.js';
  * from a source database to a target database, proves nothing was lost or re-owned, then flips the
  * routing directory. The caller supplies two connections; nothing here knows about services.
  *
- * Protocol: freeze writes for the owner -> copy in one target transaction -> verify counts, ids and
+ * Protocol: freeze writes for the owner -> wait for writes already open to finish (bounded, else fail and
+ * thaw) -> snapshot and copy in one target transaction -> verify counts, ids and
  * content fingerprints -> flip the directory -> thaw -> (later, separately) purge the source copy.
  * If anything fails before the flip the target transaction rolls back and the owner is thawed on
  * the source: nothing changed anywhere.
@@ -128,6 +129,8 @@ export type MoveOptions = Readonly<{
   ownerId: string; from: ShardId; to: ShardId; directory: OwnerDirectory;
   /** Test hook: runs after the copy and before the flip, e.g. to inject a failure. */
   beforeFlip?: () => Promise<void>;
+  /** How long to wait for writes that were already open when the freeze started. Default 10000 ms. */
+  writeDrainTimeoutMs?: number;
 }>;
 
 /**
@@ -145,6 +148,12 @@ export async function moveOwner(source: pg.ClientBase, target: pg.ClientBase, op
   directory.freeze(ownerId);
   const tables: TableReport[] = [];
   try {
+    // freeze() only stops NEW writes. A write that is already open could commit after the snapshot and be
+    // lost when the source copy is purged, so wait for those first. Fail (and thaw) if they do not finish.
+    const timeoutMs = options.writeDrainTimeoutMs ?? 10_000;
+    if (!await directory.waitForWrites(ownerId, timeoutMs)) {
+      throw new OwnerMoveError(`Move aborted: ${directory.openWrites(ownerId)} write(s) for this owner were still open after ${timeoutMs} ms. Nothing was copied; retry when writes finish.`);
+    }
     await source.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     await target.query('BEGIN');
     for (const spec of OWNER_TABLES) await copyTable(source, target, spec, ownerId);
@@ -157,8 +166,9 @@ export async function moveOwner(source: pg.ClientBase, target: pg.ClientBase, op
     const foreignOwnersUntouched = await foreignOwnerFingerprint(target, ownerId) === otherBefore;
     if (!foreignOwnersUntouched) throw new OwnerMoveError('Target rows of other owners changed.');
     await options.beforeFlip?.();
-    await target.query('COMMIT');
+    // End the read-only source snapshot first: it cannot lose data, and if it fails the target is still rolled back.
     await source.query('COMMIT');
+    await target.query('COMMIT');
     directory.pin(ownerId, options.to);
     return { ownerId, from: options.from, to: options.to, tables, rows: tables.reduce((sum, t) => sum + t.target, 0),
       foreignOwnersUntouched, epochBefore, epochAfter: directory.epoch };

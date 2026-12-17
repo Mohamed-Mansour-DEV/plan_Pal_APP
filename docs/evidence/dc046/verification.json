@@ -3,7 +3,7 @@
   "date": "2026-12-17",
   "branch": "arda-dc-046",
   "base": "cd729ad58d662ba63ea3eadd9687683149b1994e",
-  "tested": "5b912ce607d03d99ca0674c1c44e8d00bb839b26",
+  "tested": "149b39ca2ad27f968bea70bc89e533e3ec992ada plus the review round 1 changes (committed together as the Review round 1 commit)",
   "runtime": {
     "node": "v24.21.0",
     "npm": "11.19.0",
@@ -189,5 +189,51 @@
     "owners": 100000,
     "tasks": 2783261,
     "note": "about 0.14% of the 2B-row model; synthetic skew: 10 whales x100,000, 200 hot x5,000, 4,000 mid x100, 95,790 small 1-7 tasks"
+  },
+  "reviewRound1": {
+    "summary": "Owner move now waits for writes already open (bounded) before the snapshot; commit order and docs fixed.",
+    "commands": [
+      {
+        "command": "npm run lint",
+        "log": "logs/lint-r1.log",
+        "exit": 0,
+        "result": "passed"
+      },
+      {
+        "command": "npm run typecheck",
+        "log": "logs/typecheck-r1.log",
+        "exit": 0,
+        "result": "passed"
+      },
+      {
+        "command": "npm test",
+        "log": "logs/test-r1.log",
+        "exit": 0,
+        "result": "passed",
+        "counts": "751 passed, 3 skipped (41 files passed, 1 skipped)"
+      },
+      {
+        "command": "npm run test:integration",
+        "log": "logs/test-integration-r1.log",
+        "exit": 0,
+        "result": "passed",
+        "counts": "319 passed (13 files)"
+      },
+      {
+        "command": "npm run test:scale:db",
+        "log": "logs/test-scale-db-r1.log",
+        "exit": 0,
+        "result": "passed",
+        "counts": "24 passed (22 before, 2 new open-write tests)"
+      },
+      {
+        "command": "npm run test:classification:db",
+        "log": "logs/test-classification-db-r1.log",
+        "exit": 0,
+        "result": "passed",
+        "counts": "23 passed"
+      }
+    ],
+    "notRerun": "build and the other DB suites (profile, tasks, availability, schedule, planner, apply, commands, planner-race, identity, contracts): no code they cover changed in this round."
   }
 }

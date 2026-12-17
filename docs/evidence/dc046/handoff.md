@@ -75,7 +75,7 @@ All run on the tested commit, logs in `logs/` (paths scrubbed to `<repo>`); see 
 | `npm run lint`, `typecheck`, `build` | pass |
 | `npm test` | 737 passed, 3 skipped (40 files; includes `tests/foundation/data-access.test.ts`) |
 | `npm run test:integration` | 319 passed |
-| `npm run test:scale:db` (new) | 22 passed: query plans 5, retention 4, routing/move/pool 13 |
+| `npm run test:scale:db` (new) | 24 passed: query plans 5, retention 4, routing/move/pool 15 (round 1 added 2 open-write tests; see Review round 1) |
 | `test:profile:db` 10, `tasks:db` 8, `classification:db` 23, `availability:db` 6, `schedule:db` 7, `planner:db` 7, `apply:db` 21, `commands:db` 17, `planner-race:db` 40, `identity:db` 35 | all pass |
 | `test:contracts:db`, `contracts:check`, `test:contracts` (50) | pass (migration list now includes 007) |
 | `npm run jobs:retention` on the 2.8M-task database | ran; bounded batches, `truncated: true` while history backlog remains |
@@ -109,5 +109,23 @@ None for this code. Production provisioning, retention windows, publication and 
 6. `GET /tasks` performs up to 100 classification refresh writes per request: consider moving that to background work.
 7. A per-account task cap or planning window is needed before a 100,000-task account is supported.
 8. No DC-002 contract change was needed (cursor already exists on `GET /tasks`).
+
+## Review round 1
+
+Finding (changes requested): an owner move could lose a saved change. `freeze()` stopped only NEW writes; a write already open could commit after the snapshot and vanish when the source copy was purged.
+
+Fixed:
+* `OwnerDirectory` now counts open writes per owner (`beginWrite`/`endWrite`, `waitForWrites`). `InProcessOwnerRouter.write()` registers the write right after the frozen check and releases it after the consistency token is issued.
+* `moveOwner` freezes, then waits for open writes (default 10 s, option `writeDrainTimeoutMs`) before the snapshot. If they do not finish it throws `OwnerMoveError` ("N write(s) ... still open after X ms"), copies nothing and thaws.
+* The read-only source snapshot is now committed before the target, so a failing source commit can no longer leave a target copy.
+* Tests (`tests/scale-db/owner-routing-move.test.mjs`): a write is OPEN with a changed title when the move starts; the move does not finish while it is open; after commit the new title is on the target and the report matches. A second test proves the bounded wait fails clearly, thaws and copies nothing.
+
+Documented as known limits (architecture doc section 7, runbook section 6): the freeze and open-write wait work only inside one process and must be solved before the router is connected to the app; archived `classification_history` does not count toward `HISTORY_LIMIT`, has no cap and nothing reads it yet; if the target commit succeeds but its acknowledgement is lost, the target keeps a copy until `purgeMovedOwner` is run against it (manual).
+
+Tests (logs `*-r1.log`): lint, typecheck pass; `npm test` 751 passed, 3 skipped; `test:integration` 319 passed; `test:scale:db` 24 passed; `test:classification:db` 23 passed. Build and the other DB suites were not rerun: nothing they cover changed.
+
+Merge notes:
+* Timezone fix (D31-02) also exists in PR #44 (branch arda-dc-031), same function. Our `CREATE OR REPLACE FUNCTION dc002_check_timezone()` is idempotent, so the second PR to merge needs only a trivial cleanup of the duplicate.
+* After PR #47 (DC-040) merges, its account-erasure test needs an entry for `classification_history_archive` (added here by migration 007). Not edited in this PR.
 
 Reviewer and review outcome: pending (reviewer A). Next concrete action: reviewer A reviews the branch; owner decides retention windows and the load-test funding. Public publication remains an owner action.

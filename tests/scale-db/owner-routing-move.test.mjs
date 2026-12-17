@@ -141,6 +141,55 @@ describe('owner move rehearsal (shard a -> shard b)', () => {
     expect(writeBlocked).toBe(true);
     expect(readServed).toBe(true);
   });
+
+  it('waits for a write that is already open, so the committed change is on the target (no lost write)', async () => {
+    const owner = a.owners.mid[3];
+    const taskId = (await a.pool.query('SELECT id FROM tasks WHERE owner_id=$1 ORDER BY id LIMIT 1', [owner])).rows[0].id;
+    let opened, release;
+    const isOpen = new Promise(resolve => { opened = resolve; });
+    const gate = new Promise(resolve => { release = resolve; });
+    // 1. Open a write and change a title, do not commit yet.
+    const write = router.write(owner, async client => {
+      await client.query("UPDATE tasks SET title = 'changed during move' WHERE owner_id=$1 AND id=$2", [owner, taskId]);
+      opened(); await gate;
+    });
+    await isOpen;
+    const [source, target] = [await connect(a), await connect(b)];
+    let moved = false;
+    // 2. Start the move while the write is open: it must not snapshot yet.
+    const move = moveOwner(source, target, { ownerId: owner, from: 'a', to: 'b', directory }).then(report => { moved = true; return report; });
+    await new Promise(resolve => setTimeout(resolve, 400));
+    expect(moved).toBe(false);
+    expect(directory.isFrozen(owner)).toBe(true);
+    // 3. Commit the write; the move may now proceed.
+    release();
+    const { token } = await write;
+    const report = await move.finally(async () => { await source.end(); await target.end(); });
+    expect(report.tables.every(t => t.source === t.target && t.contentMatch)).toBe(true);
+    // 4. The acknowledged change is on the target; the token is from the old epoch, so reads use the new primary.
+    const read = await router.read(owner, async client => (await client.query('SELECT title FROM tasks WHERE id=$1 AND owner_id=$2', [taskId, owner])).rows[0].title, { after: token });
+    expect(read.value).toBe('changed during move');
+    expect(directory.shardOf(owner)).toBe('b');
+    expect(directory.openWrites(owner)).toBe(0);
+  });
+
+  it('fails clearly and thaws when an open write does not finish within the bound; nothing is copied', async () => {
+    const owner = a.owners.mid[4];
+    let opened, release;
+    const isOpen = new Promise(resolve => { opened = resolve; });
+    const gate = new Promise(resolve => { release = resolve; });
+    const write = router.write(owner, async () => { opened(); await gate; });
+    await isOpen;
+    const [source, target] = [await connect(a), await connect(b)];
+    try {
+      await expect(moveOwner(source, target, { ownerId: owner, from: 'a', to: 'b', directory, writeDrainTimeoutMs: 200 })).rejects.toThrow(/still open after 200 ms/);
+    } finally { await source.end(); await target.end(); }
+    expect(directory.isFrozen(owner)).toBe(false);
+    expect(directory.shardOf(owner)).toBe('a');
+    expect(Object.values(await countOwnerRows(b.pool, owner)).every(n => n === 0)).toBe(true);
+    release(); await write;
+    expect(directory.openWrites(owner)).toBe(0);
+  });
 });
 
 describe('read-after-write through the routing interface (real PostgreSQL)', () => {

@@ -1,0 +1,16 @@
+
+> plan-pal@0.0.0 test:scale:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.scale-db.config.ts
+
+.env not found. Continuing without it.
+
+ RUN  v5.1.0 <repo>
+
+Database connection failed in the background. Readiness will be checked again.
+Database connection failed in the background. Readiness will be checked again.
+
+ Test Files  3 passed (3)
+      Tests  24 passed (24)
+   Start at  17:30:48
+   Duration  18.35s (tests 88%, import 10%, transform 2%)
+

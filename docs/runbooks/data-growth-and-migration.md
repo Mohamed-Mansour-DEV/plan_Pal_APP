@@ -50,12 +50,16 @@ Symptoms: one owner's requests dominate CPU or lock waits, or its planning reque
 `moveOwner` in `apps/api/src/data/owner-migration.ts` implements steps 2–6; the rehearsal is `tests/scale-db/owner-routing-move.test.mjs`.
 
 1. Confirm both shards are at the same migration set; confirm the target has none of this owner's rows.
-2. Freeze the owner (writes return `OwnerMovingError`, the API layer must map this to a retryable error, which is not wired yet; reads continue). Expected freeze time scales with the owner's rows: measure it on the whale-sized rehearsal (see evidence) before moving a real hot owner.
+2. Freeze the owner (new writes return `OwnerMovingError`; the move then waits up to `writeDrainTimeoutMs`, default 10 s, for writes already open to finish and aborts with a clear error, thawing the owner and copying nothing, if they do not. The freeze and this wait work only inside one process: see the known limits in the architecture doc and solve it before the router is connected. The API layer must also map this to a retryable error, which is not wired yet; reads continue). Expected freeze time scales with the owner's rows: measure it on the whale-sized rehearsal (see evidence) before moving a real hot owner.
 3. Copy all owner tables in one target transaction (FK order; the Inbox row is re-pointed to the source id).
 4. Verify per table: row count, key fingerprint (ids), content fingerprint; verify other owners on the target are unchanged. Any mismatch aborts and rolls back; the owner stays on the source.
-5. Commit, flip the directory (epoch increases, old consistency tokens stop being honored), thaw.
+5. Commit the read-only source snapshot, then the target, flip the directory (epoch increases, old consistency tokens stop being honored), thaw.
 6. Soak (hours to days, owner decision) with the source copy intact. Rollback during the soak: pin the owner back to the source (data written on the target meanwhile must be moved back with the same procedure reversed; do not just flip).
 7. `purgeMovedOwner` on the source (refused while the directory still routes there). Run retention afterwards and `VACUUM (ANALYZE)` the affected tables.
+
+If the target commit succeeds but the acknowledgement is lost, the target keeps a complete copy and the directory still routes to the source. Nothing is lost. The next move refuses ("Target already has this owner"); confirm the copy is unwanted, run `purgeMovedOwner` against the target, and retry.
+
+Archived `classification_history_archive` rows are not counted by `HISTORY_LIMIT` and are not read by anything yet, so the archive has no cap (known limit).
 
 What is not automated: directory persistence, a freeze-free (logical replication) move, bulk rebalancing, and cross-shard queries (none are needed by product rules today).
 

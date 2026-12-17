@@ -16,7 +16,9 @@ import type pg from 'pg';
  *     write the same caller already saw acknowledged.
  *  3. A token is only valid for the routing epoch it was issued in. After an owner moves, old tokens
  *     are ignored and reads use the new primary.
- *  4. While an owner is frozen for a move, writes fail with OwnerMovingError; reads continue.
+ *  4. While an owner is frozen for a move, new writes fail with OwnerMovingError; reads continue. A write
+ *     that was already open when the freeze started is counted (beginWrite/endWrite); the move waits for it
+ *     to finish (waitForWrites) before it takes its snapshot, so an acknowledged write can never be missed.
  */
 
 export type ShardId = string;
@@ -63,6 +65,8 @@ export class OwnerDirectory {
   readonly #buckets: ShardId[];
   readonly #pinned = new Map<string, ShardId>();
   readonly #frozen = new Set<string>();
+  readonly #openWrites = new Map<string, number>();
+  readonly #idleWaiters = new Map<string, Array<() => void>>();
 
   constructor(snapshot: DirectorySnapshot) {
     if (snapshot.buckets.length !== BUCKET_COUNT) throw new RangeError(`Directory needs ${BUCKET_COUNT} buckets.`);
@@ -90,6 +94,36 @@ export class OwnerDirectory {
   isFrozen(ownerId: string) { return this.#frozen.has(ownerId.toLowerCase()); }
   freeze(ownerId: string) { this.#frozen.add(ownerId.toLowerCase()); }
   thaw(ownerId: string) { this.#frozen.delete(ownerId.toLowerCase()); }
+
+  /** Marks a write as open for the owner. Call synchronously after the frozen check, and pair with endWrite. */
+  beginWrite(ownerId: string) {
+    const key = ownerId.toLowerCase();
+    this.#openWrites.set(key, (this.#openWrites.get(key) ?? 0) + 1);
+  }
+  endWrite(ownerId: string) {
+    const key = ownerId.toLowerCase();
+    const left = (this.#openWrites.get(key) ?? 1) - 1;
+    if (left > 0) { this.#openWrites.set(key, left); return; }
+    this.#openWrites.delete(key);
+    for (const wake of this.#idleWaiters.get(key) ?? []) wake();
+    this.#idleWaiters.delete(key);
+  }
+  openWrites(ownerId: string) { return this.#openWrites.get(ownerId.toLowerCase()) ?? 0; }
+
+  /** Resolves true when no write is open for the owner, false if `timeoutMs` passes first. */
+  waitForWrites(ownerId: string, timeoutMs: number): Promise<boolean> {
+    const key = ownerId.toLowerCase();
+    if (!this.#openWrites.has(key)) return Promise.resolve(true);
+    return new Promise<boolean>(resolve => {
+      const timer = setTimeout(() => {
+        const waiters = (this.#idleWaiters.get(key) ?? []).filter(wake => wake !== onIdle);
+        if (waiters.length) this.#idleWaiters.set(key, waiters); else this.#idleWaiters.delete(key);
+        resolve(false);
+      }, timeoutMs);
+      const onIdle = () => { clearTimeout(timer); resolve(true); };
+      this.#idleWaiters.set(key, [...(this.#idleWaiters.get(key) ?? []), onIdle]);
+    });
+  }
 
   snapshot(): DirectorySnapshot {
     return { epoch: this.#epoch, buckets: [...this.#buckets], pinned: Object.fromEntries(this.#pinned) };
@@ -123,11 +157,18 @@ export class InProcessOwnerRouter implements OwnerRouter {
     if (this.directory.isFrozen(ownerId)) throw new OwnerMovingError();
     const { shard, target } = this.#target(ownerId);
     const epoch = this.directory.epoch;
-    const value = await target.primary.transaction(run);
-    // The position is read after the commit, so it is >= the commit position: waiting for it is safe, never too early.
-    const position = await target.primary.transaction(async client =>
-      target.currentPosition ? target.currentPosition(client) : String((await client.query(WAL_POSITION)).rows[0].position));
-    return { value, token: { shard, epoch, position } };
+    // Counted as open from here (no await since the frozen check) until the token is issued, so a move that
+    // freezes the owner meanwhile waits for this write instead of snapshotting without it.
+    this.directory.beginWrite(ownerId);
+    try {
+      const value = await target.primary.transaction(run);
+      // The position is read after the commit, so it is >= the commit position: waiting for it is safe, never too early.
+      const position = await target.primary.transaction(async client =>
+        target.currentPosition ? target.currentPosition(client) : String((await client.query(WAL_POSITION)).rows[0].position));
+      return { value, token: { shard, epoch, position } };
+    } finally {
+      this.directory.endWrite(ownerId);
+    }
   }
 
   async read<T>(ownerId: string, run: (client: OwnerClient) => Promise<T>, options: { after?: ConsistencyToken; staleOk?: boolean } = {}) {
