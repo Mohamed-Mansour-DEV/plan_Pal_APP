@@ -22,7 +22,14 @@ test.beforeAll(async () => {
   });
   await new Promise<void>(resolve => provider.listen(0, '127.0.0.1', resolve));
   stack = await commandStack();
+  await grantAiConsent(stack);
 });
+
+/** DC-041: this owner has agreed to AI processing through the real endpoint, so the provider path is reached. */
+async function grantAiConsent(live: LiveStack) {
+  const consent = await live.call<{ version: number }>('GET', '/consents');
+  await live.call('PATCH', '/consents', { expected_version: consent.version, ai_sharing: true, document_version: 'ai-sharing-2026-12-v1' });
+}
 
 function commandStack() {
   return startLiveStack('dc023', { env: owner => ({
@@ -294,6 +301,7 @@ test.describe('command recovery', () => {
   test.beforeAll(async () => {
     await stack.stop();
     stack = await commandStack();
+    await grantAiConsent(stack);
   });
 
   test('a valid interpretation delivered after cancel leaves the command editor empty', async ({ page }) => {

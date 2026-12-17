@@ -1,0 +1,32 @@
+
+> plan-pal@0.0.0 pretest:consent:db
+> npm run build --workspace @plan-pal/api
+
+
+> @plan-pal/api@0.0.0 prebuild
+> npm run build --workspace @plan-pal/domain
+
+
+> @plan-pal/domain@0.1.0 build
+> tsc --project tsconfig.json
+
+
+> @plan-pal/api@0.0.0 build
+> tsc --project tsconfig.json
+
+
+> plan-pal@0.0.0 test:consent:db
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.consent-db.config.ts
+
+.env not found. Continuing without it.
+
+ RUN  v5.1.0 <repo>
+
+Database connection failed in the background. Readiness will be checked again.
+Database connection failed in the background. Readiness will be checked again.
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  00:21:24
+   Duration  10.36s (tests 91%, import 7%, transform 3%)
+

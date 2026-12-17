@@ -47,6 +47,9 @@ test.beforeAll(async () => {
       OPENAI_API_KEY: TEST_KEY, OPENAI_TRANSCRIPTION_MODEL_ID: 'gpt-transcribe', OPENAI_BASE_URL: providerUrl,
     }),
   });
+  // DC-041: this owner has agreed to AI processing through the real endpoint, so the recording is sent.
+  const consent = await stack.call<{ version: number }>('GET', '/consents');
+  await stack.call('PATCH', '/consents', { expected_version: consent.version, ai_sharing: true, document_version: 'ai-sharing-2026-12-v1' });
 });
 test.afterAll(async () => {
   await stack?.stop();
