@@ -1,10 +1,12 @@
 // DC-050 post-restore verification. Run it against a RESTORED database, after the erasure log was replayed
 // and before the application is pointed at it:
 //
-//   DATABASE_URL=<restored database> npm run dr:verify -- [--log erasure-log.json]
+//   DATABASE_URL=<restored database> npm run dr:verify -- --log erasure-log.json [--min-profiles N]
 //
 // It reads, never writes. It needs only the database: erased accounts are matched by the digests in
-// account_erasure_tombstones, so no owner ID or email is needed. Exit code 1 means do not reopen the service.
+// account_erasure_tombstones, so no owner ID or email is needed. The erasure log is MANDATORY on the command line:
+// without it an old backup that still holds an account erased later could pass. --min-profiles N fails a database
+// with fewer than N profiles (a wrong or empty restore target). Exit code 1 means do not reopen the service.
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,8 +16,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const quote = name => `"${name.replaceAll('"', '""')}"`;
 const DIGEST = /^[a-f0-9]{64}$/;
 
-/** Returns [{ name, pass, detail }]. `logDigests` is the list of owner digests from an erasure log export, or null. */
-export async function verifyRestore(client, { logDigests = null, migrationFiles = null } = {}) {
+/** Returns [{ name, pass, detail }]. `logDigests` is the list of owner digests from an erasure log export, or null.
+ *  `minProfiles` (optional) is the fewest user profiles a correct restore must hold. */
+export async function verifyRestore(client, { logDigests = null, migrationFiles = null, minProfiles = null } = {}) {
   const checks = [];
   const add = (name, pass, detail) => checks.push({ name, pass: Boolean(pass), detail });
 
@@ -47,6 +50,11 @@ export async function verifyRestore(client, { logDigests = null, migrationFiles 
     add('the database has no migration newer than this code', migrations <= migrationFiles, `${migrations} applied, ${migrationFiles} in the repository${migrations < migrationFiles ? ' (older backup: run npm run db:migrate before reopening)' : ''}`);
   }
 
+  if (minProfiles !== null) {
+    const profiles = (await client.query('SELECT count(*)::int AS n FROM user_profiles')).rows[0].n;
+    add('the database holds at least the expected number of profiles', profiles >= minProfiles, `${profiles} profiles, at least ${minProfiles} expected${profiles < minProfiles ? ': wrong or empty restore target?' : ''}`);
+  }
+
   if (logDigests) {
     const present = new Set((await client.query('SELECT owner_digest FROM account_erasure_tombstones')).rows.map(row => row.owner_digest));
     const missing = logDigests.filter(digest => !present.has(digest)).length;
@@ -69,14 +77,20 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let client;
   try {
     const args = process.argv.slice(2);
-    let logDigests = null;
-    if (args.length) {
-      if (args[0] !== '--log' || !args[1] || args.length > 2) throw new Error('Usage: dr-verify.mjs [--log <erasure-log.json>]');
-      logDigests = readLogDigests(args[1]);
+    const usage = 'Usage: dr-verify.mjs --log <erasure-log.json> [--min-profiles <n>]. The erasure log is required.';
+    let logFile = null;
+    let minProfiles = null;
+    for (let index = 0; index < args.length; index += 2) {
+      const value = args[index + 1];
+      if (args[index] === '--log' && value && logFile === null) logFile = value;
+      else if (args[index] === '--min-profiles' && /^\d{1,9}$/.test(value ?? '') && minProfiles === null) minProfiles = Number(value);
+      else throw new Error(usage);
     }
+    if (logFile === null) throw new Error(usage);
+    const logDigests = readLogDigests(logFile);
     client = createDatabaseClient();
     await client.connect();
-    const checks = await verifyRestore(client, { logDigests, migrationFiles: countMigrationFiles() });
+    const checks = await verifyRestore(client, { logDigests, migrationFiles: countMigrationFiles(), minProfiles });
     for (const check of checks) process.stdout.write(`${check.pass ? 'PASS' : 'FAIL'}  ${check.name}: ${check.detail}\n`);
     const failed = checks.filter(check => !check.pass).length;
     process.stdout.write(failed ? `RESTORE NOT VERIFIED: ${failed} check(s) failed. Do not reopen the service.\n` : 'RESTORE VERIFIED: safe to point the service at this database.\n');
