@@ -8,7 +8,7 @@ The reproducible harness now measures a bounded single-API/one-PostgreSQL local 
 
 DC-048 is integrated on current `main` (PR #69). The API now enforces shared PostgreSQL usage quotas and provider protection: a funded owner over quota receives `429 QUOTA_EXHAUSTED`; provider protection or global capacity refusal returns `503 PROVIDER_UNAVAILABLE` with `Retry-After`. A Free owner is refused with `QUOTA_EXHAUSTED` before provider transmission. These behaviors can be exercised by the dedicated k6 profiles below. No real provider call is required for the quota profile; the provider-protection profile requires a local non-production provider stub.
 
-The executable workload is [`scripts/perf/dc049-capacity.js`](../../../scripts/perf/dc049-capacity.js). Its correct `ramping-arrival-rate` configuration is checked by `k6 inspect` in CI. Normal and hot traffic use separate executors with an 80/20 rate split; this does not depend on a VU-local iteration counter. The script aborts if readiness fails, confines failure injection and the local smoke profile to loopback, and rejects other hosts unless their names identify staging or they appear in `STAGING_HOSTS`.
+The executable workload is [`scripts/perf/dc049-capacity.js`](../../../scripts/perf/dc049-capacity.js). Its correct `ramping-arrival-rate` configuration is checked by `k6 inspect` in CI. Normal and hot traffic use separate executors with an 80/20 rate split; this does not depend on a VU-local iteration counter. The script aborts if readiness fails, confines failure injection and the local smoke profile to loopback, and rejects every other host unless it is an exact entry in `STAGING_HOSTS`.
 
 ## Bounded local/API/DB smoke evidence
 
@@ -32,7 +32,7 @@ BASE_URL=http://127.0.0.1:3001 LOAD_PROFILE=local-smoke \
   k6 run scripts/perf/dc049-capacity.js
 ```
 
-Authenticated profiles require a dedicated isolated staging host (its exact host name must be listed in `STAGING_HOSTS`; a name that merely contains `staging` is not accepted) and test-only credentials. They do not accept an arbitrary or production URL.
+Authenticated profiles require a dedicated isolated staging host (its exact host name must be listed in `STAGING_HOSTS`; a name that merely contains `staging` is not accepted) and test-only credentials. They do not accept an arbitrary or production URL. **Never list a production host in `STAGING_HOSTS`:** the script trusts that list, so a production entry would let it send load to production.
 
 ```sh
 STAGING_HOSTS=api.staging.example.invalid BASE_URL=https://api.staging.example.invalid AUTH_TOKEN='<normal test account>' \

@@ -17,4 +17,4 @@ DC-048 is integrated on `main`. The harness now distinguishes expected `429 QUOT
 
 ## Verification
 
-CI runs `k6 inspect`, the bounded API/DB smoke scenario, and uploads the actual k6 JSON and runner metadata. Local syntax/lint checks do not substitute for the executor schema inspection or measured sample. All target scenarios and their limits are stated in the capacity certificate.
+CI runs `k6 inspect`, the bounded API/DB smoke scenario, and uploads the actual k6 JSON and runner metadata. Local syntax/lint checks do not substitute for the executor schema inspection or measured sample. All target scenarios and their limits are stated in the [README](README.md). No capacity certificate exists.
