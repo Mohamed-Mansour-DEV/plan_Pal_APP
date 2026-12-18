@@ -12,7 +12,7 @@ acceptance rows below say exactly what is shown and what is not.
 | File | Purpose |
 | --- | --- |
 | `docs/runbooks/disaster-recovery.md` | The DR runbook the owner follows: objectives, what is protected, the erasure log, point-in-time restore on RDS, zone and region loss, verification, gaps |
-| `scripts/ops/dr-verify.mjs` (`npm run dr:verify`) | Read-only check of a restored database: no erased account has rows, guard trigger present, relations intact, no newer migration, every erasure-log entry present |
+| `scripts/ops/dr-verify.mjs` (`npm run dr:verify -- --log <file>`) | Read-only check of a restored database; the erasure log is mandatory and `--min-profiles` catches an empty target: no erased account has rows, guard trigger present, relations intact, no newer migration, every erasure-log entry present |
 | `scripts/ops/dr-drill.mjs` (`npm run dr:drill:logical`, `dr:drill:pitr`) | The two drills. They write a JSON report with timings, RPO, RTO and every invariant |
 | `tests/foundation/dr-drill.test.ts` | DB-free tests: arguments, verifier decisions, runbook against the repository, recorded evidence |
 | `docs/evidence/dc050/` | Four drill reports (two drills, two data sizes) and the commands log |
@@ -24,7 +24,7 @@ No application code, migration or API contract changed.
 
 | Acceptance | State |
 | --- | --- |
-| Target RPO ≤ 15 min and RTO ≤ 60 min demonstrated or marked missed | **Demonstrated on a local throwaway PostgreSQL 16 with synthetic data only:** point-in-time drill RPO 7.6 to 7.7 s with a 15 s WAL archive timeout, worst RTO 0.5 s (about 1,000 tasks) and 1.6 s (about 98,000 tasks and 24,500 schedule blocks). **Not demonstrated on AWS or on real data volume.** The logical drill reports RPO `NOT_DEMONSTRATED` on purpose: a logical backup's RPO is its schedule. |
+| Target RPO ≤ 15 min and RTO ≤ 60 min demonstrated or marked missed | **Demonstrated on a local throwaway PostgreSQL 16 with synthetic data only:** point-in-time drill RPO 7.6 to 7.7 s with a 15 s WAL archive timeout, worst RTO 0.5 s (about 1,000 tasks) and 1.6 s (about 98,000 tasks and 24,500 schedule blocks). **The 7.6 to 7.7 s RPO comes from the drill's own 15 s `archive_timeout`, so it is not evidence for RDS (which uploads logs about every five minutes). The RTO counts from the start of the restore: it does not include detection, decision and cutover.** **Not demonstrated on AWS or on real data volume.** The logical drill reports RPO `NOT_DEMONSTRATED` on purpose: a logical backup's RPO is its schedule. |
 | Task and block relations intact | Passed in every scenario: no orphan task or schedule block, and the data of accounts that were never erased matches the backup (or the state just before the bad change) row for row, per table. |
 | Deleted user data not restored into service | Passed in every scenario, including a restore of an old base backup that still held an account erased later: the replay removes it, a second replay changes nothing, and inserting that account again is refused (PE410). |
 | Owner can follow the runbook | Written for AWS. **Not rehearsed on AWS.** |
@@ -49,7 +49,7 @@ the DB tests in the repository also ran on 16 in earlier tickets, but this drill
 ## Repository checks
 
 Run on the final tree (Node 22 locally; CI uses Node 24): `npm run build`, `npm run typecheck`, `npm run lint`,
-`npm run contracts:check` all clean. `npm test`: 49 files passed, 1 skipped; 849 tests passed, 3 skipped (including the 29
+`npm run contracts:check` all clean. `npm test`: 49 files passed, 1 skipped; 856 tests passed, 3 skipped (including the 36
 tests of `tests/foundation/dr-drill.test.ts`). `npm run test:deletion:db` (19 tests) passed on PostgreSQL 16 earlier in this work.
 
 ## What the drills do
