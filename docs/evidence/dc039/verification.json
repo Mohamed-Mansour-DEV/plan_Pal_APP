@@ -4,13 +4,13 @@
   "date": "2026-12-17",
   "code_commit": "c3f856c",
   "files": {
-    "apps/api/src/modules/domain/tasks.ts": "d9f3f1ccca8aa6cdfa26b1148680405f2f76d15e",
+    "apps/api/src/modules/domain/tasks.ts": "3292bc6aac14998b1a16df29305c818046997190",
     "apps/mobile/app/(tabs)/index.tsx": "ca2c1b98bc128d7d5e6eeceae61195535139878c",
     "apps/mobile/app/(tabs)/matrix.tsx": "fbb3630a1a8c3afa32563fa22dc7f972657bbbf8",
     "apps/mobile/app/(tabs)/plan.tsx": "93b99661319c722a4ba93c083259fa2b12c024a9",
     "apps/mobile/app/(tabs)/tasks.tsx": "02687445dd0a7109a1b16571196fb4862a398fd0",
     "apps/mobile/app/command.tsx": "9d53c7a7c0d2ba8bfec093e0305726bbc1dfa544",
-    "apps/mobile/app/settings.tsx": "43769d5be4cea40d7280935e9925447a98d3b341",
+    "apps/mobile/app/settings.tsx": "7c005f01335874df8abad429a1330d63ed8f48f1",
     "apps/mobile/app/task/[id].tsx": "d92ae8afc7185a1d0c2b235034afeecc30f29000",
     "apps/mobile/app/task/new.tsx": "259a0b12613615736ab5a6cadeb27458d9fac1cf",
     "apps/mobile/src/__tests__/offline-screens.test.tsx": "4cf3047723e71826850082866432523e1038f112",
@@ -22,7 +22,7 @@
     "apps/mobile/src/features/identity/IdentityProvider.tsx": "17bed66f2264e09082ba1f956c1000c949db13b2",
     "apps/mobile/src/features/identity/__tests__/fakes.ts": "67018645122dc690e1509fb37061570a0f0c19aa",
     "apps/mobile/src/features/identity/__tests__/offline.test.ts": "ab9851038a27b91da25296670a4f4fd913e90887",
-    "apps/mobile/src/features/identity/identity.ts": "94e0b6d9b811a44e25688b300bdc22b91988d324",
+    "apps/mobile/src/features/identity/identity.ts": "aedde03e3e368bd5731a57c6a4a79072f00d28b2",
     "apps/mobile/src/features/identity/runtime.ts": "dd545fc7115627922b9fec791f738d62bd861fb3",
     "apps/mobile/src/features/offline/__tests__/connection.test.ts": "5b7b0363ce3072f6348b60a0e9e9db30156839f1",
     "apps/mobile/src/features/offline/__tests__/draft.test.ts": "dc503faaeb98a53e5730dd1eca6c2ec58df7543a",
@@ -36,7 +36,7 @@
     "apps/web/src/components/AppShell.tsx": "2c0845a573e5dc57b81265adb068d0921c201973",
     "apps/web/src/features/RoutePage.tsx": "9af09c7a639384a9ed32e1018508254a60f67f76",
     "apps/web/src/features/identity/IdentityContext.tsx": "984b40bdec3e9e2b01e9c7dd764656ae5ee3ba3b",
-    "apps/web/src/features/identity/session.ts": "5796d6f736dfa0e1248507c225ed0a91ffbfd491",
+    "apps/web/src/features/identity/session.ts": "8e9774caba0651e0c23242b9f50f13ab4053f279",
     "apps/web/src/features/offline/ConnectionStatus.tsx": "6ea043e0ab5e392d990d9d1e62d7ba2f5aaba24b",
     "apps/web/src/features/offline/connection.ts": "baefebd36c8f9bca7460752ce6df7421961f1543",
     "apps/web/src/features/tasks/TaskEditor.tsx": "fc3c98d44125f0b179813a6df2cdda826eddc555",
@@ -52,7 +52,7 @@
     "packages/contracts/src/definitions.mjs": "88c1a298cc2c47fcfb96e6d0c812c3bab17ffbeb",
     "packages/contracts/tests/contracts.test.mjs": "383357ac400af77d90adb6cf077f63242f8d87ce",
     "tests/e2e/offline-live.spec.ts": "f3213759dbdc31de85d35046d69844eca3718c0a",
-    "tests/foundation/offline.test.ts": "100ca9afdba10321e43c897f806776521492e0f3",
+    "tests/foundation/offline.test.ts": "3a114a7e1597924202844fc35ba8c1108a490b5b",
     "tests/tasks-db/tasks.test.mjs": "ec9b72e0ef1bc7ada3e4765d28da722f485e5f12"
   },
   "commands": {
@@ -117,6 +117,33 @@
       "KILLED  key of a deleted task returns the deleted task",
       "KILLED  web: refused new task shows no message",
       "KILLED  native: offline store not wired in runtime.ts"
+    ]
+  },
+  "merge_fix_2026_12_18": {
+    "cause": "merge commit 4cc07f4 (main 1946e7e) left registerTasks twice and two fetch calls in session.ts",
+    "base": "main 4bb8b91 (with #69)",
+    "commands": {
+      "npm run build, typecheck, lint, contracts:check, security:scan": "pass",
+      "npm test": "828 passed, 3 skipped",
+      "npm run test:mobile": "361 passed, 3 skipped",
+      "npm run test:integration": "319 passed",
+      "npm run test:identity": "82 passed",
+      "npm run test:tasks:db": "12 passed",
+      "npm run test:classification:db": "23 passed",
+      "npm run test:jobs:db": "31 passed",
+      "npm run test:commands:db": "17 passed",
+      "npm run test:apply:db": "21 passed",
+      "npm run test:usage:db": "34 passed",
+      "npm run test:deletion:db": "19 passed",
+      "npm run test:scale:db": "24 passed",
+      "npm run test:security:db": "5 passed",
+      "npm run test:consent:db": "9 passed",
+      "npm run test:contracts:db": "pass",
+      "npm run test:e2e": "107 passed, 2 skipped, 1 failed (planner-live timeout); rerun of planner-live and offline-live: 7 passed"
+    },
+    "mutations": [
+      "KILLED  classify not passed by createTaskOnce (jobs-db: 22 failed)",
+      "KILLED  X-Request-Id set after fetch (tests/foundation/offline.test.ts)"
     ]
   }
 }

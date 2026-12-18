@@ -79,6 +79,19 @@ The table above is the first run. `main` now includes #44, and the timeout is go
 
 Results after these changes, on `main` `e2a9247`: `npm test` 820 passed, 3 skipped. Mobile 325, integration 319, identity 82, tasks-db 12, deletion-db 19, scale-db 24, consent-db 9, security-db 5, commands-db 17 and apply-db 21 passed. Full e2e: 108 passed, 2 skipped ([log](logs/test-e2e-r1.log)). Four new mutation checks were caught.
 
+## Merge of 18 December
+
+The merge of `main` `1946e7e` into this branch (commit `4cc07f4`) left three broken conflict resolutions, so CI `verify` failed:
+
+| Error | Fix |
+| --- | --- |
+| `tasks.ts(198)`: '}' expected; `app.ts(57,32)`: 3 arguments, 2 expected | `registerTasks` was there twice. There is one now, with the DC-045 `classify` argument, and `createTaskOnce` passes it on to `createTask`. |
+| `session.ts(69,80)`: `response` declared twice | One `fetch` call. The DC-047 `X-Request-Id` header is set before it, and DC-039 reports the connection state around it. |
+
+Then `main` `4bb8b91` (#69) was merged. Results: build, typecheck, lint, `security:scan` and `contracts:check` pass. `npm test` 828 passed, 3 skipped. Mobile 361 passed, 3 skipped. Integration 319, identity 82, tasks-db 12, classification-db 23, jobs-db 31, commands-db 17, apply-db 21, usage-db 34, deletion-db 19, scale-db 24, security-db 5, consent-db 9 and contracts-db pass. Full e2e: 107 passed, 2 skipped, 1 failed (`planner-live`, a timeout under load). A second run of `planner-live` and `offline-live` passed 7 of 7.
+
+Two mutation checks: without `classify` in `createTaskOnce`, jobs-db fails 22 tests. With the trace header set after `fetch`, the extended test in `tests/foundation/offline.test.ts` fails. Before this change no test checked that the web sends `X-Request-Id`.
+
 ## Limits
 
 - No physical device or emulator was used. Airplane mode, the Keychain/Keystore and process kill still need a check on a real iPhone and Android phone.

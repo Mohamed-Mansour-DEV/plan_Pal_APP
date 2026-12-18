@@ -69,12 +69,17 @@ describe('requests around a lost connection (DC-039)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('an expired token is refreshed first and never sent', async () => {
-    const fetcher = vi.fn<(path: string, init: RequestInit) => Promise<Response>>(async () => new Response('{}'));
-    vi.stubGlobal('fetch', fetcher);
+    const calls: Headers[] = [];
+    // A copy at call time: what was really sent, not what the request object holds afterwards.
+    vi.stubGlobal('fetch', async (_path: string, init: RequestInit) => { calls.push(new Headers(init.headers)); return new Response('{}'); });
     const account = new AccountSession(new QueryClient(), () => {}, async () => session('a', 'fresh'));
     account.accept(session('a', 'old', -1));
     await account.request('/api/v1/tasks');
-    expect(new Headers(fetcher.mock.calls[0]![1].headers).get('authorization')).toBe('Bearer fresh');
+    expect(calls).toHaveLength(1);
+    const sent = calls[0]!;
+    expect(sent.get('authorization')).toBe('Bearer fresh');
+    // DC-047 next to DC-039: the one request that is sent carries its trace ID.
+    expect(sent.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('an unreachable identity provider is offline, not a sign-out: the session and the draft stay', async () => {
