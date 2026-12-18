@@ -1,5 +1,6 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 
+import { nativeCompat } from '../compat/native';
 import { authRedirect, type IdentityConfig } from './config';
 import { AuthEvents } from './events';
 import { AccountCache, AccountSession, ApiError, SessionExpiredError } from './session';
@@ -61,6 +62,7 @@ export class NativeIdentity {
         this.#expiring = this.signOut('Your session has expired. Please sign in again.');
       },
       fetchImpl,
+      nativeCompat,
     );
     auth.onAuthStateChange((event, session) => this.events.accept(event, session));
     this.events.subscribe((session, recovering) => {
