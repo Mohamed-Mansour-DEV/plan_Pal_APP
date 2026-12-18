@@ -7,7 +7,7 @@
 import { ConfigurationError } from '../config.js';
 import { PostgresDatabase } from '../database.js';
 import { configureLogging, logError, logEvent } from '../observability/log.js';
-import { entitlementsEnabled, readProductMap } from '../modules/entitlements/config.js';
+import { assertTestAdapterAllowed, entitlementsEnabled, readProductMap } from '../modules/entitlements/config.js';
 import { EntitlementService } from '../modules/entitlements/service.js';
 import { TestStoreAdapter } from '../modules/entitlements/test-adapter.js';
 import type { StoreAdapter } from '../modules/entitlements/adapter.js';
@@ -22,7 +22,7 @@ async function main() {
     const adapters: StoreAdapter[] = [];
     const testSecret = process.env.STORE_TEST_ADAPTER_SECRET?.trim();
     if (testSecret) {
-      if (['production', 'prod'].includes((process.env.PLANPAL_ENV ?? '').toLowerCase()) || process.env.NODE_ENV === 'production') throw new ConfigurationError(['STORE_TEST_ADAPTER_SECRET']);
+      assertTestAdapterAllowed(process.env);
       adapters.push(new TestStoreAdapter('apple', testSecret), new TestStoreAdapter('google', testSecret));
     }
     const service = new EntitlementService(database, { adapters, products: readProductMap(process.env) });

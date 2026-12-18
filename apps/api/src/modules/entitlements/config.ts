@@ -29,3 +29,13 @@ export function readProductMap(env: Readonly<Record<string, string | undefined>>
   }
   return map;
 }
+
+/**
+ * The signed TEST store adapter accepts any proof signed with one shared secret, so it must never run where real
+ * users pay. It is allowed only when PLANPAL_ENV is explicitly `local` or `test` and NODE_ENV is not `production`.
+ * An unset or any other environment name (staging, production, a typo) refuses: fail closed. Names the variable only.
+ */
+export function assertTestAdapterAllowed(env: Readonly<Record<string, string | undefined>>): void {
+  const name = (env.PLANPAL_ENV ?? '').trim().toLowerCase();
+  if (!['local', 'test'].includes(name) || (env.NODE_ENV ?? '').trim().toLowerCase() === 'production') throw new ConfigurationError(['STORE_TEST_ADAPTER_SECRET']);
+}

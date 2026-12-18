@@ -18,7 +18,7 @@ import { readOwnerLimits } from './security/limits.js';
 import { stdoutAccessLog } from './security/access-log.js';
 import { readClientPolicy } from './modules/compat/policy.js';
 import { readUsageLimits, UsageGovernor } from './modules/usage/governor.js';
-import { entitlementsEnabled, readProductMap } from './modules/entitlements/config.js';
+import { assertTestAdapterAllowed, entitlementsEnabled, readProductMap } from './modules/entitlements/config.js';
 import { EntitlementService } from './modules/entitlements/service.js';
 import { TestStoreAdapter } from './modules/entitlements/test-adapter.js';
 import type { StoreAdapter } from './modules/entitlements/adapter.js';
@@ -40,11 +40,12 @@ async function main() {
   const database = new PostgresDatabase(config.databaseUrl, readDatabasePoolConfig(process.env));
   const usage = new UsageGovernor(database, readUsageLimits(process.env)); // DC-048: quotas shared through PostgreSQL by every replica
   // DC-056: verified subscriptions. Off unless ENTITLEMENTS_ENABLED=true. No real Apple or Google adapter ships yet
-  // (needs owner store credentials), so only the signed TEST adapter can be switched on, and never in production.
+  // (needs owner store credentials), so only the signed TEST adapter can be switched on, and only in local or test environments.
   const adapters: StoreAdapter[] = [];
   const testSecret = process.env.STORE_TEST_ADAPTER_SECRET?.trim();
   if (testSecret) {
-    if (!entitlementsEnabled(process.env) || ['production', 'prod'].includes((process.env.PLANPAL_ENV ?? '').toLowerCase()) || process.env.NODE_ENV === 'production') throw new ConfigurationError(['STORE_TEST_ADAPTER_SECRET']);
+    if (!entitlementsEnabled(process.env)) throw new ConfigurationError(['STORE_TEST_ADAPTER_SECRET']);
+    assertTestAdapterAllowed(process.env); // only PLANPAL_ENV=local or test; staging and production refuse
     adapters.push(new TestStoreAdapter('apple', testSecret), new TestStoreAdapter('google', testSecret));
   }
   const entitlements = new EntitlementService(database, { adapters, products: readProductMap(process.env) });
