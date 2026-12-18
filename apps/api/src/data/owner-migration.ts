@@ -46,6 +46,8 @@ export const OWNER_TABLES: readonly TableSpec[] = [
   { table: 'execution_records', keys: ['idempotency_key'] },
   { table: 'consents', keys: ['owner_id'] },
   { table: 'jobs', keys: ['id'] },
+  { table: 'usage_events', keys: [], volatile: ['id'] }, // DC-048: ids are shard-local, content is compared
+  { table: 'usage_quota_owner', keys: [] }, // DC-048: the owner's own counters move with the owner
 ];
 
 /** Tables with an owner_id that are intentionally NOT moved with the owner, and why. */

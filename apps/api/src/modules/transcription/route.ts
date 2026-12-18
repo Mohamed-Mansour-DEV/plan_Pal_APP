@@ -25,6 +25,7 @@ import { AudioForm, parseAudioForm } from './multipart.js';
 import type { TranscriptionProvider } from './provider.js';
 import { checkWav, MAX_UPLOAD_BYTES, WAV_MESSAGES } from './wav.js';
 import { LIMITS, OwnerThrottle, withBoundedRetry, type OwnerLimits } from '../../security/limits.js';
+import { admit, type UsageGovernor } from '../usage/governor.js';
 import { requireAiConsent, REVOKED_DURING_REQUEST, type ConsentGate } from '../consent/consent.js';
 
 export const PROVIDER_TIMEOUT_MS = 20_000; // Section 12: 20-second server timeout
@@ -38,6 +39,8 @@ export interface TranscriptionOptions {
   /** DC-029 per-owner limits; defaults to LIMITS.transcriptionsPerMinute / PerDay. */
   limits?: OwnerLimits;
   now?: () => number;
+  /** DC-048: shared (database) quotas, metering and provider protection. Absent: only the in-memory limits apply. */
+  usage?: UsageGovernor;
 }
 
 const validator = createValidator(Ajv2020, formats) as { response(operation: string, status: number, output: unknown): { valid: boolean } };
@@ -95,9 +98,12 @@ export function registerTranscription(app: FastifyInstance, options: Transcripti
         inFlight.add(owner);
         try {
           const audio = form.audio;
+          // DC-048: shared reservation (audio seconds measured from the bytes), made right before the only provider request.
+          const ticket = await admit(options.usage, reply, { owner, feature: 'voice', model: options.model, audioSeconds: check.seconds }, 'voice capture');
           // One attempt only (LIMITS.transcriptionMaxAttempts = 1), so the check above is the one just before the only provider request.
           const outcome = await withBoundedRetry((timeoutMs) => options.provider.transcribe({ audio: audio.bytes(), model: options.model, timeoutMs }),
             { timeoutMs: options.timeoutMs ?? PROVIDER_TIMEOUT_MS, maxAttempts: LIMITS.transcriptionMaxAttempts });
+          if (ticket) await options.usage?.settle(ticket, null);
           if (outcome.kind === 'timeout') throw unavailable('Transcription took too long. Nothing was saved. Try again or type the task.');
           if (outcome.kind === 'error') throw unavailable('Transcription is unavailable right now. Nothing was saved. Try again or type the task.');
           await requireAiConsent(consent, owner, REVOKED_DURING_REQUEST); // revoked during the call -> discard the text

@@ -9,10 +9,12 @@ import type OpenAI from 'openai';
 import { RESPONSE_FORMAT } from './intent-schema.js';
 
 export interface InterpreterRequest { model: string; instructions: string; input: string; maxOutputTokens: number; timeoutMs: number }
+/** Token counts the provider reported (DC-048 metering). Numbers only. */
+export type ProviderUsage = { inputTokens: number; outputTokens: number };
 export type InterpreterOutcome =
-  | { kind: 'output'; text: string }
-  | { kind: 'refusal' }
-  | { kind: 'incomplete' }
+  | { kind: 'output'; text: string; usage?: ProviderUsage }
+  | { kind: 'refusal'; usage?: ProviderUsage }
+  | { kind: 'incomplete'; usage?: ProviderUsage }
   | { kind: 'timeout' }
   | { kind: 'error'; httpStatus: number | null };
 export interface InterpreterProvider { interpret(request: InterpreterRequest): Promise<InterpreterOutcome> }
@@ -37,12 +39,13 @@ export function createOpenAIInterpreter(client: ResponsesClient): InterpreterPro
       const timer = setTimeout(() => controller.abort(), request.timeoutMs);
       try {
         const response = await client.responses.create(buildInterpreterParams(request), { signal: controller.signal, timeout: request.timeoutMs, maxRetries: 0 });
+        const usage = response.usage ? { usage: { inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens } } : {};
         for (const item of response.output ?? []) {
-          if (item.type === 'message') for (const content of item.content ?? []) if (content.type === 'refusal') return { kind: 'refusal' };
+          if (item.type === 'message') for (const content of item.content ?? []) if (content.type === 'refusal') return { kind: 'refusal', ...usage };
         }
-        if (response.status === 'incomplete') return { kind: 'incomplete' };
+        if (response.status === 'incomplete') return { kind: 'incomplete', ...usage };
         if (response.status !== 'completed') return { kind: 'error', httpStatus: null };
-        return { kind: 'output', text: response.output_text ?? '' };
+        return { kind: 'output', text: response.output_text ?? '', ...usage };
       } catch (error) {
         if (error instanceof APIConnectionTimeoutError || error instanceof APIUserAbortError || controller.signal.aborted) return { kind: 'timeout' };
         if (error instanceof APIError) return { kind: 'error', httpStatus: typeof error.status === 'number' ? error.status : null };

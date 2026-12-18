@@ -32,6 +32,7 @@ import type { InterpreterProvider } from './provider.js';
 import { resolveDraft, type DraftCore } from './resolve.js';
 import { insertDraft, loadCommandContext } from './store.js';
 import { LIMITS, OwnerThrottle, withBoundedRetry } from '../../security/limits.js';
+import { admit, type UsageGovernor } from '../usage/governor.js';
 import { requireAiConsent, REVOKED_BEFORE_RETRY, REVOKED_BEFORE_SEND, REVOKED_DURING_REQUEST, type ConsentGate } from '../consent/consent.js';
 
 export const INTERPRET_TIMEOUT_MS = 20_000;
@@ -49,6 +50,8 @@ export interface CommandOptions {
   perMinute?: number;
   /** DC-029 rolling 24 h limit per owner; defaults to LIMITS.commandsPerDay. */
   perDay?: number;
+  /** DC-048: shared (database) quotas, metering and provider protection. Absent: only the in-memory limits apply. */
+  usage?: UsageGovernor;
 }
 
 const validator = createValidator(Ajv2020, formats) as {
@@ -90,17 +93,25 @@ export function registerCommands(app: FastifyInstance, database: DatabaseDepende
       const context = await database.transaction((client) => loadCommandContext(client, owner));
       const now = options.now?.() ?? Date.now();
       let attempts = 0;
+      const instructions = buildInstructions(); // no date or time: the model copies date words, the server resolves them
       const outcome = await withBoundedRetry(async (timeoutMs) => {
         // Consent is read right before EVERY provider attempt, a retry after a 503 included.
         attempts += 1;
         await requireAiConsent(consent, owner, attempts === 1 ? REVOKED_BEFORE_SEND : REVOKED_BEFORE_RETRY);
-        return options.provider.interpret({
-        model: options.model,
-        instructions: buildInstructions(), // no date or time: the model copies date words, the server resolves them
-        input: text,
-        maxOutputTokens: MAX_OUTPUT_TOKENS,
-        timeoutMs,
+        // DC-048: one shared reservation per provider attempt, made right before the call. Over a limit: no call.
+        const ticket = await admit(options.usage, reply, {
+          owner, feature: 'command', model: options.model,
+          inputTokens: Math.ceil((instructions.length + text.length) / 3), outputTokens: MAX_OUTPUT_TOKENS, // upper bound, from lengths only
+        }, 'commands');
+        const result = await options.provider.interpret({
+          model: options.model,
+          instructions,
+          input: text,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          timeoutMs,
         });
+        if (ticket) await options.usage?.settle(ticket, 'usage' in result ? result.usage : null);
+        return result;
       }, { timeoutMs: options.timeoutMs ?? INTERPRET_TIMEOUT_MS });
       if (outcome.kind === 'timeout') throw unavailable('Interpreting the command took too long. Nothing was changed. Try again.');
       if (outcome.kind === 'error') throw unavailable('Commands are unavailable right now. Nothing was changed. Try again.');
