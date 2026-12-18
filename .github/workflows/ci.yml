@@ -164,12 +164,21 @@ jobs:
             sleep 1
           done
           if [ "$ready" -ne 1 ]; then cat /tmp/dc049-api.log; exit 1; fi
+          set +e
           docker run --rm --network host --user "$(id -u):$(id -g)" \
             -v "$GITHUB_WORKSPACE:/work" -w /work \
             -e BASE_URL=http://127.0.0.1:3001 \
             -e LOAD_PROFILE=local-smoke \
             -e SUMMARY_OUT=docs/evidence/dc049/performance/ci-local-smoke.json \
-            grafana/k6:0.57.0 run scripts/perf/dc049-capacity.js
+            grafana/k6:0.57.0 run scripts/perf/dc049-capacity.js \
+            >/tmp/dc049-k6.log 2>&1
+          k6_status=$?
+          cat /tmp/dc049-k6.log
+          if [ "$k6_status" -ne 0 ]; then
+            details=$(tail -n 12 /tmp/dc049-k6.log | tr '\n' ' ' | cut -c1-900)
+            echo "::error file=scripts/perf/dc049-capacity.js,title=k6 local smoke failed::$details"
+            exit "$k6_status"
+          fi
       - name: Upload raw DC-049 k6 smoke summary
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
