@@ -20,6 +20,13 @@ The fields follow the blueprint handoff template.
 5. **OTA boundaries.** Documented; `apps/mobile/scripts/ota-guard.mjs` fails an OTA declaration for native, build-config or policy-relevant paths (and unknown paths), and compares DC-042 manifest runtime versions. Run on this very change it correctly says the change needs a store build (`logs/ota-guard-this-change.log`).
 6. **Documents.** Compatibility matrix and policy: `docs/architecture/client-compatibility.md`. Corrective-release playbook and runbook: `docs/runbooks/client-compatibility.md`.
 
+## Review round (migration lint, update screen, policy setting)
+
+- **Migration lint.** `lintMigration` now parses each `ALTER TABLE` into its actions. These four, which the old lint passed, are refused: `ALTER TABLE tasks ADD probe text;`, `ALTER TABLE "tasks" ADD COLUMN probe text;`, `ALTER TABLE tasks DROP notes;`, `ALTER TABLE consents ADD probe text NOT NULL;`. Valid forms still pass: `ADD CONSTRAINT`, `ADD PRIMARY KEY`, `ADD FOREIGN KEY`, `ADD UNIQUE`, `ADD COLUMN` on a table that is not whole-row serialized, `NOT NULL` with a `DEFAULT`, and migrations 001 to 008.
+- **Update screen clears in the same session.** When a policy check answers "supported", the gate clears the unsupported state (`clearUpgradeRequired`). An unreachable or erroring policy never clears it. This covers a minimum set by mistake and then lowered.
+- **`CLIENT_LATEST_VERSION_*` below `CLIENT_MIN_VERSION_*`** is now a startup error naming the setting only. It used to be raised silently to the minimum.
+- **Merge repair.** The merge of `main` left `apps/api/src/server.ts` with a stray duplicate `const app = createApp({ database, clientPolicy,` line (parse error, lint failed). Removed the duplicate, kept `clientPolicy` in the one real call; DC-048's `usage` is unchanged.
+
 ## Acceptance criterion → actual evidence
 
 | Criterion | State | Evidence |
@@ -34,11 +41,14 @@ The fields follow the blueprint handoff template.
 Adding a nullable column to `tasks` or `classifications` makes every read of them fail with `500` on the deployed API, because
 those queries return whole rows (`to_jsonb(row)`, `SELECT t.*`) and the result is validated against a closed schema.
 The same happens to a rolled-back API image after such a migration. Proved by `tests/compat-db` test 06 (not fixed; it is
-outside this ticket and touches DC-008 and DC-011 code). The migration lint refuses an unmarked `ADD COLUMN` on
-`tasks`, `classifications`, `task_lists`, `profile_goals`, `profile_responsibilities`. The replay does not read `task_lists`, `profile_goals` or `profile_responsibilities` rows (no goals or lists are created), so those three are on the lint list because of the code, not because a run failed. Recommended follow-up: project explicit columns.
+outside this ticket and touches DC-008 and DC-011 code). The migration lint refuses an unmarked column add on
+`tasks`, `classifications`, `task_lists`, `profile_goals`, `profile_responsibilities`, written as `ADD COLUMN x`, `ADD x` (COLUMN is optional in PostgreSQL), with a quoted or schema-qualified table name (`"tasks"`, `public.tasks`, `"public"."tasks"`), with `IF EXISTS`, `ONLY` or `IF NOT EXISTS`, and as any one of several comma-separated actions in one `ALTER TABLE`. The replay does not read `task_lists`, `profile_goals` or `profile_responsibilities` rows (no goals or lists are created), so those three are on the lint list because of the code, not because a run failed. Recommended follow-up: project explicit columns.
 
 ## Limits and what stays owner-blocked
 
+- **What the migration lint still does not cover.** It reads `ALTER TABLE` statements and a few global keywords as text; it does not run SQL. Not covered: `ADD CONSTRAINT` / `ADD UNIQUE` / `ADD CHECK` / `ADD FOREIGN KEY` (they can reject writes an older build still sends, and they pass the lint on purpose), `CREATE UNIQUE INDEX`, new triggers, `ALTER COLUMN ... SET DEFAULT`, `UPDATE` / `DELETE` of existing rows, `CREATE OR REPLACE` of views or functions, enum changes (`ALTER TYPE`), and SQL built inside `DO $` blocks or `EXECUTE` strings. A new column on a table that is not in the whole-row list is not flagged unless it is `NOT NULL` without a `DEFAULT`. Review by a person still decides those.
+- **Cold launch waits for the policy request.** Every cold launch shows "Checking for updates…" until the policy answers or times out (up to 5 s on a weak network) before the app renders. The gate could render the app at once and check in the background; left as a possible follow-up, not changed here.
+- **`voice_capture=off` answers 503 only after the audio body is parsed** (`preValidation`), so a phone still uploads the whole recording before it is told the feature is off.
 - **No store build, no real device, no real store review, no real OTA.** The update screen was not seen on a phone. No EAS call was made. `expo-updates` is not installed; the OTA rules are documented and the guard is a path check, not an `@expo/fingerprint` run. The guard is not in CI (nothing in CI declares an OTA release).
 - **"Previous supported build" is the 0.1.0 source baseline**, not a store binary. One frozen baseline exists; keeping current and prior builds at once needs one frozen directory per supported build (`scripts/compat/freeze.mjs`).
 - **Builds without the header cannot be blocked by version** (web, tests, builds made before this ticket). The web companion deploys with the API.

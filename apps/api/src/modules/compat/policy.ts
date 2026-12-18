@@ -137,7 +137,7 @@ function flags(env: Env, errors: string[]): Flags {
  * Reads the policy from the environment. Report names only, never values (same rule as readApiConfig).
  *
  *   CLIENT_MIN_VERSION_IOS / _ANDROID     lowest supported version, default 0.1.0
- *   CLIENT_LATEST_VERSION_IOS / _ANDROID  newest published version, default = minimum (advisory)
+ *   CLIENT_LATEST_VERSION_IOS / _ANDROID  newest published version, default = minimum (advisory); below the minimum is a startup error
  *   CLIENT_STORE_URL_IOS / _ANDROID       https store page for the update screen, default unset
  *   CLIENT_MIN_API_CONTRACT               lowest API contract number still served, default 1
  *   CLIENT_BLOCKED_BUILDS                 ios/0.1.0/7,android/0.1.0 ...  single bad builds
@@ -148,7 +148,9 @@ export function readClientPolicy(env: Env): ClientPolicy {
   const platform = (suffix: 'IOS' | 'ANDROID'): PlatformPolicy => {
     const minimumVersion = version(env, `CLIENT_MIN_VERSION_${suffix}`, DEFAULT_MINIMUM_VERSION, errors);
     const latest = version(env, `CLIENT_LATEST_VERSION_${suffix}`, minimumVersion, errors);
-    return { minimumVersion, latestVersion: compareVersions(latest, minimumVersion) >= 0 ? latest : minimumVersion, updateUrl: storeUrl(env, `CLIENT_STORE_URL_${suffix}`, errors) };
+    // A latest version below the minimum is a mistake in one of the two settings: fail the start, like every other bad setting.
+    if (compareVersions(latest, minimumVersion) < 0) errors.push(`CLIENT_LATEST_VERSION_${suffix}`);
+    return { minimumVersion, latestVersion: latest, updateUrl: storeUrl(env, `CLIENT_STORE_URL_${suffix}`, errors) };
   };
   const minimumText = env.CLIENT_MIN_API_CONTRACT?.trim();
   let minimumContract = 1;

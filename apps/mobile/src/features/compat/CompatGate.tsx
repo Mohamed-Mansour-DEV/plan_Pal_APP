@@ -7,7 +7,7 @@ import { readIdentityConfig } from '../identity/config';
 import { readClientInfo } from './clientInfo';
 import { readCompatConfig } from './config';
 import { fetchPolicy, upgradeDetail } from './policy';
-import { reportUpgradeRequired, useCompatState } from './store';
+import { clearUpgradeRequired, reportUpgradeRequired, useCompatState } from './store';
 import { UpdateRequiredScreen } from './UpdateRequiredScreen';
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -41,6 +41,7 @@ export function CompatGate({
       if (!live) return;
       const detail = policy ? upgradeDetail(policy, readClientInfo(), configuredUrl) : null;
       if (detail) reportUpgradeRequired(detail);
+      else if (policy) clearUpgradeRequired(); // an unreachable policy proves nothing, so it never clears the screen
       setChecked(true);
     };
     void check();

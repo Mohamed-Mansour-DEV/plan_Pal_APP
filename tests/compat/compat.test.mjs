@@ -154,4 +154,45 @@ describe('migrations', () => {
     expect(lintMigration('009_x.sql', '-- contract-approved: DC-999\nALTER TABLE tasks DROP COLUMN notes;')).toEqual([]);
     expect(lintMigration('009_x.sql', '-- response-projection: DC-999\nALTER TABLE tasks ADD COLUMN color text;')).toEqual([]);
   });
+
+  it('catches the equivalent spellings of a contracting or whole-row change', () => {
+    const bad = {
+      'ADD without COLUMN on a whole-row table': 'ALTER TABLE tasks ADD probe text;',
+      'quoted table name': 'ALTER TABLE "tasks" ADD COLUMN probe text;',
+      'DROP without COLUMN': 'ALTER TABLE tasks DROP notes;',
+      'ADD without COLUMN, NOT NULL, no default': 'ALTER TABLE consents ADD probe text NOT NULL;',
+      'quoted schema and table': 'ALTER TABLE "public"."tasks" ADD probe text;',
+      'schema prefix': 'ALTER TABLE public.task_lists ADD COLUMN probe text;',
+      'IF EXISTS and ONLY': 'ALTER TABLE IF EXISTS ONLY tasks ADD IF NOT EXISTS probe text;',
+      'second action in one statement': 'ALTER TABLE tasks ADD CONSTRAINT tasks_x CHECK (true), ADD probe text;',
+      'DROP in the second action': 'ALTER TABLE consents ADD COLUMN ok text, DROP probe;',
+      'comma inside DEFAULT does not split': "ALTER TABLE consents ADD probe text NOT NULL CHECK (probe IN ('a','b'));",
+      'DROP IF EXISTS without COLUMN': 'ALTER TABLE consents DROP IF EXISTS probe;',
+      'rename without COLUMN': 'ALTER TABLE consents RENAME probe TO other;',
+      'retype without COLUMN': 'ALTER TABLE consents ALTER probe TYPE bigint;',
+      'SET NOT NULL without COLUMN': 'ALTER TABLE consents ALTER probe SET NOT NULL;',
+      'mixed case and line breaks': 'alter table\n  Tasks\n  add\n  probe text',
+    };
+    for (const [name, text] of Object.entries(bad)) expect(lintMigration('009_x.sql', text).length, name).toBeGreaterThanOrEqual(1);
+    const good = [
+      'ALTER TABLE tasks ADD CONSTRAINT tasks_probe_check CHECK (title <> \'\');',
+      'ALTER TABLE "tasks" ADD PRIMARY KEY (id);',
+      'ALTER TABLE consents ADD FOREIGN KEY (owner_id) REFERENCES user_profiles(owner_id);',
+      'ALTER TABLE consents ADD UNIQUE (owner_id);',
+      'ALTER TABLE consents ADD probe text;',
+      'ALTER TABLE "consents" ADD probe text NOT NULL DEFAULT \'x\';',
+      'ALTER TABLE consents ADD probe text CHECK (probe IS NOT NULL);',
+      'ALTER TABLE IF EXISTS public.schedule_blocks ADD COLUMN IF NOT EXISTS probe integer, ADD COLUMN other text;',
+      'ALTER TABLE consents ALTER probe DROP NOT NULL;',
+    ];
+    for (const text of good) expect(lintMigration('009_x.sql', text), text).toEqual([]);
+    expect(lintMigration('009_x.sql', '-- contract-approved: DC-999\nALTER TABLE tasks DROP notes;')).toEqual([]);
+    expect(lintMigration('009_x.sql', '-- response-projection: DC-999\nALTER TABLE "tasks" ADD probe text;')).toEqual([]);
+  });
+
+  it('every migration in the repo (001 to 008 and later) lints clean', () => {
+    expect(files.length).toBeGreaterThanOrEqual(8);
+    for (const file of files) expect(lintMigration(file, sql(file)), file).toEqual([]);
+  });
+
 });

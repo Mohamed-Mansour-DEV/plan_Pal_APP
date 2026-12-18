@@ -229,25 +229,94 @@ export const migrationChecksum = (text) => createHash('sha256').update(text.repl
 /** Tables whose rows the API returns with to_jsonb(row) or SELECT t.* (apps/api/src/modules/domain). */
 export const WHOLE_ROW_TABLES = ['tasks', 'classifications', 'task_lists', 'profile_goals', 'profile_responsibilities'];
 
+const REASON = {
+  dropColumn: 'DROP COLUMN removes data an older build reads',
+  rename: 'a rename is a drop plus an add: add the new name and copy, then remove the old one later',
+  retype: 'a column type change can break writes or reads of an older build',
+  setNotNull: 'SET NOT NULL breaks inserts from an older build that does not send the column',
+  addNotNull: 'ADD COLUMN ... NOT NULL needs a DEFAULT, or an older build cannot insert',
+};
+const SERIALIZED = Symbol('whole-row table gets a column');
+
+/** Table-constraint words that can follow ADD without the COLUMN keyword (PostgreSQL makes COLUMN optional). */
+const TABLE_CONSTRAINT_WORDS = /^(?:CONSTRAINT|PRIMARY|FOREIGN|UNIQUE|CHECK|EXCLUDE|LIKE)\b/i;
+
+/** Splits on commas outside parentheses and quotes: one ALTER TABLE may carry several actions. */
+function splitActions(text) {
+  const parts = [];
+  let depth = 0;
+  let quote = null;
+  let start = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (quote) {
+      if (char === quote) quote = null;
+    } else if (char === "'" || char === '"') quote = char;
+    else if (char === '(') depth += 1;
+    else if (char === ')') depth -= 1;
+    else if (char === ',' && depth === 0) {
+      parts.push(text.slice(start, index));
+      start = index + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts.map((part) => part.trim()).filter(Boolean);
+}
+
+const stripParentheses = (text) => {
+  let previous;
+  let current = text;
+  do {
+    previous = current;
+    current = current.replace(/\([^()]*\)/g, ' ');
+  } while (current !== previous);
+  return current;
+};
+
+const IDENTIFIER = '(?:"[^"]+"|[A-Za-z_][\\w$]*)';
+const ALTER_TABLE = new RegExp(`\\bALTER\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?(?:ONLY\\s+)?(${IDENTIFIER}(?:\\s*\\.\\s*${IDENTIFIER})?)\\s*\\*?\\s*([^;]*)`, 'gi');
+
+/** Adds the problems one ALTER TABLE action causes. `table` is the bare, unquoted, lower-case table name. */
+function lintAlterAction(action, table, found) {
+  const add = /^ADD\s+(?:(COLUMN)\s+)?(?:IF\s+NOT\s+EXISTS\s+)?([\s\S]*)$/i.exec(action);
+  if (add && (add[1] || !TABLE_CONSTRAINT_WORDS.test(add[2]))) {
+    const definition = stripParentheses(add[2]);
+    if (/\bNOT\s+NULL\b/i.test(definition) && !/\bDEFAULT\b/i.test(definition)) found.add(REASON.addNotNull);
+    if (WHOLE_ROW_TABLES.includes(table)) found.add(SERIALIZED);
+  } else if (/^DROP\s+(?!CONSTRAINT\b)\S/i.test(action)) found.add(REASON.dropColumn);
+  else if (/^RENAME\s+(?!CONSTRAINT\b)\S/i.test(action)) found.add(REASON.rename);
+  else if (new RegExp(`^ALTER\\s+(?:COLUMN\\s+)?${IDENTIFIER}\\s+(?:SET\\s+DATA\\s+)?TYPE\\b`, 'i').test(action)) found.add(REASON.retype);
+  else if (new RegExp(`^ALTER\\s+(?:COLUMN\\s+)?${IDENTIFIER}\\s+SET\\s+NOT\\s+NULL\\b`, 'i').test(action)) found.add(REASON.setNotNull);
+}
+
 export function lintMigration(name, sql) {
-  const problems = [];
+  const found = new Set();
   const code = sql.replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [
     [/\bDROP\s+TABLE\b/i, 'DROP TABLE removes data an older build reads'],
-    [/\bDROP\s+COLUMN\b/i, 'DROP COLUMN removes data an older build reads'],
-    [/\bRENAME\s+(?:COLUMN|TO)\b/i, 'a rename is a drop plus an add: add the new name and copy, then remove the old one later'],
-    [/\bALTER\s+COLUMN\s+\S+\s+(?:SET\s+DATA\s+)?TYPE\b/i, 'a column type change can break writes or reads of an older build'],
-    [/\bALTER\s+COLUMN\s+\S+\s+SET\s+NOT\s+NULL\b/i, 'SET NOT NULL breaks inserts from an older build that does not send the column'],
-    [/\bADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?\S+\s+[^,;]*\bNOT\s+NULL\b(?![^,;]*\bDEFAULT\b)/i, 'ADD COLUMN ... NOT NULL needs a DEFAULT, or an older build cannot insert'],
+    [/\bDROP\s+COLUMN\b/i, REASON.dropColumn],
+    [/\bRENAME\s+(?:COLUMN|TO)\b/i, REASON.rename],
+    [/\bALTER\s+COLUMN\s+\S+\s+(?:SET\s+DATA\s+)?TYPE\b/i, REASON.retype],
+    [/\bALTER\s+COLUMN\s+\S+\s+SET\s+NOT\s+NULL\b/i, REASON.setNotNull],
     [/\bDROP\s+(?:CONSTRAINT|INDEX|TRIGGER|TYPE)\b/i, 'dropping constraints, indexes, triggers or types changes behaviour an older build relies on'],
     [/\bTRUNCATE\b/i, 'TRUNCATE deletes data'],
   ];
+  for (const [pattern, reason] of rules) if (pattern.test(code)) found.add(reason);
+  // Per ALTER TABLE statement: COLUMN is optional in PostgreSQL, names may be quoted or schema-qualified, and one
+  // statement may carry several comma-separated actions.
+  for (const match of code.matchAll(ALTER_TABLE)) {
+    const table = match[1].split('.').pop().trim().replaceAll('"', '').toLowerCase();
+    for (const action of splitActions(match[2])) lintAlterAction(action, table, found);
+  }
   const approved = /--\s*contract-approved:\s*\S+/i.test(sql);
-  for (const [pattern, reason] of rules) if (pattern.test(code) && !approved) problems.push(`${name}: ${reason}`);
-  // The API builds some responses with to_jsonb(row) and validates them against a closed schema, so a new column
-  // on these tables turns into a 500 on every read (proved by tests/compat-db, test 06).
-  const serialized = new RegExp(`\\bALTER\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?(?:ONLY\\s+)?(?:public\\.)?(?:${WHOLE_ROW_TABLES.join('|')})\\b[^;]*\\bADD\\s+COLUMN`, 'i');
   const projected = /--\s*response-projection:\s*\S+/i.test(sql);
-  if (serialized.test(code) && !projected) problems.push(`${name}: the API serializes this table's whole rows; add the column in a side table, or ship it with the serializer change and mark the migration "-- response-projection: <ticket>"`);
+  const problems = [];
+  for (const reason of found) {
+    if (reason === SERIALIZED) {
+      // The API builds some responses with to_jsonb(row) and validates them against a closed schema, so a new column
+      // on these tables turns into a 500 on every read (proved by tests/compat-db, test 06).
+      if (!projected) problems.push(`${name}: the API serializes this table's whole rows; add the column in a side table, or ship it with the serializer change and mark the migration "-- response-projection: <ticket>"`);
+    } else if (!approved) problems.push(`${name}: ${reason}`);
+  }
   return problems;
 }

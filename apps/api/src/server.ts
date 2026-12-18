@@ -34,9 +34,8 @@ async function main() {
   const accessLog = (process.env.API_ACCESS_LOG ?? '').trim().toLowerCase();
   if (!['', 'on', 'off'].includes(accessLog)) throw new ConfigurationError(['API_ACCESS_LOG']);
   const database = new PostgresDatabase(config.databaseUrl, readDatabasePoolConfig(process.env));
-  const app = createApp({ database, clientPolicy,
   const usage = new UsageGovernor(database, readUsageLimits(process.env)); // DC-048: quotas shared through PostgreSQL by every replica
-  const app = createApp({ database,
+  const app = createApp({ database, clientPolicy,
     trustedProxies: readTrustedProxies(process.env),
     ...(accessLog === 'off' ? {} : { accessLog: stdoutAccessLog }), // DC-029: allow-listed fields only
     ...(verifier ? { identity: verifier } : {}),

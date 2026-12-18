@@ -30,7 +30,7 @@ client release. Invalid values stop the start and name the variable, never the v
 | Variable | Meaning | Default |
 |---|---|---|
 | `CLIENT_MIN_VERSION_IOS`, `CLIENT_MIN_VERSION_ANDROID` | lowest version still served, per platform | `0.1.0` (the first native build) |
-| `CLIENT_LATEST_VERSION_IOS`, `CLIENT_LATEST_VERSION_ANDROID` | newest published version, advisory | the minimum |
+| `CLIENT_LATEST_VERSION_IOS`, `CLIENT_LATEST_VERSION_ANDROID` | newest published version, advisory; below the minimum is a startup error | the minimum |
 | `CLIENT_STORE_URL_IOS`, `CLIENT_STORE_URL_ANDROID` | https store page shown on the update screen | unset |
 | `CLIENT_MIN_API_CONTRACT` | lowest contract number still served (1 to the current number) | `1` |
 | `CLIENT_BLOCKED_BUILDS` | `ios/0.1.0/7,android/0.1.5`: one build, or every build of one version | empty |

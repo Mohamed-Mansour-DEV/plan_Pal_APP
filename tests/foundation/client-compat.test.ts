@@ -75,9 +75,20 @@ describe('policy configuration', () => {
     expect(readClientPolicy({ CLIENT_STORE_URL_IOS: 'https://store.example/app' }).platforms.ios.updateUrl).toBe('https://store.example/app');
   });
 
-  it('never lets the latest version sit below the minimum', () => {
-    const policy = readClientPolicy({ CLIENT_MIN_VERSION_ANDROID: '0.3.0', CLIENT_LATEST_VERSION_ANDROID: '0.2.0' });
-    expect(policy.platforms.android.latestVersion).toBe('0.3.0');
+  it('refuses to start when the latest version sits below the minimum, naming the setting and no value', () => {
+    let failure: unknown;
+    try { readClientPolicy({ CLIENT_MIN_VERSION_ANDROID: '0.3.0', CLIENT_LATEST_VERSION_ANDROID: '0.2.0' }); } catch (error) { failure = error; }
+    expect(failure).toBeInstanceOf(ConfigurationError);
+    expect((failure as Error).message).toContain('CLIENT_LATEST_VERSION_ANDROID');
+    expect((failure as Error).message).not.toContain('CLIENT_LATEST_VERSION_IOS');
+    expect((failure as Error).message).not.toContain('0.2.0');
+    expect(() => readClientPolicy({ CLIENT_MIN_VERSION_IOS: '0.3.0', CLIENT_LATEST_VERSION_IOS: '0.2.9' })).toThrow(/CLIENT_LATEST_VERSION_IOS/);
+  });
+
+  it('accepts a latest version equal to or above the minimum, and a latest set without a minimum above the default', () => {
+    expect(readClientPolicy({ CLIENT_MIN_VERSION_ANDROID: '0.3.0', CLIENT_LATEST_VERSION_ANDROID: '0.3.0' }).platforms.android.latestVersion).toBe('0.3.0');
+    expect(readClientPolicy({ CLIENT_MIN_VERSION_ANDROID: '0.3.0', CLIENT_LATEST_VERSION_ANDROID: '0.4.1' }).platforms.android.latestVersion).toBe('0.4.1');
+    expect(readClientPolicy({ CLIENT_LATEST_VERSION_IOS: '0.2.0' }).platforms.ios).toMatchObject({ minimumVersion: '0.1.0', latestVersion: '0.2.0' });
   });
 });
 

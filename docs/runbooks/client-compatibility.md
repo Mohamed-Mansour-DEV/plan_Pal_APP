@@ -47,7 +47,7 @@ workaround for a native defect or for anything that needs store review.
 1. The corrective or new build is live in the store and `CLIENT_STORE_URL_*` is set.
 2. Wait for adoption (store console numbers; owner). The share of access-log lines with the old `client` value tells you
    who would be stopped.
-3. Set `CLIENT_MIN_VERSION_IOS` / `_ANDROID` to the lowest version you still support; set `CLIENT_LATEST_VERSION_*` to the newest.
+3. Set `CLIENT_MIN_VERSION_IOS` / `_ANDROID` to the lowest version you still support; set `CLIENT_LATEST_VERSION_*` to the newest (a latest version below the minimum stops the API at start; fix the pair together). A phone that already shows the update screen leaves it at the next foreground check once the policy says its build is supported.
 4. Restart the API. Check section 1 with an old and a current header. Old: `update_required`. Current: `supported`.
 5. To undo, set the minimum back (or unset it: the default is 0.1.0) and restart.
 

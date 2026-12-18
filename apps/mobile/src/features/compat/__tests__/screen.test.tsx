@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { Session } from '@supabase/supabase-js';
 import type { ReactElement } from 'react';
-import { Text } from 'react-native';
+import { AppState, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiError, AccountCache, AccountSession } from '../../identity/session';
@@ -112,6 +112,59 @@ describe('DC-051 launch gate', () => {
     expect(await screen.findByText('Update Plan Pal to continue')).toBeTruthy();
     expect(screen.queryByText('app content')).toBeNull();
     expect(screen.getByText(/Install version 0\.3\.0 or newer/)).toBeTruthy();
+  });
+
+  describe('leaving the update screen in the same session', () => {
+    const foreground = () => {
+      const handlers: Array<(state: string) => void> = [];
+      jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, handler: (state: string) => void) => {
+        handlers.push(handler);
+        return { remove: jest.fn() };
+      }) as unknown as typeof AppState.addEventListener);
+      return async () => { await act(async () => { for (const handler of handlers) handler('active'); }); };
+    };
+    afterEach(() => jest.restoreAllMocks());
+
+    it('clears the screen when the next foreground check says this build is supported again', async () => {
+      const returnToForeground = foreground();
+      const answers = [policy('0.2.0', '0.2.0'), policy('0.1.0', '0.1.0')];
+      const fetchImpl = jest.fn(async () => ({ ok: true, status: 200, json: async () => answers.shift() }) as unknown as Response);
+      await renderInApp(<CompatGate apiUrl="https://api.example" fetchImpl={fetchImpl}><Child /></CompatGate>);
+      expect(await screen.findByText('Update Plan Pal to continue')).toBeTruthy();
+      await returnToForeground();
+      expect(await screen.findByText('app content')).toBeTruthy();
+      expect(screen.queryByText('Update Plan Pal to continue')).toBeNull();
+      expect(getCompatState()).toEqual({ status: 'ok' });
+    });
+
+    it('also clears a screen that a 426 answer showed', async () => {
+      const returnToForeground = foreground();
+      await renderInApp(<CompatGate apiUrl="https://api.example" fetchImpl={reply(policy('0.1.0', '0.1.0'))}><Child /></CompatGate>);
+      expect(await screen.findByText('app content')).toBeTruthy();
+      await act(async () => { reportUpgradeRequired({ minimumVersion: '0.3.0', updateUrl: null, reason: 'below_minimum' }); });
+      expect(await screen.findByText('Update Plan Pal to continue')).toBeTruthy();
+      await returnToForeground();
+      expect(await screen.findByText('app content')).toBeTruthy();
+    });
+
+    it('keeps the screen when the foreground check cannot reach the server or is still below the minimum', async () => {
+      const returnToForeground = foreground();
+      const answers: Array<() => Promise<Response>> = [
+        async () => ({ ok: true, status: 200, json: async () => policy('0.2.0', '0.2.0') }) as unknown as Response,
+        async () => { throw new TypeError('offline'); },
+        async () => ({ ok: false, status: 500, json: async () => ({}) }) as unknown as Response,
+        async () => ({ ok: true, status: 200, json: async () => policy('0.2.0', '0.2.0') }) as unknown as Response,
+      ];
+      const fetchImpl = jest.fn(async () => (answers.shift() as () => Promise<Response>)());
+      await renderInApp(<CompatGate apiUrl="https://api.example" fetchImpl={fetchImpl}><Child /></CompatGate>);
+      expect(await screen.findByText('Update Plan Pal to continue')).toBeTruthy();
+      for (let round = 0; round < 3; round += 1) {
+        await returnToForeground();
+        expect(screen.getByText('Update Plan Pal to continue')).toBeTruthy();
+        expect(screen.queryByText('app content')).toBeNull();
+      }
+      expect(fetchImpl).toHaveBeenCalledTimes(4);
+    });
   });
 });
 

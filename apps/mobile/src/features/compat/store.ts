@@ -27,6 +27,14 @@ export function reportUpgradeRequired(detail: UpgradeDetail) {
   publish({ status: 'update_required', detail });
 }
 
+/**
+ * Called when a policy check answers "supported". The owner may raise a minimum by mistake and lower it again (the
+ * corrective-release playbook); a phone that already saw the update screen must not stay on it for the rest of the session.
+ */
+export function clearUpgradeRequired() {
+  if (state.status !== 'ok') publish(OK);
+}
+
 /** Tests only: a real update replaces the binary, which restarts the app. */
 export function resetCompat() {
   publish(OK);
