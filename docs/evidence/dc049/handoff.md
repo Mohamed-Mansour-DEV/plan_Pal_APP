@@ -1,18 +1,20 @@
 # DC-049 handoff — capacity certification
 
-Owner C, reviewer B. Base checked out: `c-dc-047-followup`. DC-045/046/047 implementation evidence exists in this checkout. DC-048 is still marked To Do in `docs/handoff/manifest.json`, and staging is not available.
+Owner C, reviewer B. Branch `c-dc-049` is based on current `main` and contains only DC-049 changes; the unrelated DC-047 follow-up commit was excluded. DC-045, DC-046, DC-047, and DC-048 are available on `main`.
 
 ## Deliverables
 
-- `scripts/perf/dc049-capacity.js`: opt-in k6 authenticated workload, smoke/sustained/stress/soak profiles, error and latency thresholds, hot-tenant tags, and optional isolated provider stub.
-- `docs/evidence/dc049/README.md`: dataset recipe, run instructions, measurement requirements, certificate status, and target matrix.
+- `scripts/perf/dc049-capacity.js`: schema-inspected k6 workload with sustained/stress/soak profiles, explicit 80/20 hot-tenant executors, `429 QUOTA_EXHAUSTED` verification, DC-048 `503 PROVIDER_UNAVAILABLE` provider-protection exercise, safe loopback failure/recovery, strict readiness, and host guards.
+- `.github/workflows/ci.yml`: isolated CI service with one API process and PostgreSQL for a bounded local-stack k6 sample; uploads raw summary and runner metadata.
+- `docs/evidence/dc049/README.md`: reproducible workload/data recipe, per-scenario results, measured envelope, limitations, and operator instructions.
+- `docs/evidence/dc049/performance/ci-local-smoke.json` and `ci-local-smoke-run-info.txt`: raw output and environment metadata from one bounded local-stack CI sample.
 
 ## Outcome
 
-**NOT CERTIFIED.** No load run was executed because this checkout has no k6 executable, staging endpoint, test credentials, or DC-048 integrated quota configuration. The required 5,000 RPS/60 minute and 10,000 RPS targets remain unverified. No raw load metrics are represented as collected. DC-031's sequential 100-task local sample is not throughput evidence. 10M-user claims remain prohibited.
+**NOT CERTIFIED.** The local smoke run establishes only a small single-runner envelope for the PostgreSQL-backed readiness endpoint. It does not prove the 5,000 RPS sustained target, 10,000 RPS stress target, four-hour soak, provider quota, production infrastructure, or 10M-user capacity. Those targets remain **UNVERIFIED** until representative isolated staging runs meet SLOs with healthy generator headroom.
 
-The k6 profiles currently use VU ramps and are intended for workload characterization; they do not establish a fixed achieved RPS. The owner must calibrate generators and capture their resource saturation before target-rate acceptance. Real provider quota proof needs separately authorized provider access; the optional local stub is excluded from it.
+DC-048 is integrated on `main`. The harness now distinguishes expected `429 QUOTA_EXHAUSTED` and `503 PROVIDER_UNAVAILABLE` refusals from workload errors and provides opt-in profiles for quota, provider protection, and recovery. Those credential-dependent scenarios remain unrun until isolated test accounts and a local provider stub are supplied.
 
-## Verification and blockers
+## Verification
 
-No tests or load commands were run in this environment. Before certification: complete DC-048; provision isolated staging and generator capacity; prepare synthetic fixtures; run sustained, stress, soak, hot-tenant, throttle, and failure/recovery scenarios; retain the raw k6 output and infra cost/health evidence; update the certificate with measured values and limits.
+CI runs `k6 inspect`, the bounded API/DB smoke scenario, and uploads the actual k6 JSON and runner metadata. Local syntax/lint checks do not substitute for the executor schema inspection or measured sample. All target scenarios and their limits are stated in the capacity certificate.

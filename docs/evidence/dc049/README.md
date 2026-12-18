@@ -2,39 +2,75 @@
 
 ## Certificate status: NOT CERTIFIED
 
-No approved staging deployment, representative seeded accounts, load generator, or DC-048 metering configuration was available in this checkout. Consequently, no sustained, stress, soak, hot-tenant, throttle, or provider-quota run is claimed. The 5,000 RPS for 60 minutes and 10,000 RPS stress targets remain **UNVERIFIED**. There is no 10M-user capacity claim or badge. The existing DC-031 sample was sequential, loopback-only, and used 100 tasks; it is not throughput evidence.
+The reproducible harness now measures a bounded single-API/one-PostgreSQL local smoke workload and has opt-in profiles for sustained, stress, soak, quota exhaustion, provider protection, hot-tenant isolation, and local failure/recovery. A small smoke result is useful evidence about that runner only; it does not establish staging capacity. Until target-rate staging runs pass, the 5,000 RPS for 60 minutes and 10,000 RPS stress targets remain **UNVERIFIED**. There is no 10M-user claim or badge.
 
-The executable k6 workload is [dc049-capacity.js](../../../scripts/perf/dc049-capacity.js). It measures the authenticated read mix and reports errors, latency, a separately tagged hot tenant, and optional provider-stub calls. `PROVIDER_STUB_URL` must be a local non-production stub. Stub responses are not live quota proof. Use separate staging credentials and the DC-048 quota/metering setup for throttle proof.
+DC-048 is integrated on current `main` (PR #69). The API now enforces shared PostgreSQL usage quotas and provider protection: a funded owner over quota receives `429 QUOTA_EXHAUSTED`; provider protection or global capacity refusal returns `503 PROVIDER_UNAVAILABLE` with `Retry-After`. A Free owner is refused with `QUOTA_EXHAUSTED` before provider transmission. These behaviors can be exercised by the dedicated k6 profiles below. No real provider call is required for the quota profile; the provider-protection profile requires a local non-production provider stub.
 
-## Reproduction
+The executable workload is [`scripts/perf/dc049-capacity.js`](../../../scripts/perf/dc049-capacity.js). Its correct `ramping-arrival-rate` configuration is checked by `k6 inspect` in CI. Normal and hot traffic use separate executors with an 80/20 rate split; this does not depend on a VU-local iteration counter. The script aborts if readiness fails, confines failure injection and the local smoke profile to loopback, and rejects other hosts unless their names identify staging or they appear in `STAGING_HOSTS`.
 
-Install k6 using the official distribution for the load-generator host. Build and deploy the exact candidate revision to an isolated, owner-approved staging environment, apply migrations, and prepare test-only accounts with at least 100 tasks, 5 availability windows, and representative list/schedule data per tenant. Keep production credentials and real provider calls out of this run.
+## Bounded local/API/DB smoke evidence
 
-```powershell
-$env:BASE_URL = 'https://staging.example.invalid'
-$env:AUTH_TOKEN = '<normal test-account token>'
-$env:HOT_AUTH_TOKEN = '<dedicated hot-account token>'
-$env:LOAD_PROFILE = 'sustained'
-$env:SUMMARY_OUT = 'docs/evidence/dc049/sustained-summary.json'
-k6 run scripts/perf/dc049-capacity.js
+CI runs a 30-second, 10-iterations/second readiness workload against one built API process and a dedicated local PostgreSQL service on a single GitHub-hosted Ubuntu runner. The readiness endpoint pings the database. No identity token, provider key, provider call, or production system is involved. The runner checks the k6 script schema before execution and uploads the unaggregated k6 summary plus runner metadata as artifact `dc049-local-smoke-<commit>`.
+
+The committed measurement record is [`performance/ci-local-smoke.json`](performance/ci-local-smoke.json), with environment details in [`performance/ci-local-smoke-run-info.txt`](performance/ci-local-smoke-run-info.txt). The record reports only the actual sample achieved in CI; generator type and utilization, the use of a fresh PostgreSQL service, request route, and single API process are documented alongside it. This is a small single-host local-stack sample, not a target-scale certificate.
+
+## Profiles and reproduction
+
+The runner requires k6 0.57.0 or compatible. CI pins `grafana/k6:0.57.0` and runs:
+
+```sh
+k6 inspect scripts/perf/dc049-capacity.js
 ```
 
-The built-in sustained profile ramps from 100 requests/second for 5 minutes to 5,000 requests/second for 60 minutes. The `stress` profile ramps to 10,000 requests/second and holds for 5 minutes; `soak` warms at 100 requests/second for 10 minutes then holds 5,000 requests/second for four hours. The k6 `ramping-arrival-rate` executor targets iteration starts; each iteration issues one API read. Record achieved `http_reqs` and generator CPU/network saturation. A run only counts toward target acceptance if the achieved rate meets the target with healthy generator headroom.
+`local-smoke` is safe for loopback only and needs no token:
 
-The script gates error rate below 1% and API p95 below the 800 ms operational SLO. Save the complete k6 JSON summary, k6 version, generator instance type/count, CPU/memory/network utilization, application revision, replica counts, database size/configuration, request mix, achieved RPS, and cloud cost with each run. Include a separate controlled throttle/failure exercise and verify recovery and alarms using the DC-047 runbook. Do not create a deliberate failure in shared or production infrastructure.
+```sh
+BASE_URL=http://127.0.0.1:3001 LOAD_PROFILE=local-smoke \
+  SUMMARY_OUT=docs/evidence/dc049/performance/local-smoke.json \
+  k6 run scripts/perf/dc049-capacity.js
+```
 
-## Workload and data recipe
+Authenticated profiles require a dedicated isolated staging host (a `staging`/`stg` hostname or an exact entry in `STAGING_HOSTS`) and test-only credentials. They do not accept an arbitrary or production URL.
 
-Use at least 100 distinct ordinary tenant accounts plus one isolated hot tenant; each starts with 100 open tasks, 5 weekday availability windows, lists, and schedule blocks. Add a second hot-tenant phase with 5,000 tasks after the owner and DC-046 database plan approve that fixture. Keep read-only load separate from write, provider, and failure tests. Export only synthetic IDs and aggregate metrics; never retain bearer tokens or task text in raw output. Record the seed script/revision and per-table counts in the run manifest.
+```sh
+BASE_URL=https://api.staging.example.invalid AUTH_TOKEN='<normal test account>' \
+HOT_AUTH_TOKEN='<separate hot tenant>' LOAD_PROFILE=sustained \
+SUMMARY_OUT=docs/evidence/dc049/performance/sustained.json \
+  k6 run scripts/perf/dc049-capacity.js
+```
+
+The sustained profile warms at 100 requests/second for five minutes, ramps to 5,000/s over five minutes, then **holds 5,000/s for 60 minutes**. Stress warms at 100/s for five minutes, ramps to 10,000/s over two minutes, then holds for five minutes. Soak warms for ten minutes, ramps over five minutes, and holds 5,000/s for four hours. Each normal read iteration issues one authenticated API request. With a hot token, separate executors direct 80% of the requested arrival rate to normal tenants and 20% to the dedicated hot tenant. `http_reqs` and generator utilization must confirm the achieved rate; a rate target alone is not proof if the generator saturates.
+
+The quota profile sends a bounded command request with a dedicated Free-account token. It passes only when the API responds `429 QUOTA_EXHAUSTED`; unexpected 429 codes, 2xx responses, and other statuses fail the profile. The provider is not called on this path. It requires isolated staging identity/command wiring but no paid test owner.
+
+The request-throttle profile uses a funded test account and the local provider stub, with `COMMANDS_PER_MINUTE=1` on a dedicated API instance. It expects at least one admitted `200` followed by `429 RATE_LIMITED`; expected throttle responses are not counted as request failures. It is separate from the shared DC-048 quota profile.
+
+The provider-protection profile requires a funded test account, a local non-production provider stub configured through the API's `OPENAI_BASE_URL`, and `PROVIDER_STUB_CONFIRMED=true`. On a fresh isolated quota database, configure `USAGE_SPIKE_CALLS_PER_WINDOW=1`; the run should record an admitted request followed by `503 PROVIDER_UNAVAILABLE` responses. Confirm the matching `provider_protection` record / `ProviderProtectionTrips` metric and that the stub receives no calls after the trip. This profile explicitly treats the designed 503 as an expected refusal, not a workload error. Never use live provider credentials for this exercise.
+
+For the failure/recovery profile, start the API and k6 on the same local machine, run `LOAD_PROFILE=failure-recovery` for three minutes, stop only that local API process for about 20 seconds, then restart it. The profile requires both a connection/5xx failure and a subsequent successful readiness check on the same VU. It is loopback-only and has no service-wide load or failure threshold.
+
+Regular throughput profiles require p95 below 800 ms and less than 1% failed requests. Expected quota/protection refusals are validated by their response code and excluded from the HTTP failure ratio; unexpected statuses fail the workload. Failure/recovery instead requires both observed outage and recovery.
+
+## Dataset, raw metrics, infrastructure, and cost
+
+For staging target runs, provision at least 100 synthetic ordinary tenant accounts with 100 open tasks, five availability windows, lists, and schedule blocks each. Use a separate hot tenant; add a 5,000-task hot-owner phase only after the DC-046 database plan approves it. Keep provider, write, and injected-failure phases separate from ordinary read throughput. Record the seed revision and per-table counts. Never put bearer tokens, task text, or audio in raw output.
+
+Keep the full k6 JSON summary and `run-info.txt` for every run with the tested commit, k6 version, runner type/count, CPU/memory/network headroom, API replica count, database version/size/configuration, data counts, target/achieved RPS, workload mix, thresholds, and run cost. Costs must use actual provider and infrastructure prices; mock provider usage is not live quota evidence.
 
 ## Results and limits
 
-| Scenario | Required target | Result | Status |
+| Scenario | Target or expected behavior | Evidence/result | Status |
 | --- | --- | --- | --- |
-| Sustained | 5,000 RPS for 60 minutes; p95 < 800 ms; errors < 1% | Not run; no target environment or calibrated generator | UNVERIFIED |
-| Stress | 10,000 RPS; p95 < 800 ms; errors < 1% | Not run | UNVERIFIED |
-| Soak | 4 hours at calibrated sustained mix | Not run | UNVERIFIED |
-| Hot tenant and throttling | Demonstrate isolation and configured DC-048 limits | Not run; DC-048 is not integrated on this branch | UNVERIFIED |
-| Provider quota | Live quota proof separated from provider stub | Not run; paid live calls not authorized | UNVERIFIED |
+| CI local smoke | 10 iterations/s for 30 seconds, one API, PostgreSQL-backed readiness | [Raw summary](performance/ci-local-smoke.json), [runner metadata](performance/ci-local-smoke-run-info.txt) | Measured locally on CI runner only; not a staging certificate |
+| Sustained | 5,000 RPS for 60 minutes; p95 < 800 ms; errors < 1% | Not run on staging | UNVERIFIED |
+| Stress | 10,000 RPS held for 5 minutes; p95 < 800 ms; errors < 1% | Not run on staging | UNVERIFIED |
+| Soak | 5,000 RPS held for 4 hours | Not run on staging | UNVERIFIED |
+| Hot tenant | 20% separate scenario load; isolate against 80% normal traffic | Scripted, not run on staging | UNVERIFIED |
+| Quota | Free owner gets `429 QUOTA_EXHAUSTED`; provider is not called | Scripted, needs test identity token | NOT RUN |
+| Request throttle | Funded owner gets `429 RATE_LIMITED` after configured per-owner request limit; accepted 200 is observed first | Scripted, needs funded test token and local provider stub | NOT RUN |
+| Provider protection | Configured call-spike limit admits then returns `503 PROVIDER_UNAVAILABLE`; protection trip and provider-call stop observed | Scripted, needs funded test account and local provider stub | NOT RUN |
+| Failure/recovery | Local API interruption detected, then readiness restored | Scripted, loopback-only; not run | NOT RUN |
 
-**Bottlenecks:** unknown at concurrent target load. DC-046 documents per-request query behavior and expressly does not measure throughput. **Infrastructure and cost:** unknown; staging capacity, generator fleet, and pricing inputs were unavailable. **Launch exposure:** do not make scale claims or expose a public launch based on capacity assumptions. Revisit after DC-048, a representative staging deployment, and target-rate runs with healthy generator headroom.
+**Proven envelope:** limited to the measured request rate, latency, and error count in the CI local-smoke raw summary, on a single GitHub-hosted runner with one API process and the CI PostgreSQL service. It cannot be extrapolated to concurrent production users, cloud infrastructure, provider quotas, or tenant-data distributions.
+
+**Bottlenecks, production infrastructure and target cost:** remain unknown at target concurrency. DC-046 measured query behavior but not throughput; DC-048 contributes shared quotas and provider protection, not a capacity result. Keep launch scale claims disabled until staging scenarios meet the stated SLO with healthy generator headroom and the failure/quota cases have raw evidence. No 10M-user support is claimed.
