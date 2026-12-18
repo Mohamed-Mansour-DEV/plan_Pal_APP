@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ConfigurationError } from '../../apps/api/src/config.js';
-import { entitlementsEnabled, readProductMap } from '../../apps/api/src/modules/entitlements/config.js';
+import { assertTestAdapterAllowed, entitlementsEnabled, readProductMap } from '../../apps/api/src/modules/entitlements/config.js';
 import {
   APPLE_NOTIFICATION_MAP, effectiveState, GOOGLE_NOTIFICATION_MAP, grantsAccess, LIFECYCLE_STATES, mapNotification, nextRow, TIER_CAPABILITIES, tiersWith,
   type Lifecycle, type StoreEvent, type SubscriptionRow,
@@ -26,7 +26,7 @@ describe('lifecycle and access', () => {
   const row = (state: Lifecycle, patch: Partial<SubscriptionRow> = {}) => ({ state, period_end: future, grace_end: null, ...patch });
 
   it('has the six explicit states', () => {
-    expect([...LIFECYCLE_STATES]).toEqual(['pending', 'active', 'grace', 'canceled', 'refunded', 'expired']);
+    expect([...LIFECYCLE_STATES]).toEqual(['pending', 'active', 'grace', 'canceled', 'refunded', 'on_hold', 'expired']);
   });
 
   it('grants access only for active, canceled and grace, and only before the relevant end', () => {
@@ -35,6 +35,8 @@ describe('lifecycle and access', () => {
     expect(grantsAccess(row('canceled'), now)).toBe(true);
     expect(grantsAccess(row('refunded'), now)).toBe(false);
     expect(grantsAccess(row('expired'), now)).toBe(false);
+    expect(grantsAccess(row('on_hold', { period_end: future }), now)).toBe(false);
+    expect(effectiveState(row('on_hold', { period_end: future }), now)).toBe('expired');
     expect(grantsAccess(row('active', { period_end: past }), now)).toBe(false);
     expect(grantsAccess(row('active', { period_end: now }), now)).toBe(false); // the end instant is already over
     expect(grantsAccess(row('active', { period_end: null }), now)).toBe(false); // no end time: fail closed
@@ -66,8 +68,8 @@ describe('notification mapping', () => {
     expect(mapNotification('apple', 'DID_CHANGE_RENEWAL_STATUS:AUTO_RENEW_DISABLED')).toBe('canceled');
     expect(mapNotification('apple', 'DID_CHANGE_RENEWAL_STATUS:AUTO_RENEW_ENABLED')).toBe('active');
     expect(mapNotification('apple', 'DID_FAIL_TO_RENEW:GRACE_PERIOD')).toBe('grace');
-    expect(mapNotification('apple', 'DID_FAIL_TO_RENEW')).toBe('expired');
-    expect(mapNotification('apple', 'DID_FAIL_TO_RENEW:BILLING_RETRY')).toBe('expired'); // unlisted subtype falls back to the bare type
+    expect(mapNotification('apple', 'DID_FAIL_TO_RENEW')).toBe('on_hold');
+    expect(mapNotification('apple', 'DID_FAIL_TO_RENEW:BILLING_RETRY')).toBe('on_hold'); // unlisted subtype falls back to the bare type
     expect(mapNotification('apple', 'GRACE_PERIOD_EXPIRED')).toBe('expired');
     expect(mapNotification('apple', 'EXPIRED')).toBe('expired');
     expect(mapNotification('apple', 'REFUND')).toBe('refunded');
@@ -78,8 +80,8 @@ describe('notification mapping', () => {
   it('maps every Google notification explicitly', () => {
     const expected: Record<string, Lifecycle | null> = {
       SUBSCRIPTION_PURCHASED: 'active', SUBSCRIPTION_RENEWED: 'active', SUBSCRIPTION_RECOVERED: 'active', SUBSCRIPTION_RESTARTED: 'active',
-      SUBSCRIPTION_DEFERRED: 'active', SUBSCRIPTION_CANCELED: 'canceled', SUBSCRIPTION_IN_GRACE_PERIOD: 'grace', SUBSCRIPTION_ON_HOLD: 'expired',
-      SUBSCRIPTION_PAUSED: 'expired', SUBSCRIPTION_EXPIRED: 'expired', SUBSCRIPTION_REVOKED: 'refunded', SUBSCRIPTION_PENDING_PURCHASE_CANCELED: 'expired',
+      SUBSCRIPTION_DEFERRED: 'active', SUBSCRIPTION_CANCELED: 'canceled', SUBSCRIPTION_IN_GRACE_PERIOD: 'grace', SUBSCRIPTION_ON_HOLD: 'on_hold',
+      SUBSCRIPTION_PAUSED: 'on_hold', SUBSCRIPTION_EXPIRED: 'expired', SUBSCRIPTION_REVOKED: 'refunded', SUBSCRIPTION_PENDING_PURCHASE_CANCELED: 'expired',
     };
     for (const [type, state] of Object.entries(expected)) expect(mapNotification('google', type), type).toBe(state);
     expect(mapNotification('google', 'SUBSCRIPTION_PRICE_CHANGE_CONFIRMED')).toBeNull();
@@ -129,6 +131,15 @@ describe('configuration', () => {
     expect(() => entitlementsEnabled({ ENTITLEMENTS_ENABLED: 'yes' })).toThrow(ConfigurationError);
   });
 
+  it('allows the signed test adapter only when PLANPAL_ENV is explicitly local or test, and never names the secret', () => {
+    for (const ok of ['local', 'test', ' LOCAL ']) expect(() => assertTestAdapterAllowed({ PLANPAL_ENV: ok, NODE_ENV: 'test' })).not.toThrow();
+    expect(() => assertTestAdapterAllowed({ PLANPAL_ENV: 'local' })).not.toThrow();
+    for (const env of [{}, { PLANPAL_ENV: '' }, { PLANPAL_ENV: 'staging' }, { PLANPAL_ENV: 'production' }, { PLANPAL_ENV: 'prod' }, { PLANPAL_ENV: 'drill' }, { PLANPAL_ENV: 'locall' },
+      { PLANPAL_ENV: 'local', NODE_ENV: 'production' }, { PLANPAL_ENV: 'test', NODE_ENV: ' Production ' }]) {
+      try { assertTestAdapterAllowed({ ...env, STORE_TEST_ADAPTER_SECRET: 'must-not-leak' }); throw new Error('accepted'); }
+      catch (error) { expect(error).toBeInstanceOf(ConfigurationError); expect(String((error as Error).message)).toContain('STORE_TEST_ADAPTER_SECRET'); expect(String((error as Error).message)).not.toContain('must-not-leak'); }
+    }
+  });
   it('parses STORE_PRODUCTS and refuses a bad entry without echoing it', () => {
     const map = readProductMap({ STORE_PRODUCTS: 'apple:planpal.pro.monthly=pro, google:planpal.pro-plus.monthly=pro_plus' });
     expect([...map.entries()]).toEqual([['apple:planpal.pro.monthly', 'pro'], ['google:planpal.pro-plus.monthly', 'pro_plus']]);

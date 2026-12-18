@@ -267,7 +267,7 @@ export class EntitlementService implements EntitlementGate {
 
   /**
    * Reconciliation: re-reads the store's truth for subscriptions that nothing has touched for `staleAfterSeconds`,
-   * repairing a lost or late notification (including a missed expiry or refund). Run it from a scheduler
+   * repairing a lost or late notification (including a missed expiry, refund or recovery from a store hold). Run it from a scheduler
    * (`npm run jobs:entitlements:reconcile`). A store that cannot be reached leaves the stored state as it is.
    */
   async reconcile(options: { limit?: number; staleAfterSeconds?: number } = {}) {
@@ -275,7 +275,7 @@ export class EntitlementService implements EntitlementGate {
     const staleAfter = Math.max(options.staleAfterSeconds ?? 6 * 3600, 0);
     const due = await this.#tx(async (client) => (await client.query<{ platform: Platform; subscription_ref: string }>(`
       SELECT platform, subscription_ref FROM store_subscriptions
-      WHERE state IN ('pending','active','grace','canceled') AND updated_at < now() - make_interval(secs => $1::int)
+      WHERE state IN ('pending','active','grace','canceled','on_hold') AND updated_at < now() - make_interval(secs => $1::int)
       ORDER BY updated_at LIMIT $2`, [staleAfter, limit])).rows);
     const result = { checked: due.length, changed: 0, unchanged: 0, unknownToStore: 0, unreachable: 0 };
     for (const item of due) {

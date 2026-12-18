@@ -366,6 +366,95 @@ describe('reconciliation', () => {
     expect(await svc.read(owner)).toMatchObject({ tier: 'pro', state: 'active' });
   });
 
+  describe('store hold (Google ON_HOLD / PAUSED, Apple billing retry)', () => {
+    const gSnapshot = (ref, patch = {}) => ({
+      platform: 'google', subscriptionRef: ref, productId: 'planpal.pro.monthly', state: 'active', autoRenew: true, periodEnd: new Date(Date.now() + 30 * DAY),
+      graceEnd: null, observedAt: new Date(Date.now() + 10_000), bindingToken: null, proofId: `r-${randomUUID()}`, proofSha256: 'a'.repeat(64), ...patch,
+    });
+    const gBuy = async (owner, ref, t) => svc.verifyPurchase(owner, 'google', proof(await tokenOf(owner), { ref, observedAt: iso(t) }));
+    const gSend = (type, ref, time, extra = {}) => {
+      const { rawBody, headers } = notification(type, time, { ref, ...extra });
+      return svc.handleNotification('google', rawBody, headers);
+    };
+
+    it('on hold: the user is on Free and the row is stored as on_hold, shown to the client as expired', async () => {
+      const owner = newOwner();
+      const t = Date.now();
+      await gBuy(owner, 'hold-1', t);
+      expect(await gSend('SUBSCRIPTION_ON_HOLD', 'hold-1', t + 1000)).toBe('applied');
+      expect(await svc.read(owner)).toMatchObject({ tier: 'free', entitlements: [], state: 'expired' });
+      expect(await svc.allows(owner, 'ai')).toBe(false);
+      expect(await env.sql("SELECT state FROM store_subscriptions WHERE subscription_ref = 'hold-1'")).toEqual([{ state: 'on_hold' }]);
+      expect(await gSend('SUBSCRIPTION_PAUSED', 'hold-1', t + 2000)).toBe('applied');
+      expect(await env.sql("SELECT state FROM store_subscriptions WHERE subscription_ref = 'hold-1'")).toEqual([{ state: 'on_hold' }]);
+    });
+
+    it('a lost RECOVERED notification: reconcile reads the store and restores access', async () => {
+      const owner = newOwner();
+      const t = Date.now();
+      await gBuy(owner, 'hold-2', t);
+      await gSend('SUBSCRIPTION_ON_HOLD', 'hold-2', t + 1000);
+      expect(await svc.allows(owner, 'ai')).toBe(false);
+      env.adapters.google.store.set('hold-2', gSnapshot('hold-2', { observedAt: new Date(t + 5000) })); // the store says active again
+      expect(await svc.reconcile({ staleAfterSeconds: 0 })).toMatchObject({ checked: 1, changed: 1 });
+      expect(await svc.read(owner)).toMatchObject({ tier: 'pro', state: 'active', store: 'google' });
+      expect(await svc.allows(owner, 'ai')).toBe(true);
+      expect(await svc.reconcile({ staleAfterSeconds: 0 })).toMatchObject({ checked: 1, changed: 0 }); // same reading again changes nothing
+    });
+
+    it('a hold the store still reports as on hold stays on Free, and reconcile keeps checking it', async () => {
+      const owner = newOwner();
+      const t = Date.now();
+      await gBuy(owner, 'hold-3', t);
+      await gSend('SUBSCRIPTION_PAUSED', 'hold-3', t + 1000);
+      env.adapters.google.store.set('hold-3', gSnapshot('hold-3', { state: 'on_hold', observedAt: new Date(t + 5000) }));
+      expect(await svc.reconcile({ staleAfterSeconds: 0 })).toMatchObject({ checked: 1 });
+      expect(await svc.read(owner)).toMatchObject({ tier: 'free', state: 'expired' });
+      expect(await svc.reconcile({ staleAfterSeconds: 0 })).toMatchObject({ checked: 1 });
+    });
+
+    it('a truly expired subscription is not reconciled and stays expired', async () => {
+      const owner = newOwner();
+      const t = Date.now();
+      await gBuy(owner, 'hold-4', t);
+      await gSend('SUBSCRIPTION_EXPIRED', 'hold-4', t + 1000);
+      env.adapters.google.store.set('hold-4', gSnapshot('hold-4', { observedAt: new Date(t + 5000) })); // even if a store reading says active
+      expect(await svc.reconcile({ staleAfterSeconds: 0 })).toMatchObject({ checked: 0 });
+      expect(await svc.read(owner)).toMatchObject({ tier: 'free', state: 'expired' });
+      expect(await env.sql("SELECT state FROM store_subscriptions WHERE subscription_ref = 'hold-4'")).toEqual([{ state: 'expired' }]);
+    });
+
+    it('an older store reading cannot lift a hold that a newer notification set', async () => {
+      const owner = newOwner();
+      const t = Date.now();
+      await gBuy(owner, 'hold-5', t);
+      await gSend('SUBSCRIPTION_ON_HOLD', 'hold-5', t + 5000);
+      env.adapters.google.store.set('hold-5', gSnapshot('hold-5', { observedAt: new Date(t + 2000) }));
+      expect(await svc.reconcile({ staleAfterSeconds: 0 })).toMatchObject({ checked: 1, changed: 0 });
+      expect(await svc.read(owner)).toMatchObject({ tier: 'free', state: 'expired' });
+    });
+
+    it('reconcile restores only the owner who bound the subscription: no cross-account transfer', async () => {
+      const [a, b] = [newOwner(), newOwner()];
+      const t = Date.now();
+      await gBuy(a, 'hold-6', t);
+      await gSend('SUBSCRIPTION_ON_HOLD', 'hold-6', t + 1000);
+      env.adapters.google.store.set('hold-6', gSnapshot('hold-6', { observedAt: new Date(t + 5000) }));
+      await svc.reconcile({ staleAfterSeconds: 0 });
+      expect(await svc.read(a)).toMatchObject({ tier: 'pro', state: 'active' });
+      expect(await svc.read(b)).toMatchObject({ tier: 'free', state: 'none' });
+      await rejects(svc.verifyPurchase(b, 'google', proof(await tokenOf(b), { ref: 'hold-6', observedAt: iso(t + 9000) })), 422, 'VALIDATION_ERROR');
+      expect(await env.sql("SELECT owner_id FROM store_subscriptions WHERE subscription_ref = 'hold-6'")).toEqual([{ owner_id: a }]);
+    });
+
+    it('the ledger keeps the mapped on_hold state (migration 010 allows it in both tables)', async () => {
+      const owner = newOwner();
+      await gBuy(owner, 'hold-7', Date.now());
+      await gSend('SUBSCRIPTION_ON_HOLD', 'hold-7', Date.now() + 1000);
+      expect(await env.sql("SELECT mapped_state FROM store_events WHERE event_type = 'SUBSCRIPTION_ON_HOLD'")).toEqual([{ mapped_state: 'on_hold' }]);
+    });
+  });
+
   it('an older store reading does not undo a newer notification', async () => {
     const owner = newOwner();
     const t = Date.now();

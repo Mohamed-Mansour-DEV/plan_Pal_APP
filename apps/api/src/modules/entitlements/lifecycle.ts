@@ -1,7 +1,7 @@
 /**
  * DC-056: the explicit subscription lifecycle and what it grants.
  *
- * Six stored states. The state alone never grants access: access also needs an end time in the future
+ * Seven stored states. The state alone never grants access: access also needs an end time in the future
  * (`period_end`, or `grace_end` while in grace), judged by the database clock. So a subscription whose
  * "expired" notification never arrives still ends on time, and the account falls back to Free.
  *
@@ -10,19 +10,21 @@
  *   grace     renewal payment failed, store grants a grace period       access until grace_end
  *   canceled  auto-renew turned off, paid period still running          access until period_end
  *   refunded  store refunded or revoked the purchase                    no access, at once
- *   expired   period over, store billing hold, paused, or never paid    no access
+ *   on_hold   store billing hold or pause (Google ON_HOLD, PAUSED)       no access; reconciled, so a lost
+ *                                                                         recovery notice still restores access
+ *   expired   period over, or never paid                                no access
  *
  * "Restore" is not a state. It is an action: the app sends proof again and the server re-reads the store.
  * Free is the absence of access, not a stored state. Basic tasks, sync and deterministic planning do not
  * look at any of this.
  */
 export type Platform = 'apple' | 'google';
-export type Lifecycle = 'pending' | 'active' | 'grace' | 'canceled' | 'refunded' | 'expired';
+export type Lifecycle = 'pending' | 'active' | 'grace' | 'canceled' | 'refunded' | 'on_hold' | 'expired';
 export type Tier = 'pro' | 'pro_plus';
 export type Capability = 'ai' | 'voice' | 'ad_free';
 
 export const PLATFORMS: readonly Platform[] = ['apple', 'google'];
-export const LIFECYCLE_STATES: readonly Lifecycle[] = ['pending', 'active', 'grace', 'canceled', 'refunded', 'expired'];
+export const LIFECYCLE_STATES: readonly Lifecycle[] = ['pending', 'active', 'grace', 'canceled', 'refunded', 'on_hold', 'expired'];
 export const CAPABILITIES: readonly Capability[] = ['ai', 'voice', 'ad_free'];
 
 /**
@@ -46,6 +48,8 @@ export function grantsAccess(row: { state: Lifecycle; period_end: Date | null; g
 /** The state as the user should see it: a running state whose end has passed reads as expired. */
 export function effectiveState(row: { state: Lifecycle; period_end: Date | null; grace_end: Date | null }, now: Date): Lifecycle {
   if ((row.state === 'active' || row.state === 'canceled' || row.state === 'grace') && !grantsAccess(row, now)) return 'expired';
+  // on_hold is internal: the client contract has no such value, and the user has no access either way.
+  if (row.state === 'on_hold') return 'expired';
   return row.state;
 }
 
@@ -61,7 +65,7 @@ export const APPLE_NOTIFICATION_MAP: Readonly<Record<string, Lifecycle | null>> 
   'DID_CHANGE_RENEWAL_STATUS:AUTO_RENEW_DISABLED': 'canceled',
   'DID_CHANGE_RENEWAL_STATUS:AUTO_RENEW_ENABLED': 'active',
   'DID_FAIL_TO_RENEW:GRACE_PERIOD': 'grace',
-  'DID_FAIL_TO_RENEW': 'expired', // billing retry without a grace period: no access
+  'DID_FAIL_TO_RENEW': 'on_hold', // billing retry without a grace period: no access, but Apple may still recover it
   'GRACE_PERIOD_EXPIRED': 'expired',
   'EXPIRED': 'expired',
   'REFUND': 'refunded',
@@ -85,8 +89,8 @@ export const GOOGLE_NOTIFICATION_MAP: Readonly<Record<string, Lifecycle | null>>
   'SUBSCRIPTION_DEFERRED': 'active', // the billing date moved; the event carries the new period
   'SUBSCRIPTION_CANCELED': 'canceled',
   'SUBSCRIPTION_IN_GRACE_PERIOD': 'grace',
-  'SUBSCRIPTION_ON_HOLD': 'expired', // account hold: no access
-  'SUBSCRIPTION_PAUSED': 'expired',
+  'SUBSCRIPTION_ON_HOLD': 'on_hold', // account hold: no access now, store may recover it; reconcile keeps checking
+  'SUBSCRIPTION_PAUSED': 'on_hold',
   'SUBSCRIPTION_EXPIRED': 'expired',
   'SUBSCRIPTION_REVOKED': 'refunded',
   'SUBSCRIPTION_PENDING_PURCHASE_CANCELED': 'expired',
