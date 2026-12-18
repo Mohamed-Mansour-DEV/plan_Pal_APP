@@ -138,7 +138,7 @@ BEGIN
   RETURN 'attributed';
 END $$;
 
--- The store says this friend's first paid subscription is verified. Returns: pending | recorded | duplicate | not_first.
+-- The store says this friend's first paid subscription is verified. Returns: pending | recorded | duplicate | not_first | already_credited.
 -- pending: an attribution now waits for the vesting window. recorded: no attribution to start. duplicate: the same
 -- event again. not_first: this account already had a first paid subscription, so nothing qualifies.
 CREATE FUNCTION referral_first_paid(p_friend uuid, p_ref text, p_paid_at timestamptz, p_at timestamptz DEFAULT now()) RETURNS text LANGUAGE plpgsql AS $$
@@ -148,6 +148,10 @@ DECLARE
 BEGIN
   INSERT INTO user_profiles(owner_id) VALUES (p_friend) ON CONFLICT DO NOTHING;
   PERFORM 1 FROM user_profiles WHERE owner_id = p_friend FOR UPDATE;
+  -- A store subscription that already earned a credit (its first owner may have erased their account since) can never earn a second one.
+  IF EXISTS (SELECT 1 FROM referral_credit_events WHERE subscription_digest = encode(sha256(convert_to(p_ref, 'UTF8')), 'hex') AND kind = 'grant') THEN
+    RETURN 'already_credited';
+  END IF;
   INSERT INTO referral_first_paid(owner_id, subscription_ref, paid_at, recorded_at) VALUES (p_friend, p_ref, p_paid_at, p_at) ON CONFLICT (owner_id) DO NOTHING;
   GET DIAGNOSTICS inserted = ROW_COUNT;
   IF inserted = 0 THEN
@@ -212,6 +216,7 @@ DECLARE
   a referral_attributions%ROWTYPE;
   referrer uuid;
   qualified integer;
+  inserted integer;
   granted integer := 0;
 BEGIN
   FOR a IN
@@ -220,9 +225,17 @@ BEGIN
   LOOP
     SELECT owner_id INTO referrer FROM referral_codes WHERE code = a.code FOR UPDATE;
     qualified := referral_qualified_count(referrer) + 1;
-    UPDATE referral_attributions SET state = 'vested', vested_at = p_at, updated_at = p_at WHERE owner_id = a.owner_id;
     INSERT INTO referral_credit_events(owner_id, friend_digest, subscription_digest, kind, qualified_after, discount_percent_after, reason, recorded_at)
-    VALUES (referrer, dc040_owner_digest(a.owner_id), encode(sha256(convert_to(a.subscription_ref, 'UTF8')), 'hex'), 'grant', qualified, referral_discount_percent(qualified), 'vested', p_at);
+    VALUES (referrer, dc040_owner_digest(a.owner_id), encode(sha256(convert_to(a.subscription_ref, 'UTF8')), 'hex'), 'grant', qualified, referral_discount_percent(qualified), 'vested', p_at)
+    ON CONFLICT DO NOTHING;
+    GET DIAGNOSTICS inserted = ROW_COUNT;
+    IF inserted = 0 THEN
+      -- This subscription or friend already earned a credit: close this attribution so it cannot stall the batch.
+      UPDATE referral_attributions SET state = 'rejected', closed_at = p_at, updated_at = p_at WHERE owner_id = a.owner_id;
+      PERFORM referral_log(a.owner_id, 'attribution_refused', '{"reason":"already_credited"}', p_at);
+      CONTINUE;
+    END IF;
+    UPDATE referral_attributions SET state = 'vested', vested_at = p_at, updated_at = p_at WHERE owner_id = a.owner_id;
     PERFORM referral_log(referrer, 'vested', jsonb_build_object('qualified_after', qualified, 'discount_percent', referral_discount_percent(qualified)), p_at);
     granted := granted + 1;
   END LOOP;
