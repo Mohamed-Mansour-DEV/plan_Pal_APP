@@ -1907,6 +1907,178 @@ paths:
         idempotent: false
         requiresOwnedResources: true
         domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /entitlements:
+    get:
+      operationId: getEntitlements
+      tags:
+        - entitlements
+      summary: get Entitlements
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entitlements'
+              example:
+                tier: pro
+                entitlements:
+                  - ad_free
+                  - ai
+                  - voice
+                state: active
+                access_until: '2026-12-02T08:00:00Z'
+                auto_renew: true
+                store: apple
+                account_binding_token: 10000000-0000-4000-8000-000000000001
+                deletion_notice: >-
+                  Deleting your Plan Pal account does not cancel your subscription. Cancel it in your Apple ID
+                  subscriptions first.
+                checked_at: '2026-11-02T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: null
+        input: none
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /entitlements/verify:
+    post:
+      operationId: verifyPurchase
+      tags:
+        - entitlements
+      summary: verify Purchase
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseProof'
+            example:
+              platform: apple
+              token: fixture-only-proof
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entitlements'
+              example:
+                tier: pro
+                entitlements:
+                  - ad_free
+                  - ai
+                  - voice
+                state: active
+                access_until: '2026-12-02T08:00:00Z'
+                auto_renew: true
+                store: apple
+                account_binding_token: 10000000-0000-4000-8000-000000000001
+                deletion_notice: >-
+                  Deleting your Plan Pal account does not cancel your subscription. Cancel it in your Apple ID
+                  subscriptions first.
+                checked_at: '2026-11-02T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: PurchaseProof
+        input: json
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /entitlements/restore:
+    post:
+      operationId: restorePurchases
+      tags:
+        - entitlements
+      summary: restore Purchases
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreRequest'
+            example:
+              proofs:
+                - platform: apple
+                  token: fixture-only-proof
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entitlements'
+              example:
+                tier: pro
+                entitlements:
+                  - ad_free
+                  - ai
+                  - voice
+                state: active
+                access_until: '2026-12-02T08:00:00Z'
+                auto_renew: true
+                store: apple
+                account_binding_token: 10000000-0000-4000-8000-000000000001
+                deletion_notice: >-
+                  Deleting your Plan Pal account does not cancel your subscription. Cancel it in your Apple ID
+                  subscriptions first.
+                checked_at: '2026-11-02T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: RestoreRequest
+        input: json
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
   /account/deletion:
     post:
       operationId: requestAccountDeletion
@@ -4039,6 +4211,123 @@ components:
         - ai_sharing
         - document_version
       additionalProperties: false
+    PurchaseProof:
+      type: object
+      properties:
+        platform:
+          enum:
+            - apple
+            - google
+        token:
+          type: string
+          minLength: 1
+          maxLength: 16384
+      required:
+        - platform
+        - token
+      additionalProperties: false
+    RestoreRequest:
+      type: object
+      properties:
+        proofs:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseProof'
+          maxItems: 10
+          minItems: 1
+      required:
+        - proofs
+      additionalProperties: false
+    Entitlements:
+      type: object
+      properties:
+        tier:
+          enum:
+            - free
+            - pro
+            - pro_plus
+        entitlements:
+          type: array
+          items:
+            enum:
+              - ai
+              - voice
+              - ad_free
+          maxItems: 3
+          uniqueItems: true
+        state:
+          enum:
+            - none
+            - pending
+            - active
+            - grace
+            - canceled
+            - refunded
+            - expired
+        access_until:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+            - type: 'null'
+        auto_renew:
+          type: boolean
+        store:
+          anyOf:
+            - enum:
+                - apple
+                - google
+            - type: 'null'
+        account_binding_token:
+          type: string
+          format: uuid
+        deletion_notice:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 500
+            - type: 'null'
+        checked_at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+      required:
+        - tier
+        - entitlements
+        - state
+        - access_until
+        - auto_renew
+        - store
+        - account_binding_token
+        - deletion_notice
+        - checked_at
+      additionalProperties: false
+      allOf:
+        - if:
+            properties:
+              tier:
+                const: free
+          then:
+            properties:
+              entitlements:
+                maxItems: 0
+              access_until:
+                type: 'null'
+              auto_renew:
+                const: false
+          else:
+            properties:
+              entitlements:
+                minItems: 1
+              access_until:
+                type: string
+                format: date-time
+                pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+              state:
+                enum:
+                  - active
+                  - grace
+                  - canceled
     JobReference:
       type: object
       properties:

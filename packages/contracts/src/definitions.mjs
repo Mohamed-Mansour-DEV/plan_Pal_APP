@@ -95,6 +95,16 @@ export const schemas = {
   ErrorEnvelope: object({ error: object({ code: values('UNAUTHENTICATED', 'NOT_FOUND', 'VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'QUOTA_EXHAUSTED', 'CONSENT_REQUIRED', 'PROVIDER_UNAVAILABLE', 'INTERNAL_ERROR'), message: str(1000, 1), fieldErrors: array(ref('FieldError')), requestId: str(200, 1), reset_at: utc }, ['code', 'message', 'requestId']) }),
   Consent: object({ owner_id: uuid, version, ai_sharing: bool, document_version: str(100, 1), granted_at: nullable(utc), revoked_at: nullable(utc) }),
   ConsentPatch: object({ ...expected, ai_sharing: bool, document_version: str(100, 1) }),
+  // DC-056: verified subscription entitlements. The server decides these from authenticated store state; a client cannot set them.
+  PurchaseProof: object({ platform: values('apple', 'google'), token: str(16384, 1) }),
+  RestoreRequest: object({ proofs: { ...array(ref('PurchaseProof'), 10), minItems: 1 } }),
+  Entitlements: object({
+    tier: values('free', 'pro', 'pro_plus'),
+    entitlements: array(values('ai', 'voice', 'ad_free'), 3, true),
+    state: values('none', 'pending', 'active', 'grace', 'canceled', 'refunded', 'expired'),
+    access_until: nullable(utc), auto_renew: bool, store: nullable(values('apple', 'google')),
+    account_binding_token: uuid, deletion_notice: nullable(str(500, 1)), checked_at: utc,
+  }),
   JobReference: object({ job_id: uuid, status_url: { type: 'string', pattern: '^/api/v1/jobs/[0-9a-fA-F-]{36}$' } }),
   Job: object({ ...ownedVersioned, kind: values('classification', 'transcription', 'planning'), state: values('queued', 'running', 'succeeded', 'failed', 'cancelled'), source_version: version, context_version: version, attempt: integer(0), max_attempts: integer(1), result: nullable(ref('JobResult')), error: nullable(ref('ErrorEnvelope')), ...timestamps }),
   JobResult: { oneOf: [result('classification', ref('Classification')), result('transcription', ref('Transcription')), result('planning', ref('PlanProposal'))] },
@@ -141,6 +151,10 @@ schemas.Task.allOf = [
 ];
 schemas.Consent.allOf = [
   { if: { properties: { ai_sharing: { const: true } } }, then: { properties: { granted_at: utc, revoked_at: { type: 'null' } } } },
+];
+schemas.Entitlements.allOf = [
+  { if: { properties: { tier: { const: 'free' } } }, then: { properties: { entitlements: { maxItems: 0 }, access_until: { type: 'null' }, auto_renew: { const: false } }, },
+    else: { properties: { entitlements: { minItems: 1 }, access_until: utc, state: values('active', 'grace', 'canceled') } } },
 ];
 schemas.DeletionReceipt.allOf = [
   { if: { properties: { state: { const: 'completed' } } }, then: { properties: { completed_at: utc } }, else: { properties: { completed_at: { type: 'null' } } } },
@@ -189,6 +203,9 @@ op('get', '/jobs/{id}', 'getJob', null, 'Job');
 op('delete', '/jobs/{id}', 'cancelJob', null, 'Job', 200);
 op('get', '/consents', 'getConsent', null, 'Consent');
 op('patch', '/consents', 'patchConsent', 'ConsentPatch', 'Consent');
+op('get', '/entitlements', 'getEntitlements', null, 'Entitlements');
+op('post', '/entitlements/verify', 'verifyPurchase', 'PurchaseProof', 'Entitlements');
+op('post', '/entitlements/restore', 'restorePurchases', 'RestoreRequest', 'Entitlements');
 op('post', '/account/deletion', 'requestAccountDeletion', 'DeletionRequest', 'DeletionReceipt', 202, { idempotent: true });
 op('post', '/account/deletion-requests', 'requestPublicDeletion', 'PublicDeletionRequest', 'PublicDeletionAcknowledgment', 202, { public: true });
 op('post', '/account/deletion-requests/verify', 'verifyPublicDeletion', 'PublicDeletionVerify', 'DeletionReceipt', 202, { public: true, idempotent: true });

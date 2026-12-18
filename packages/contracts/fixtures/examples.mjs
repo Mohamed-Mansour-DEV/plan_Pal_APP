@@ -32,6 +32,7 @@ export const responseExamples = {
   Transcription: { text: 'Create a task to submit assignment.' }, CommandDraft: draft,
   CommandResult: { kind: 'task', value: task }, List: list, ListPage: { items: [list] }, Job: job,
   Consent: { owner_id: ids.owner, version: 1, ai_sharing: false, document_version: 'fixture-only-v1', granted_at: null, revoked_at: null },
+  Entitlements: { tier: 'pro', entitlements: ['ad_free', 'ai', 'voice'], state: 'active', access_until: '2026-12-02T08:00:00Z', auto_renew: true, store: 'apple', account_binding_token: ids.owner, deletion_notice: 'Deleting your Plan Pal account does not cancel your subscription. Cancel it in your Apple ID subscriptions first.', checked_at: t },
   DeletionReceipt: receipt, PublicDeletionAcknowledgment: { message: 'If the request is eligible, verification instructions will be sent.' },
 };
 export const requestExamples = {
@@ -53,6 +54,8 @@ export const requestExamples = {
   ListCreate: { name: 'Study' }, ListPatch: { expected_version: 1, sort_order: 2 },
   ListDeleteQuery: { expected_version: 1, target_list_id: ids.list, expected_target_version: 1 },
   ConsentPatch: { expected_version: 1, ai_sharing: false, document_version: 'fixture-only-v1' },
+  PurchaseProof: { platform: 'apple', token: 'fixture-only-proof' },
+  RestoreRequest: { proofs: [{ platform: 'apple', token: 'fixture-only-proof' }] },
   DeletionRequest: { reauthentication_token: 'synthetic-never-valid-token', idempotency_key: 'fixture-deletion-1' },
   PublicDeletionRequest: { email: 'synthetic@example.invalid' },
   PublicDeletionVerify: { verification_token: 'synthetic-never-valid-token', idempotency_key: 'fixture-public-deletion-1' },
