@@ -51,7 +51,7 @@ Any status other than PASS blocks engineering readiness.
 | C3 | Owner-indexed queries, partition rehearsal | — | **NOT STARTED** | DC-046 · B |
 | C4 | Observability, alerts, failure drill | Request IDs on errors (DC-031); D31-04 IDs repeat | **NOT STARTED** | DC-047 · C |
 | C5 | Distributed quotas, metering, cost model at 100k/1m/10m | In-memory per-instance limits (DC-029, I-10) | **NOT STARTED** | DC-048 · B |
-| C6 | Capacity certification (5,000 RPS for 60 min, 10,000 RPS stress) | Local sample only, 100 tasks (DC-031) | **NOT STARTED**. Target capacity **UNVERIFIED**; no 10M claim is allowed. | DC-049 · C |
+| C6 | Capacity certification (5,000 RPS for 60 min, 10,000 RPS stress) | [DC-049 capacity certificate and k6 workload](../evidence/dc049/README.md) | **PARTIAL**. Reproducible target-rate scripts and recipe exist; no staging run, DC-048 quota proof, or capacity certificate. Target capacity **UNVERIFIED**; no 10M claim is allowed. | DC-049 · C |
 | C7 | Restore and DR: RPO ≤ 15 min, RTO ≤ 60 min, no resurrected accounts | Local Compose backup/restore PASS (DC-031); erasure replay (DC-040 branch) | **NOT STARTED** at target | DC-050 · B |
 | C8 | Mobile/backend compatibility, minimum-version policy, no native downgrade | [compatibility-matrix.md](compatibility-matrix.md) | **PARTIAL** (matrix here; policy and tests are DC-051) | DC-051 · B |
 | C9 | Production security verification | DC-029 hardening (branch); DC-031 security suite | **NOT STARTED** (DC-052) | DC-052 · B |
