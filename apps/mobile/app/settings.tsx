@@ -37,6 +37,11 @@ export default function SettingsScreen() {
       {/* DC-041: AI-sharing choice, stored on the server and revocable at any time. */}
       {identity ? <AiConsentSection request={request} /> : null}
       <Surface>
+        <SectionTitle>Plan and subscription</SectionTitle>
+        <BodyText>Free covers tasks, sync and automatic planning. Pro adds AI commands and voice.</BodyText>
+        <Button label="Plan and subscription" kind="secondary" onPress={() => router.push('/subscription')} />
+      </Surface>
+      <Surface>
         <SectionTitle>About this build</SectionTitle>
         <BodyText>{`Plan Pal ${config?.version ?? 'unknown'}`}</BodyText>
         <MetaText>{`Platform: ${Platform.OS} ${String(Platform.Version)}`}</MetaText>
