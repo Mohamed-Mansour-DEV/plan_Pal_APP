@@ -46,6 +46,12 @@ the DB tests in the repository also ran on 16 in earlier tickets, but this drill
 | `dr:verify` on a database with an erased account still present | exit 1, `RESTORE NOT VERIFIED`; after the replay, exit 1 became 0 |
 | Final checks of the commit | see "Repository checks" below |
 
+## Repository checks
+
+Run on the final tree (Node 22 locally; CI uses Node 24): `npm run build`, `npm run typecheck`, `npm run lint`,
+`npm run contracts:check` all clean. `npm test`: 49 files passed, 1 skipped; 849 tests passed, 3 skipped (including the 29
+tests of `tests/foundation/dr-drill.test.ts`). `npm run test:deletion:db` (19 tests) passed on PostgreSQL 16 earlier in this work.
+
 ## What the drills do
 
 `logical`: seed, erase one account, `backup.sh` (one snapshot), write more rows, erase a second account, export the
