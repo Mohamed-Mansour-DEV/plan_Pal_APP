@@ -148,6 +148,7 @@ describe('DC-040 every table that can hold a person is classified', () => {
   it('has no sharing, collaboration, membership or push-token table (shared-plan decision)', async () => {
     // DC-040 decision: the schema has no plan sharing. If one is added, decide what erasure
     // does to items the person shared or contributed, extend MAP, and replace this test.
-    expect((await tables()).filter(table => SHARING_TABLE.test(table))).toEqual([]);
+    // DC-056 adds store_subscriptions: a billing record bound to one account, not a sharing or push mechanism (classified in MAP).
+    expect((await tables()).filter(table => SHARING_TABLE.test(table) && table !== 'store_subscriptions')).toEqual([]);
   });
 });
