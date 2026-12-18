@@ -8,6 +8,7 @@ import OpenAI from 'openai';
 import { transcriptionConfig } from './modules/transcription/config.js';
 import { accountErasureConfig, HttpDeletionMailer, SupabaseAccountAdmin } from './modules/account/provider.js';
 import { createOpenAITranscriber } from './modules/transcription/provider.js';
+import { classificationJobsConfig } from './modules/jobs/config.js';
 import { commandsConfig } from './modules/commands/config.js';
 import { createOpenAIInterpreter } from './modules/commands/provider.js';
 import { readOwnerLimits } from './security/limits.js';
@@ -20,6 +21,7 @@ async function main() {
   const voice = transcriptionConfig(process.env); // DC-020: undefined (off) unless TRANSCRIPTION_ENABLED=true
   const verifier = identity ? new SupabaseIdentity(identity) : undefined;
   const commands = commandsConfig(process.env); // DC-021: undefined (off) unless COMMANDS_ENABLED=true
+  const classification = classificationJobsConfig(process.env); // DC-045: undefined (off) unless CLASSIFICATION_ENABLED=true
   const limits = readOwnerLimits(process.env); // DC-029: per-owner provider limits (defaults in security/limits.ts)
   const accessLog = (process.env.API_ACCESS_LOG ?? '').trim().toLowerCase();
   if (!['', 'on', 'off'].includes(accessLog)) throw new ConfigurationError(['API_ACCESS_LOG']);
@@ -38,6 +40,7 @@ async function main() {
       provider: createOpenAITranscriber(new OpenAI({ apiKey: voice.apiKey, maxRetries: 0 })),
       model: voice.model, allowedOwners: voice.allowedOwners, limits: limits.transcription,
     } } : {}),
+    ...(classification ? { classification } : {}),
     ...(commands ? { commands: {
       provider: createOpenAIInterpreter(new OpenAI({ apiKey: commands.apiKey, maxRetries: 0 })),
       model: commands.model, allowedOwners: commands.allowedOwners,
