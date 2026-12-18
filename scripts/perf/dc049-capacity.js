@@ -93,11 +93,10 @@ function validateRunConfig() {
   const host = hostname;
   const loopback = ['127.0.0.1', 'localhost', '::1'].includes(host);
   const stagingHosts = (__ENV.STAGING_HOSTS || '').split(',').map((value) => value.trim().toLowerCase()).filter(Boolean);
-  const markedStaging = /(^|[.-])(staging|stg)([.-]|$)/.test(host);
   if (profile === 'local-smoke' || profile === 'failure-recovery') {
     if (!loopback) throw new Error(`${profile} may only target loopback`);
-  } else if (!markedStaging && !stagingHosts.includes(host)) {
-    throw new Error('BASE_URL must be an explicitly staged host (name it staging/stg or list it in STAGING_HOSTS)');
+  } else if (!stagingHosts.includes(host)) {
+    throw new Error('BASE_URL must be an exact entry in STAGING_HOSTS (a comma-separated list of staging host names)');
   }
   if (!loopback && protocol !== 'https') throw new Error('Staging requests must use HTTPS');
   if (['smoke', 'sustained', 'stress', 'soak'].includes(profile) && !__ENV.AUTH_TOKEN) throw new Error('AUTH_TOKEN is required');

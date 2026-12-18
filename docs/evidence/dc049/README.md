@@ -1,6 +1,8 @@
 # DC-049 capacity certification
 
-## Certificate status: NOT CERTIFIED
+## Certificate status: NOT CERTIFIED, and DC-049 is PARTIAL
+
+**DC-049 is partial.** Only the `local-smoke` profile has run (readiness endpoint only, in CI). The DC-048 paths are scripted but **not run**: quota exhaustion (`429 QUOTA_EXHAUSTED`), request throttle, provider protection (`503 PROVIDER_UNAVAILABLE`), hot tenant, and failure/recovery. They are tracked as open work in the table under "Results and limits" and in the handoff and requirement matrix (row C6). The smoke reads `GET /health/ready` (a database ping) at about 0.2% of the 5,000/s target, so it says nothing about authenticated read capacity.
 
 The reproducible harness now measures a bounded single-API/one-PostgreSQL local smoke workload and has opt-in profiles for sustained, stress, soak, quota exhaustion, provider protection, hot-tenant isolation, and local failure/recovery. A small smoke result is useful evidence about that runner only; it does not establish staging capacity. Until target-rate staging runs pass, the 5,000 RPS for 60 minutes and 10,000 RPS stress targets remain **UNVERIFIED**. There is no 10M-user claim or badge.
 
@@ -30,10 +32,10 @@ BASE_URL=http://127.0.0.1:3001 LOAD_PROFILE=local-smoke \
   k6 run scripts/perf/dc049-capacity.js
 ```
 
-Authenticated profiles require a dedicated isolated staging host (a `staging`/`stg` hostname or an exact entry in `STAGING_HOSTS`) and test-only credentials. They do not accept an arbitrary or production URL.
+Authenticated profiles require a dedicated isolated staging host (its exact host name must be listed in `STAGING_HOSTS`; a name that merely contains `staging` is not accepted) and test-only credentials. They do not accept an arbitrary or production URL.
 
 ```sh
-BASE_URL=https://api.staging.example.invalid AUTH_TOKEN='<normal test account>' \
+STAGING_HOSTS=api.staging.example.invalid BASE_URL=https://api.staging.example.invalid AUTH_TOKEN='<normal test account>' \
 HOT_AUTH_TOKEN='<separate hot tenant>' LOAD_PROFILE=sustained \
 SUMMARY_OUT=docs/evidence/dc049/performance/sustained.json \
   k6 run scripts/perf/dc049-capacity.js
@@ -55,7 +57,7 @@ Regular throughput profiles require p95 below 800 ms and less than 1% failed req
 
 For staging target runs, provision at least 100 synthetic ordinary tenant accounts with 100 open tasks, five availability windows, lists, and schedule blocks each. Use a separate hot tenant; add a 5,000-task hot-owner phase only after the DC-046 database plan approves it. Keep provider, write, and injected-failure phases separate from ordinary read throughput. Record the seed revision and per-table counts. Never put bearer tokens, task text, or audio in raw output.
 
-Keep the full k6 JSON summary and `run-info.txt` for every run with the tested commit, k6 version, runner type/count, CPU/memory/network headroom, API replica count, database version/size/configuration, data counts, target/achieved RPS, workload mix, thresholds, and run cost. Costs must use actual provider and infrastructure prices; mock provider usage is not live quota evidence.
+Keep the full k6 JSON summary and `run-info.txt` for every run with the tested commit, k6 version, runner type/count, CPU/memory/network headroom, API replica count, database version/size/configuration, data counts, target/achieved RPS, workload mix, thresholds, and run cost. Costs must use actual provider and infrastructure prices (the prices in `docs/evidence/dc048/cost-model.md` are **ASSUMED**, not vendor prices, so any cost computed from them is an estimate, not a real cost); mock provider usage is not live quota evidence.
 
 ## Results and limits
 

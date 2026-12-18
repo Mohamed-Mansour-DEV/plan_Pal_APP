@@ -148,7 +148,11 @@ jobs:
       - run: npm run build
       - run: npm run db:migrate
       - name: Inspect the DC-049 k6 script schema
-        run: docker run --rm -v "$GITHUB_WORKSPACE:/work:ro" -w /work grafana/k6:0.57.0 inspect scripts/perf/dc049-capacity.js
+        run: |
+          for profile in smoke sustained stress soak local-smoke quota-exhaustion request-throttle provider-protection failure-recovery; do
+            echo "k6 inspect: $profile"
+            docker run --rm -e LOAD_PROFILE="$profile" -e BASE_URL=http://127.0.0.1:3001 -v "$GITHUB_WORKSPACE:/work:ro" -w /work grafana/k6:0.57.0 inspect scripts/perf/dc049-capacity.js >/dev/null
+          done
       - name: Run bounded one-API, PostgreSQL-backed local smoke sample
         run: |
           mkdir -p docs/evidence/dc049/performance
