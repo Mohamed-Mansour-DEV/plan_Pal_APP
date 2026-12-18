@@ -1,6 +1,7 @@
+/* global __ENV, __ITER */
 import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { Counter, Rate, Trend } from 'k6/metrics';
+import { Counter, Trend } from 'k6/metrics';
 
 // Load is opt-in and must target an owner-approved, isolated deployment.
 // Required: BASE_URL, AUTH_TOKEN, LOAD_PROFILE=smoke|sustained|stress|soak.
