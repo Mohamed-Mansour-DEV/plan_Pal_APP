@@ -6,6 +6,8 @@ import { expect, it } from 'vitest';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const entry = fileURLToPath(new URL('../../apps/api/dist/server.js', import.meta.url));
+// Each test starts a built Node process; under full-suite load that can exceed vitest's 15 s default.
+const SPAWN_TIMEOUT_MS = 60_000;
 
 async function freePort() {
   const server = createServer();
@@ -52,7 +54,7 @@ it('starts the built API and serves liveness while an unavailable database keeps
     child.kill('SIGTERM');
     await exited;
   }
-});
+}, SPAWN_TIMEOUT_MS);
 
 it('the built process fails on missing environment configuration without printing secrets', async () => {
   const env: NodeJS.ProcessEnv = { ...process.env, OPENAI_API_KEY: 'synthetic-secret-must-not-leak' };
@@ -66,7 +68,7 @@ it('the built process fails on missing environment configuration without printin
   expect(code).toBe(1);
   expect(output).toContain('Invalid environment configuration: NODE_ENV, API_HOST, API_PORT, DATABASE_URL.');
   expect(output).not.toContain('synthetic-secret-must-not-leak');
-});
+}, SPAWN_TIMEOUT_MS);
 
 // DC-056: the signed TEST store adapter must never run outside local or test environments (fail closed).
 for (const [label, extra] of [
@@ -92,5 +94,5 @@ for (const [label, extra] of [
     expect(output).toContain('Invalid environment configuration: STORE_TEST_ADAPTER_SECRET.');
     expect(output).not.toContain('Plan Pal API started.');
     expect(output).not.toContain('synthetic-store-secret-must-not-leak');
-  });
+  }, SPAWN_TIMEOUT_MS);
 }

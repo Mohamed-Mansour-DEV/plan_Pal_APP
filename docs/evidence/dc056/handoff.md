@@ -100,7 +100,7 @@ Not built and not verified (needs owner credentials and sandbox accounts, none w
 * The reconcile job is a scheduled script, not a DC-045 queue job: the DC-045 job kinds are frozen in the contract (`classification`, `transcription`, `planning`) and a new kind would be a larger contract change. Scheduling it is a deployment task (DC-030/DC-044). Terraform (`infra/terraform`) was not changed: `ENTITLEMENTS_ENABLED` and `STORE_PRODUCTS` are not wired into the platform variables yet.
 * The 15 minute future-time guard and the 6 hour reconcile staleness are starting values. **Known limit (review point 2, behaviour not changed):** an observation up to 15 minutes ahead of the server clock is accepted and advances the ordering key, so genuine events with an earlier store time are recorded `stale` until the store's time passes it. A clock that runs ahead can therefore hold a newer real event back for up to 15 minutes; reconcile repairs it once the store's reading is later than the accepted time, and a refused webhook (422) is retried by the store. Trade-off: less tolerance refuses legitimate events under clock drift, more tolerance lets a skewed event shadow newer ones longer. Possible small, safe follow-up (not applied): make the tolerance a setting (for example `ENTITLEMENT_FUTURE_TOLERANCE_SECONDS`, default 900) and log each refused event with its platform and skew, so operators can see drift before choosing a value. A larger redesign (ordering key that ignores far-ahead store times) needs a decision on which clock to trust.
 * `store_subscriptions.updated_at` means "last changed or last reconciled", which is what the reconcile query needs.
-* `npm test` is red on one DC-055 CRLF test that this ticket did not cause (see Results). Other suites that need a database were run on the throwaway container only; `test:e2e` (browser) and the mobile checks were not run: no web or mobile code changed.
+* The DC-055 CRLF test noted in Results was fixed on `main` (PR #81) and passes on this branch. Database suites were run only on the throwaway container, and `test:e2e` (browser) and the mobile checks were not run: no web or mobile code changed.
 
 ## Review fixes (PR #77 review)
 
@@ -131,6 +131,27 @@ Results after the review fixes (real commands; throwaway PostgreSQL 16 container
 
 Not re-run after the fixes: the other database suites listed in Results (scale, jobs, commands, consent, security, identity, tasks, classification, planner), `test:e2e` and mobile checks. Nothing they cover changed except the migration list (migrations run in `test:entitlements:db`, `test:compat:db`, `test:contracts:db`). `git merge origin/main` (after `git fetch`) merges cleanly, no conflicts.
 
+## Current status and blocked items (branch head after merging `main`)
+
+Run without Docker and without store credentials:
+
+| Command | Result |
+|---|---|
+| `npm run lint`, `npm run typecheck` | pass |
+| `npm test` | pass: 935 passed, 3 skipped, 0 failed (55 files passed, 1 skipped) |
+| `npm run test:contracts` | pass (53) |
+| `tests/foundation/entitlements.test.ts` | pass (19) |
+| `tests/foundation/startup.test.ts` | pass (6). Its spawned-process tests now have a 60 s timeout; under full-suite load they exceeded vitest's 15 s default |
+
+Blocked or not run, with the missing dependency for each:
+
+* **Database-backed suites** need a running PostgreSQL (Docker Desktop was not installed or changed for this run): `test:entitlements:db`, `test:compat:db`, `test:contracts:db`, `test:deletion:db`, `test:usage:db`, and the other `*:db` suites listed in Results. The migration 010 changes were last verified on the throwaway container before the `main` merge.
+* **Real Apple and Google adapters and sandbox tests** need store credentials, sandbox accounts, and DC-055 product IDs (`STORE_PRODUCTS` is unset).
+* **`ad_free` enforcement** is not decided. No server code reads it, and the mobile app has no ad SDK. This is a product decision, not a DC-056 defect.
+* **Migration 010 approval** (`contract-approved: DC-056`) needs reviewer confirmation.
+* **Terraform wiring** for `ENTITLEMENTS_ENABLED`, `STORE_PRODUCTS`, and the reconcile schedule is not done (DC-030/DC-044).
+* **Owner decisions** on the support path for purchases made without a binding token, and on whether billing hold shows as its own UI state, are still open.
+
 ## Operator documentation
 
 `docs/runbooks/entitlements.md` (turn-on steps, support questions, read-only SQL checks, incidents) and `docs/architecture/entitlements.md` (rules and interfaces). No key, token or credential is in either.
@@ -144,4 +165,4 @@ Not re-run after the fixes: the other database suites listed in Results (scale, 
 5. Owner decisions: support path for a purchase made without a binding token or by a deleted account; whether billing hold should read as its own state in the UI (needs a contract enum change).
 6a. Future-time tolerance: make it configurable and observable (review point 2, see Limits).
 6b. Migration 010 carries `-- contract-approved: DC-056` because widening a CHECK needs `DROP CONSTRAINT`, which the expand-only lint refuses. Reviewer to confirm that approval (reasoning is in the migration header).
-6. Fix the DC-055 CSV test for CRLF checkouts (owner of DC-055).
+6. Fix the DC-055 CSV test for CRLF checkouts (owner of DC-055). Done on `main` by PR #81; no longer open.
