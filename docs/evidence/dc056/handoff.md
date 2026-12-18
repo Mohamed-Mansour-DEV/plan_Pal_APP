@@ -7,13 +7,13 @@ Ticket and specification version: DC-056, Execution Blueprint 2
 Single final outcome: Paid access reflects authoritative store state across account devices.
 Repository, base commit and branch: Project-SENG/plan_Pal_APP, base origin/main 008d831, branch arda-dc-056 (PR #77; review fixes below are local commits, not pushed)
 Upstream versions: DC-002 contract (additive: 3 operations, 3 schemas), DC-040 erasure (two tables added to the classification map), DC-045 admission, DC-046 owner move (two tables added), DC-048 quotas (unchanged), DC-055 offer plan (read only; its product ids are still null)
-Changed paths and migrations: git diff 008d831..HEAD --stat; migrations db/migrations/009_dc056_entitlements.sql and 010_dc056_entitlement_on_hold.sql
+Changed paths and migrations: git diff 008d831..HEAD --stat; migrations db/migrations/010_dc056_entitlements.sql and 011_dc056_entitlement_on_hold.sql
 ```
 
 ## What was built
 
-* **Tables** (migration 009): `store_account_bindings` (one random UUID per account), `store_subscriptions` (one row per store subscription, bound to one owner, never re-assigned), `store_events` (dedup and ordering ledger). No receipt body, purchase token, signed payload or key is stored anywhere: only store ids, labels, states, times and a SHA-256 of the signed body. A test searches every new table for the proof, its signature, the signing secret and the raw notification body and finds none.
-* **Lifecycle** (`apps/api/src/modules/entitlements/lifecycle.ts`): seven explicit states `pending, active, grace, canceled, refunded, on_hold, expired` (`on_hold` added by migration 010, see Review fixes); explicit Apple and Google notification maps; access needs both a granting state and an end time in the future by the **database clock**, so expiry returns an account to Free even when no expiry message arrives. Unknown notification types change nothing.
+* **Tables** (migration 010): `store_account_bindings` (one random UUID per account), `store_subscriptions` (one row per store subscription, bound to one owner, never re-assigned), `store_events` (dedup and ordering ledger). No receipt body, purchase token, signed payload or key is stored anywhere: only store ids, labels, states, times and a SHA-256 of the signed body. A test searches every new table for the proof, its signature, the signing secret and the raw notification body and finds none.
+* **Lifecycle** (`apps/api/src/modules/entitlements/lifecycle.ts`): seven explicit states `pending, active, grace, canceled, refunded, on_hold, expired` (`on_hold` added by migration 011, see Review fixes); explicit Apple and Google notification maps; access needs both a granting state and an end time in the future by the **database clock**, so expiry returns an account to Free even when no expiry message arrives. Unknown notification types change nothing.
 * **Service** (`service.ts`): `verifyPurchase`, `restore`, `handleNotification`, `applyEvent`, `reconcile`, `purgeUnboundEvents`, `allows` (the gate other modules call) and `ownerHasCapability` (same SQL, for code that already holds a client).
   * Account binding: the purchase must carry the calling account's binding token. No token, someone else's token, or a subscription already bound to another account give the same generic `422`, so nothing about other accounts leaks.
   * Order: the store's own event time decides; ties break on event id; an older event is recorded `stale` and changes nothing; an observation more than 15 minutes in the future is refused.
@@ -62,7 +62,7 @@ Environment: Windows 11, Node v24.21.0, PostgreSQL 18.6 in a throwaway Docker co
 | `npm run test:planner:db` | pass (7) |
 | `npm run test:contracts:db` | pass (39 checks) |
 
-Edits to existing tests, all additive: the DC-002 route list in `packages/contracts/tests/contracts.test.mjs` gained the 3 new operations; `scripts/contracts/test-db.mjs` expects migration 009; the DC-040 classification map gained the 3 new tables; the "no sharing table" guard in `tests/deletion-db/schema-classification.test.mjs` now exempts `store_subscriptions` by name (its regex matched the word "subscription"; the table is a billing record, not sharing).
+Edits to existing tests, all additive: the DC-002 route list in `packages/contracts/tests/contracts.test.mjs` gained the 3 new operations; `scripts/contracts/test-db.mjs` expects the full list 001 to 011; the DC-040 classification map gained the 3 new tables; the "no sharing table" guard in `tests/deletion-db/schema-classification.test.mjs` now exempts `store_subscriptions` by name (its regex matched the word "subscription"; the table is a billing record, not sharing).
 
 What the new tests prove (names are in the test files):
 
@@ -120,16 +120,16 @@ Results after the review fixes (real commands; throwaway PostgreSQL 16 container
 | `npm test` | **1 failed**, 914 passed, 3 skipped. The one failure is the known DC-055 CRLF test `store-offer-plan.test.ts` "matches the CSV on disk" (unchanged, not touched here) |
 | `npm run test:startup` | pass (6, 4 new) |
 | `npm run test:compat` | pass (27) |
-| `npm run compat:check` | pass (needed the `contract-approved: DC-056` marker in migration 010, see Follow-ups 6b) |
+| `npm run compat:check` | pass (needed the `contract-approved: DC-056` marker in migration 011, see Follow-ups 6b) |
 | `npm run contracts:check`, `npm run test:contracts` | pass (53) |
 | `npm run security:scan` | 0 findings |
 | `npm run test:entitlements:db` | pass: 2 files, 55 tests (7 new) |
 | `npm run test:compat:db` | pass (7) |
-| `npm run test:contracts:db` | pass (39 checks; its migration list now includes 010) |
+| `npm run test:contracts:db` | pass (39 checks; its migration list now includes 009 to 011) |
 | `npm run test:deletion:db` | pass (19) |
 | `npm run test:usage:db` | pass (34) |
 
-Not re-run after the fixes: the other database suites listed in Results (scale, jobs, commands, consent, security, identity, tasks, classification, planner), `test:e2e` and mobile checks. Nothing they cover changed except the migration list (migrations run in `test:entitlements:db`, `test:compat:db`, `test:contracts:db`). `git merge origin/main` (after `git fetch`) merges cleanly, no conflicts.
+Earlier run (before renumbering). See the renumbering section below for the current results.
 
 ## Current status and blocked items (branch head after merging `main`)
 
@@ -145,10 +145,10 @@ Run without Docker and without store credentials:
 
 Blocked or not run, with the missing dependency for each:
 
-* **Database-backed suites** need a running PostgreSQL (Docker Desktop was not installed or changed for this run): `test:entitlements:db`, `test:compat:db`, `test:contracts:db`, `test:deletion:db`, `test:usage:db`, and the other `*:db` suites listed in Results. The migration 010 changes were last verified on the throwaway container before the `main` merge.
+* **Database-backed suites** need a running PostgreSQL (see the renumbering section for the last full run).
 * **Real Apple and Google adapters and sandbox tests** need store credentials, sandbox accounts, and DC-055 product IDs (`STORE_PRODUCTS` is unset).
 * **`ad_free` enforcement** is not decided. No server code reads it, and the mobile app has no ad SDK. This is a product decision, not a DC-056 defect.
-* **Migration 010 approval** (`contract-approved: DC-056`) needs reviewer confirmation.
+* **Migration 011 approval** (`contract-approved: DC-056`) needs reviewer confirmation.
 * **Terraform wiring** for `ENTITLEMENTS_ENABLED`, `STORE_PRODUCTS`, and the reconcile schedule is not done (DC-030/DC-044).
 * **Owner decisions** on the support path for purchases made without a binding token, and on whether billing hold shows as its own UI state, are still open.
 
@@ -164,5 +164,12 @@ Blocked or not run, with the missing dependency for each:
 4. Add an alarm on repeated webhook `401` and on `unbound` events that never bind.
 5. Owner decisions: support path for a purchase made without a binding token or by a deleted account; whether billing hold should read as its own state in the UI (needs a contract enum change).
 6a. Future-time tolerance: make it configurable and observable (review point 2, see Limits).
-6b. Migration 010 carries `-- contract-approved: DC-056` because widening a CHECK needs `DROP CONSTRAINT`, which the expand-only lint refuses. Reviewer to confirm that approval (reasoning is in the migration header).
+6b. Migration 011 carries `-- contract-approved: DC-056` because widening a CHECK needs `DROP CONSTRAINT`, which the expand-only lint refuses. Reviewer to confirm that approval (reasoning is in the migration header).
 6. Fix the DC-055 CSV test for CRLF checkouts (owner of DC-055). Done on `main` by PR #81; no longer open.
+
+## Renumbering after review (PR #77, Marie's blocking points)
+* `main` already holds `009_dc059_referral_ledger.sql`. Ours were renamed so they sort after it: `009_dc056_entitlements.sql` is now `010_dc056_entitlements.sql`, and `010_dc056_entitlement_on_hold.sql` is now `011_dc056_entitlement_on_hold.sql`. Every reference was updated (SQL header comments, docs, tests). The `-- contract-approved: DC-056` marker stays on 011.
+* `scripts/contracts/test-db.mjs` now has one assertion that lists all eleven migrations in order. The two conflicting assertions are gone.
+* Merged `origin/arda-dc-056` (reviewer merge 3eb46d4), then `origin/main`, locally. No conflicts.
+* Order check: a database with main's 001 to 009 applied first, then this branch's migrate run, applies only 010 and 011 and ends with all eleven. A fresh database applies all eleven, and a second run changes nothing.
+* Checks run on the merged branch (PostgreSQL 18.6 throwaway container, 127.0.0.1 only): lint, typecheck, build, test:startup, test:compat, compat:check, contracts:check, test:contracts, security:scan and `npm test` all pass. DB suites all pass: entitlements, referral, contracts, compat, deletion, usage, jobs, identity, profile, tasks, availability, planner, apply, commands, planner-race, schedule, classification, security, consent, scale. Not run: test:e2e, mobile checks.

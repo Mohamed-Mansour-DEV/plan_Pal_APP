@@ -447,7 +447,7 @@ describe('reconciliation', () => {
       expect(await env.sql("SELECT owner_id FROM store_subscriptions WHERE subscription_ref = 'hold-6'")).toEqual([{ owner_id: a }]);
     });
 
-    it('the ledger keeps the mapped on_hold state (migration 010 allows it in both tables)', async () => {
+    it('the ledger keeps the mapped on_hold state (migration 011 allows it in both tables)', async () => {
       const owner = newOwner();
       await gBuy(owner, 'hold-7', Date.now());
       await gSend('SUBSCRIPTION_ON_HOLD', 'hold-7', Date.now() + 1000);

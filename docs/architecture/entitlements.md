@@ -12,7 +12,7 @@ Both paid tiers grant the same three capabilities. They differ only in quotas (D
 
 ## Data
 
-Migrations `db/migrations/009_dc056_entitlements.sql` and `010_dc056_entitlement_on_hold.sql` (adds the `on_hold` state: widens two CHECK constraints and the reconcile index, nothing else).
+Migrations `db/migrations/010_dc056_entitlements.sql` and `011_dc056_entitlement_on_hold.sql` (adds the `on_hold` state: widens two CHECK constraints and the reconcile index, nothing else).
 
 * `store_account_bindings`: one opaque random UUID per account. The app passes it to the store at purchase time (Apple `appAccountToken`, Google `obfuscatedExternalAccountId`). Erased with the account.
 * `store_subscriptions`: one row per store subscription, `PRIMARY KEY (platform, subscription_ref)`, bound to one `owner_id` that is never updated. Holds product, tier, state, auto-renew, `period_end`, `grace_end` and the ordering key `(last_event_at, last_event_id)`. Erased with the account.
