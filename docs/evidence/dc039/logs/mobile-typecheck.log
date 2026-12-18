@@ -1,0 +1,10 @@
+$ npm run typecheck:mobile
+
+> plan-pal@0.0.0 typecheck:mobile
+> npm run typecheck --prefix apps/mobile
+
+
+> @plan-pal/mobile@0.1.0 typecheck
+> tsc --project tsconfig.json --noEmit
+
+exit code: 0

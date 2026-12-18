@@ -39,6 +39,8 @@ export const schemas = {
   ListDeleteQuery: object({ ...expected, target_list_id: uuid, expected_target_version: version }, ['expected_version'], { dependentRequired: { target_list_id: ['expected_target_version'], expected_target_version: ['target_list_id'] } }),
   Task: object({ ...ownedVersioned, ...taskFields, status: values('open', 'completed'), classification_status: state, ...timestamps, completed_at: nullable(utc) }),
   TaskCreate: object(taskFields, ['title']),
+  // DC-039: same fields plus an optional retry key, so a repeated POST /tasks never adds a second task.
+  TaskCreateRequest: object({ ...taskFields, idempotency_key: ref('IdempotencyKey') }, ['title']),
   TaskEditFields: object(editFields, [], { minProperties: 1 }),
   TaskPatch: object({ ...expected, ...editFields }, ['expected_version'], { minProperties: 2 }),
   TaskQuery: object({ status: values('open', 'completed'), q: str(200, 1), quadrant, list_id: uuid, limit: integer(1, 50), cursor: str(2048, 1) }, []),
@@ -88,7 +90,7 @@ export const schemas = {
   CommandPatch: object({ ...expected, edited_payload: ref('ActionPayload'), selected_task_id: uuid }, ['expected_version'], { minProperties: 2 }),
   CommandConfirm: object({ ...expected, idempotency_key: ref('IdempotencyKey') }),
   CommandResult: { oneOf: [result('task', ref('Task')), result('block', ref('ScheduleBlock')), result('plan', ref('PlanProposal')), object({ kind: { const: 'unscheduled' }, task_id: uuid })] },
-  ExecutionRecord: object({ owner_id: uuid, idempotency_key: ref('IdempotencyKey'), payload_hash: { type: 'string', pattern: '^[a-f0-9]{64}$' }, result: { oneOf: [ref('AppliedPlan'), ref('CommandResult'), ref('DeletionReceipt')] }, created_at: utc }),
+  ExecutionRecord: object({ owner_id: uuid, idempotency_key: ref('IdempotencyKey'), payload_hash: { type: 'string', pattern: '^[a-f0-9]{64}$' }, result: { oneOf: [ref('AppliedPlan'), ref('CommandResult'), ref('DeletionReceipt'), ref('Task')] }, created_at: utc }),
   FieldError: object({ field: str(300, 1), message: str(500, 1) }),
   ErrorEnvelope: object({ error: object({ code: values('UNAUTHENTICATED', 'NOT_FOUND', 'VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'QUOTA_EXHAUSTED', 'CONSENT_REQUIRED', 'PROVIDER_UNAVAILABLE', 'INTERNAL_ERROR'), message: str(1000, 1), fieldErrors: array(ref('FieldError')), requestId: str(200, 1), reset_at: utc }, ['code', 'message', 'requestId']) }),
   Consent: object({ owner_id: uuid, version, ai_sharing: bool, document_version: str(100, 1), granted_at: nullable(utc), revoked_at: nullable(utc) }),
@@ -158,7 +160,7 @@ function op(method, path, operationId, request, response, status = 200, options 
 }
 op('get', '/me', 'getMe', null, 'UserProfile');
 op('patch', '/me', 'patchMe', 'ProfilePatch', 'UserProfile');
-op('post', '/tasks', 'createTask', 'TaskCreate', 'Task', 201);
+op('post', '/tasks', 'createTask', 'TaskCreateRequest', 'Task', 201);
 op('get', '/tasks', 'listTasks', 'TaskQuery', 'TaskPage', 200, { input: 'query' });
 op('get', '/tasks/{id}', 'getTask', null, 'TaskDetail');
 op('patch', '/tasks/{id}', 'patchTask', 'TaskPatch', 'Task');

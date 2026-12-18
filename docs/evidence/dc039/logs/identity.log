@@ -1,0 +1,18 @@
+$ npm run test:identity
+
+> plan-pal@0.0.0 test:identity
+> vitest run --config vitest.identity.config.ts
+
+
+ RUN  v5.1.0 ~/Desktop/PLAN-PAL/planpal-dc039
+
+
+ Test Files  6 passed (6)
+      Tests  72 passed (72)
+   Start at  13:35:20
+   Duration  2.10s (import 64%, tests 21%, transform 13%, worker 2%)
+
+    Isolate  6 workers spawned · ~113ms startup each (spawn + environment, per file)
+             at least ~564ms faster with isolate: false — reuses workers across files instead of one per file
+
+exit code: 0

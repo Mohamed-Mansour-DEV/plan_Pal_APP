@@ -2,8 +2,10 @@ import 'react-native-url-polyfill/auto';
 
 import { createClient } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
+import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
 
+import { OfflineStore } from '../offline/store';
 import { readIdentityConfig, type IdentityConfig } from './config';
 import { NativeIdentity } from './identity';
 import { createSecureAuthStorage, type SecureStoreApi } from './storage';
@@ -48,7 +50,7 @@ export function createNativeIdentity(config: IdentityConfig, store?: SecureStore
     if (result.error || !token) throw new Error('Re-authentication failed.');
     return token;
   };
-  return new NativeIdentity(client.auth, storage, config, fetchImpl, reauthenticate);
+  return new NativeIdentity(client.auth, storage, config, fetchImpl, reauthenticate, new OfflineStore(store ?? SecureStore));
 }
 
 let instance: NativeIdentity | null | undefined;

@@ -2,59 +2,107 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 
-import { Button, MetaText, Notice, Page, TextField } from '../../src/components/ui';
-import { describeError } from '../../src/features/api/errors';
+import { OfflineBanner } from '../../src/components/Offline';
+import { BodyText, Button, MetaText, Notice, Page, SectionTitle, Surface, TextField } from '../../src/components/ui';
 import { useApi } from '../../src/features/api/useApi';
+import { useConnection } from '../../src/features/offline/connection';
+import { hasText, needsReview, submitDraft, type TaskDraft } from '../../src/features/offline/draft';
+import { useTaskDraft } from '../../src/features/offline/useTaskDraft';
+import { newIdempotencyKey } from '../../src/features/planner/time';
 import { parseDuration, parseTitle } from '../../src/features/tasks/form';
 
-/** Add a task to the Inbox list. Title is the only required field. */
+/**
+ * Add a task to the Inbox list. Title is the only required field.
+ *
+ * What is typed stays on the device as a draft until it is added or discarded (DC-039). It is only
+ * ever sent by pressing Add task, and a repeated send never adds the task twice.
+ */
 export default function NewTaskScreen() {
   const router = useRouter();
   const api = useApi();
-  const [title, setTitle] = useState('');
-  const [notes, setNotes] = useState('');
-  const [duration, setDuration] = useState('');
+  const { online } = useConnection();
+  const { draft, unsaved, change, remember, clear, stored } = useTaskDraft();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const review = conflict || (draft !== null && needsReview(draft));
+  const editable = draft !== null && !busy;
 
-  async function save() {
+  async function send(current: TaskDraft) {
     if (!api || busy) return;
-    const parsedTitle = parseTitle(title);
-    if (!parsedTitle.ok) return setError(parsedTitle.message);
-    const parsedDuration = parseDuration(duration);
-    if (!parsedDuration.ok) return setError(parsedDuration.message);
+    const title = parseTitle(current.title);
+    if (!title.ok) return setError(title.message);
+    const duration = parseDuration(current.duration);
+    if (!duration.ok) return setError(duration.message);
     setBusy(true);
     setError(null);
-    try {
-      await api.createTask({
-        title: parsedTitle.value,
-        ...(notes.trim() ? { notes: notes.trim() } : {}),
-        ...(parsedDuration.value !== null ? { duration_minutes: parsedDuration.value } : {}),
-      });
+    const result = await submitDraft(
+      api,
+      current,
+      {
+        title: title.value,
+        ...(current.notes.trim() ? { notes: current.notes.trim() } : {}),
+        ...(duration.value !== null ? { duration_minutes: duration.value } : {}),
+      },
+      remember,
+    );
+    if (result.kind === 'added') {
+      await clear();
       router.back();
-    } catch (failure) {
-      setError(describeError(failure));
-      setBusy(false);
+      return;
     }
+    setBusy(false);
+    if (result.kind === 'review') setConflict(true);
+    if (result.kind === 'rejected') setError(result.message);
+  }
+
+  async function discard() {
+    await clear();
+    router.back();
+  }
+
+  function addAsAnother() {
+    if (!draft) return;
+    const key = newIdempotencyKey();
+    change({ key, attemptedAt: null });
+    setConflict(false);
+    void send({ ...draft, key, attemptedAt: null });
   }
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Page testID="screen-new-task">
-        <TextField label="Title" nativeID="new-task-title" value={title} onChangeText={setTitle} returnKeyType="next" editable={!busy} />
-        <TextField label="Notes" nativeID="new-task-notes" value={notes} onChangeText={setNotes} editable={!busy} />
+        <OfflineBanner>{stored ? 'You can write the task now. It stays on this device as a draft. Add it when you are connected.' : 'Add the task when you are connected.'}</OfflineBanner>
+        <TextField label="Title" nativeID="new-task-title" value={draft?.title ?? ''} onChangeText={(title) => change({ title })} returnKeyType="next" editable={editable} />
+        <TextField label="Notes" nativeID="new-task-notes" value={draft?.notes ?? ''} onChangeText={(notes) => change({ notes })} editable={editable} />
         <TextField
           label="Duration in minutes (optional)"
           nativeID="new-task-duration"
-          value={duration}
-          onChangeText={setDuration}
+          value={draft?.duration ?? ''}
+          onChangeText={(duration) => change({ duration })}
           keyboardType="number-pad"
-          editable={!busy}
+          editable={editable}
         />
         <MetaText>A duration lets the planner place this task. You can add it later.</MetaText>
+        {unsaved ? <Notice tone="error">This draft could not be saved on this device. Keep this screen open until the task is added.</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
-        <Button label="Add task" onPress={save} disabled={busy || title.trim() === '' || !api} />
-        <Button label="Cancel" kind="secondary" onPress={() => router.back()} disabled={busy} />
+        {review ? (
+          <Surface>
+            <SectionTitle>Check your tasks first</SectionTitle>
+            <BodyText>This draft was sent before and may already be in your tasks, maybe with the earlier text. Nothing was added now.</BodyText>
+            <Button label="View tasks" onPress={() => router.dismissTo('/tasks')} disabled={busy} />
+            <Button label="Add as another task" kind="secondary" onPress={addAsAnother} disabled={busy || !online || !api} />
+          </Surface>
+        ) : (
+          <>
+            {draft?.attemptedAt && !busy ? (
+              <Notice tone="info">The server did not confirm that this task was added. Your draft is still here. Adding it again is safe: the task is added only once.</Notice>
+            ) : null}
+            <Button label={busy ? 'Adding…' : 'Add task'} onPress={() => draft && void send(draft)} disabled={!editable || !online || draft.title.trim() === '' || !api} />
+          </>
+        )}
+        {draft && hasText(draft) ? <Button label="Discard draft" kind="secondary" onPress={() => void discard()} disabled={busy} /> : null}
+        <Button label="Cancel" kind="secondary" onPress={() => router.back()} disabled={busy} accessibilityHint="Closes this screen. What you typed stays as a draft." />
       </Page>
     </KeyboardAvoidingView>
   );

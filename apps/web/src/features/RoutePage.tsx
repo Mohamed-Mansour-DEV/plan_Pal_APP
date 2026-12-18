@@ -91,7 +91,7 @@ export function RoutePage({ route }: { route: RouteDef }) {
         )}
       </div>
       {state === 'error' && <Banner kind="err" action={<button type="button" className="pp-btn" onClick={() => setParams({})}>Try again</button>}>We could not load this page. Your changes are safe on this device.</Banner>}
-      {state === 'offline' && <Banner kind="warn">You are offline. Changes are saved on this device and will sync later.</Banner>}
+      {state === 'offline' && <Banner kind="warn">You are offline. Saving needs a connection. Nothing is sent later by itself.</Banner>}
       {state === 'loading' ? <LoadingRows /> : (
         <>
           {route.id === 'settings' && <><AppearanceCard /><Link className='pp-btn' to='/account'>Planning profile</Link><Link className='pp-btn' to='/sign-in'>Account and sign out</Link></>}

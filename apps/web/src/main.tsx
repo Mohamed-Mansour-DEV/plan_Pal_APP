@@ -19,7 +19,10 @@ try {
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Application root element is missing.');
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  // Never pause a request on the browser's guess: try it and show the real outcome (DC-039).
+  defaultOptions: { queries: { networkMode: 'always' } },
+});
 
 createRoot(root).render(
   <StrictMode>

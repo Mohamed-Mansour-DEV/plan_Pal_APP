@@ -18,6 +18,7 @@
 .sh-menu-btn { display: none; }
 .sh-search { display: inline-flex; align-items: center; gap: 8px; min-height: var(--pp-control-h); padding: 0 12px; border: 1px solid var(--pp-control-border); border-radius: var(--pp-radius-control); color: var(--pp-text-secondary); text-decoration: none; min-width: 160px; box-sizing: border-box; }
 .sh-avatar { width: 32px; height: 32px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--pp-selected-surface); color: var(--pp-text-primary); border: 1px solid var(--pp-control-border); font-size: 12px; font-weight: 600; text-decoration: none; }
+.sh-connection { padding: 16px 32px 0; }
 .sh-main { flex: 1; padding: 24px 32px; min-width: 0; }
 .sh-fab, .sh-bnav { display: none; }
 
@@ -63,6 +64,7 @@ dialog.sh-drawer .sh-navlist { margin-bottom: 4px; }
   .sh-menu-btn, .sh-brand--head { display: inline-flex; }
   .sh-avatar { width: 44px; height: 44px; }
   .sh-head { padding: 0 8px 0 8px; gap: 8px; }
+  .sh-connection { padding: 16px 16px 0; }
   .sh-main { padding: 16px; padding-bottom: 8px; }
   h1 { font-size: 22px; line-height: 30px; }
   .sh-fab { display: inline-flex; margin: 0 16px 12px; }

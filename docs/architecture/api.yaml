@@ -127,9 +127,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TaskCreate'
+              $ref: '#/components/schemas/TaskCreateRequest'
             example:
               title: Submit assignment
+              idempotency_key: fixture-task-1
       responses:
         '201':
           description: Schema-valid successful result.
@@ -168,7 +169,7 @@ paths:
         '503':
           $ref: '#/components/responses/Error503'
       x-plan-pal-contract:
-        requestSchema: TaskCreate
+        requestSchema: TaskCreateRequest
         input: json
         paidProviderBoundary: false
         idempotent: false
@@ -2501,6 +2502,49 @@ components:
       required:
         - title
       additionalProperties: false
+    TaskCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: ^\S(?:[\s\S]*\S)?$
+        notes:
+          type: string
+          minLength: 0
+          maxLength: 2000
+        duration_minutes:
+          anyOf:
+            - type: integer
+              minimum: 15
+              maximum: 480
+            - type: 'null'
+        due_at:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+            - type: 'null'
+        goal_id:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+        consequence:
+          anyOf:
+            - type: string
+              minLength: 0
+              maxLength: 500
+            - type: 'null'
+        list_id:
+          type: string
+          format: uuid
+        idempotency_key:
+          $ref: '#/components/schemas/IdempotencyKey'
+      required:
+        - title
+      additionalProperties: false
     TaskEditFields:
       type: object
       properties:
@@ -3859,6 +3903,7 @@ components:
             - $ref: '#/components/schemas/AppliedPlan'
             - $ref: '#/components/schemas/CommandResult'
             - $ref: '#/components/schemas/DeletionReceipt'
+            - $ref: '#/components/schemas/Task'
         created_at:
           type: string
           format: date-time

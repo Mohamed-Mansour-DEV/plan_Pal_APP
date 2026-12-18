@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef } from 'react';
 import { Pressable } from 'react-native';
 
+import { OfflineBanner, SavedNote } from '../../src/components/Offline';
 import { BodyText, Button, MetaText, Notice, Page, SectionTitle, Surface } from '../../src/components/ui';
 import type { Api } from '../../src/features/api/client';
 import type { Task } from '../../src/features/api/types';
@@ -54,6 +55,7 @@ export default function MatrixScreen() {
 
   return (
     <Page testID="screen-matrix">
+      <OfflineBanner>The matrix is not kept on this device. It loads again when you are connected.</OfflineBanner>
       {state.status === 'loading' ? <MetaText>Loading your matrix…</MetaText> : null}
       {state.status === 'error' ? (
         <>
@@ -61,13 +63,14 @@ export default function MatrixScreen() {
           <Button label="Try again" kind="secondary" onPress={reload} />
         </>
       ) : null}
+      {state.status === 'ready' ? <SavedNote savedAt={state.savedAt} /> : null}
       {ORDER.map((id) => {
         const tasks = state.status === 'ready' ? state.data.byQuadrant[id] : [];
         return (
           <Surface key={id} edgeColor={theme.quadrant[id].edgeColor}>
             <SectionTitle>{`${id} · ${theme.quadrant[id].label}`}</SectionTitle>
             {state.status === 'ready' && tasks.length === 0 ? <MetaText>No tasks in this quadrant.</MetaText> : null}
-            {state.status !== 'ready' ? <MetaText>No tasks in this quadrant.</MetaText> : null}
+            {state.status === 'error' ? <MetaText>Not loaded.</MetaText> : null}
             {tasks.map((task) => (
               <TaskLink key={task.id} task={task} onOpen={open} />
             ))}

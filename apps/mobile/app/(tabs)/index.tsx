@@ -1,17 +1,14 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef } from 'react';
 
+import { DraftNotice, OfflineBanner, SavedNote } from '../../src/components/Offline';
 import { BodyText, Button, EmptyState, MetaText, Notice, Page, SectionTitle, Surface } from '../../src/components/ui';
 import type { Api } from '../../src/features/api/client';
-import type { ScheduleBlock } from '../../src/features/api/types';
 import { useApi } from '../../src/features/api/useApi';
 import { useLoad } from '../../src/features/api/useLoad';
+import { useConnection } from '../../src/features/offline/connection';
+import { savedToday, type TodayData } from '../../src/features/offline/saved';
 import { timeRange } from '../../src/features/planner/time';
-
-interface TodayData {
-  blocks: ScheduleBlock[];
-  titles: Record<string, string>;
-}
 
 async function loadToday(api: Api): Promise<TodayData> {
   const start = new Date();
@@ -30,7 +27,8 @@ async function loadToday(api: Api): Promise<TodayData> {
 export default function TodayScreen() {
   const router = useRouter();
   const api = useApi();
-  const { state, reload } = useLoad(api ? () => loadToday(api) : null, 'today');
+  const { state, reload } = useLoad(api ? () => loadToday(api) : null, 'today', { saved: savedToday });
+  const { online } = useConnection();
 
   const firstFocus = useRef(true);
   useFocusEffect(
@@ -45,8 +43,10 @@ export default function TodayScreen() {
 
   return (
     <Page testID="screen-today">
+      <OfflineBanner>You can still read saved data and write a task draft. Commands, planning and changes need a connection.</OfflineBanner>
+      <DraftNotice />
       <Button label="Add task" onPress={() => router.push('/task/new')} />
-      <Button label="Type a command" kind="secondary" onPress={() => router.push('/command')} accessibilityHint="Describe what you want and check it before it happens" />
+      <Button label="Type a command" kind="secondary" onPress={() => router.push('/command')} disabled={!online} accessibilityHint="Describe what you want and check it before it happens" />
       {state.status === 'loading' ? <MetaText>Loading today…</MetaText> : null}
       {state.status === 'error' ? (
         <>
@@ -54,6 +54,7 @@ export default function TodayScreen() {
           <Button label="Try again" kind="secondary" onPress={reload} />
         </>
       ) : null}
+      {state.status === 'ready' ? <SavedNote savedAt={state.savedAt} /> : null}
       {state.status === 'ready' && state.data.blocks.length === 0 ? (
         <EmptyState title="Nothing planned for today" next="Add a task to start your day." note={null} />
       ) : null}

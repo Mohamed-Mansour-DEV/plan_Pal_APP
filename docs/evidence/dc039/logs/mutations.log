@@ -1,0 +1,14 @@
+KILLED  api: stored result not replayed
+KILLED  api: different fields accepted for a used key
+KILLED  purge skipped on session end
+KILLED  owner check removed on read
+KILLED  no purge on account switch
+KILLED  expired token sent as is
+KILLED  offline launch treated as signed out
+KILLED  new key on every send
+KILLED  single failure means offline
+KILLED  saved data shown as live
+KILLED  web: expired token sent as is
+KILLED  web: single failure means offline
+KILLED  web: key not sent
+KILLED  web: reused key not reviewed

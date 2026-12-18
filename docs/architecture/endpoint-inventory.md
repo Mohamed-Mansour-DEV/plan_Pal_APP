@@ -6,7 +6,7 @@ All paths are relative to `/api/v1`. Generated from the contract definitions. Ex
 |---|---|---|---|---|
 | GET | /me | No body / empty query | 200 UserProfile | Section 8 |
 | PATCH | /me | ProfilePatch | 200 UserProfile | Section 8 |
-| POST | /tasks | TaskCreate | 201 Task | Section 8 |
+| POST | /tasks | TaskCreateRequest | 201 Task | Section 8 |
 | GET | /tasks | TaskQuery | 200 TaskPage | Section 8 |
 | GET | /tasks/{id} | No body / empty query | 200 TaskDetail | Section 8 |
 | PATCH | /tasks/{id} | TaskPatch | 200 Task | Section 8 |

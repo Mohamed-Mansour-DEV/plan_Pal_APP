@@ -1,5 +1,7 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 
+import { connection } from '../../offline/connection';
+import { OfflineStore } from '../../offline/store';
 import type { AuthApi } from '../identity';
 import type { SecureStoreApi } from '../storage';
 
@@ -135,6 +137,7 @@ export function createTestIdentity(options: { stored?: Session | null; valid?: s
   auth.accounts.set('a@example.test', { password: 'correct horse battery', ownerId: OWNER_A });
   auth.accounts.set('b@example.test', { password: 'another long secret', ownerId: OWNER_B });
   const store = new MemorySecureStore();
+  connection.reset();
   const api = fakeApi(new Set(options.valid ?? [`token-${OWNER_A}`, `token-${OWNER_B}`]));
   const identity = new NativeIdentity(
     auth,
@@ -142,6 +145,7 @@ export function createTestIdentity(options: { stored?: Session | null; valid?: s
     { ...config, linkDomain: options.linkDomain === undefined ? config.linkDomain : options.linkDomain },
     api.fetchImpl,
     fakeReauthenticate(auth),
+    new OfflineStore(store),
   );
   return { identity, auth, store, api };
 }
