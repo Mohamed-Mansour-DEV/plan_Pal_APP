@@ -294,6 +294,40 @@ describe('erasure', () => {
     expect((await standing(r.owner)).qualified).toBe(0);
   });
 
+  it('a subscription that already earned a credit cannot earn another after its owner erased, and never stalls vesting', async () => {
+    const r1 = await env.referrer(); const r2 = await env.referrer();
+    const { friend, sub } = await env.paidFriend(r1.code, T0);
+    await a().vestDue(days(14));
+    await erase(friend);
+    // the same person signs up again and restores the same store subscription
+    const again = randomUUID();
+    await a().attribute(again, r2.code, days(15));
+    expect(await a().recordFirstPaid(again, sub, days(15), days(15))).toBe('already_credited');
+    // an unrelated friend of another referrer is due and must still vest
+    const other = await env.paidFriend(r2.code, days(16));
+    expect(await a().vestDue(days(31))).toBe(1);
+    expect(await standing(r2.owner)).toMatchObject({ qualified: 1, discountPercent: 10 });
+    expect(other.friend).toBeDefined();
+    expect(await standing(r1.owner)).toMatchObject({ qualified: 1, discountPercent: 10 });
+  });
+
+  it('vesting closes an attribution that conflicts with an existing credit instead of failing the batch', async () => {
+    const r1 = await env.referrer(); const r2 = await env.referrer();
+    const { friend, sub } = await env.paidFriend(r1.code, T0);
+    await a().vestDue(days(14));
+    await erase(friend);
+    const again = randomUUID();
+    await a().attribute(again, r2.code, days(15));
+    // simulate a pending row created before the guard existed (an older write path)
+    await env.sql("INSERT INTO referral_first_paid(owner_id, subscription_ref, paid_at) VALUES ($1,$2,$3)", [again, sub, days(15)]);
+    await env.sql("UPDATE referral_attributions SET state='pending', subscription_ref=$2, paid_at=$3, vests_at=$3 WHERE owner_id=$1", [again, sub, days(15)]);
+    const other = await env.paidFriend(r2.code, days(16));
+    expect(await a().vestDue(days(31))).toBe(1);
+    expect((await env.sql('SELECT state FROM referral_attributions WHERE owner_id=$1', [again]))[0].state).toBe('rejected');
+    expect((await env.sql('SELECT state FROM referral_attributions WHERE owner_id=$1', [other.friend]))[0].state).toBe('vested');
+    expect(await standing(r2.owner)).toMatchObject({ qualified: 1 });
+  });
+
   it('removes an erased referrer, their code, their ledger and the links to their friends', async () => {
     const r = await env.referrer();
     const { friend } = await env.paidFriend(r.code, T0);
