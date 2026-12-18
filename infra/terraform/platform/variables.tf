@@ -83,3 +83,27 @@ variable "monthly_budget_usd" {
   type    = number
   default = 0
 }
+
+# DC-045 background classification (paid). Off until the owner funds it.
+variable "classification_enabled" {
+  type    = bool
+  default = false
+}
+variable "classification_allowed_owners" {
+  type    = string
+  default = ""
+}
+variable "classifier_model" {
+  type    = string
+  default = ""
+}
+
+# DC-047 paging. Addresses come from the GitHub environment variable ALERT_EMAILS, not from Git.
+variable "alert_emails" {
+  type    = list(string)
+  default = []
+}
+variable "alert_webhook_url" {
+  type    = string
+  default = ""
+}

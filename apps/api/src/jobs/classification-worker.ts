@@ -14,9 +14,14 @@ import { createAdapterFromEnv } from '../modules/classification/index.js';
 import { databaseConsentGate } from '../modules/consent/consent.js';
 import { DEFAULT_LIMITS } from '../modules/classification/adapter.js';
 import { classificationJobsConfig } from '../modules/jobs/config.js';
+import { every, samplePool } from '../observability/gauges.js';
+import { configureLogging, installCrashReporter, logError } from '../observability/log.js';
+import { observedFetch } from '../observability/provider.js';
 import { purge, runNext } from '../modules/jobs/worker.js';
 
 async function main() {
+  configureLogging({ service: 'worker' });
+  installCrashReporter();
   const url = process.env.DATABASE_URL;
   const config = classificationJobsConfig(process.env);
   const missing = [!url && 'DATABASE_URL', !config && 'CLASSIFICATION_ENABLED',
@@ -26,7 +31,7 @@ async function main() {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 4) throw new ConfigurationError(['CLASSIFICATION_WORKER_CONCURRENCY']);
 
   const database = new PostgresDatabase(url);
-  const extractEvidence = createAdapterFromEnv({ consent: databaseConsentGate(database) }); // DC-041: consent is read before every provider call
+  const extractEvidence = createAdapterFromEnv({ consent: databaseConsentGate(database) }, process.env, observedFetch('classification')); // DC-041: consent is read before every provider call
   const leaseMs = Number(process.env.CLASSIFIER_TIMEOUT_MS ?? DEFAULT_LIMITS.timeoutMs) + 40_000;
   const stopping = new AbortController();
   const stop = () => stopping.abort();
@@ -39,9 +44,8 @@ async function main() {
       try {
         const outcome = await runNext({ database, config, extractEvidence, leaseMs });
         if (outcome === null) await pause(1_000);
-        else process.stdout.write(`Classification job: ${outcome}\n`);
-      } catch {
-        process.stderr.write('Classification queue is unavailable; retrying.\n');
+      } catch (error) {
+        logError('queue_unavailable', error);
         await pause(5_000);
       }
     }
@@ -54,8 +58,9 @@ async function main() {
   };
 
   process.stdout.write('Classification worker started.\n');
+  const stopHeartbeat = every(() => samplePool(database, [{ name: 'WorkerHeartbeat', value: 1, unit: 'Count' }]));
   try { await Promise.all([...Array.from({ length: concurrency }, slot), cleanup()]); }
-  finally { await database.close(); }
+  finally { stopHeartbeat(); await database.close(); }
 }
 
 void main().catch((error: unknown) => {

@@ -10,6 +10,8 @@ import { registerCommandExecution } from './modules/commands/apply.js';
 import { registerCommands, type CommandOptions } from './modules/commands/route.js';
 import { autoClassify, registerJobs, type ClassificationJobsOptions } from './modules/jobs/route.js';
 import Fastify from 'fastify';
+import { registerObservability } from './observability/http.js';
+import { TRACE_HEADER, traceIdFrom } from './observability/trace.js';
 import { registerIdentity } from './modules/identity/boundary.js';
 import type { IdentityVerifier } from './modules/identity/auth.js';
 import { type DatabaseDependency, unavailableDatabase } from './database.js';
@@ -36,7 +38,9 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
   const consent = dependencies.consent ?? databaseConsentGate(database);
   // DC-029: no framework logger (it would record URLs with search text); the
   // access log below writes allow-listed fields only.
-  const app = Fastify({ logger: false, trustProxy: dependencies.trustedProxies?.length ? dependencies.trustedProxies : false });
+  // DC-047: a trace id per request (from the trace header when it is well formed).
+  const app = Fastify({ logger: false, genReqId: (request) => traceIdFrom(request.headers[TRACE_HEADER]), trustProxy: dependencies.trustedProxies?.length ? dependencies.trustedProxies : false });
+  registerObservability(app); // first, so refused requests are traced too
   // DC-029: JSON and text bodies are capped well above the largest contract-valid
   // body (instead of Fastify's 1 MiB default); the audio route keeps its own parser and limit.
   const json = app.getDefaultJsonParser('error', 'error');

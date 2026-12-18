@@ -1,4 +1,7 @@
 import { createApp } from './app.js';
+import { every, samplePool, sampleQueue } from './observability/gauges.js';
+import { configureLogging, installCrashReporter } from './observability/log.js';
+import { observedFetch } from './observability/provider.js';
 import { ConfigurationError, readApiConfig, readTrustedProxies } from './config.js';
 import { PostgresDatabase } from './database.js';
 import { readDatabasePoolConfig } from './data/pool-config.js';
@@ -15,6 +18,8 @@ import { readOwnerLimits } from './security/limits.js';
 import { stdoutAccessLog } from './security/access-log.js';
 
 async function main() {
+  configureLogging({ service: 'api' });
+  installCrashReporter();
   const config = readApiConfig(process.env);
   const identity = identityConfig(process.env);
   const erasure = accountErasureConfig(process.env); // DC-040: owner-supplied; deletion answers 503 without it
@@ -25,7 +30,8 @@ async function main() {
   const limits = readOwnerLimits(process.env); // DC-029: per-owner provider limits (defaults in security/limits.ts)
   const accessLog = (process.env.API_ACCESS_LOG ?? '').trim().toLowerCase();
   if (!['', 'on', 'off'].includes(accessLog)) throw new ConfigurationError(['API_ACCESS_LOG']);
-  const app = createApp({ database: new PostgresDatabase(config.databaseUrl, readDatabasePoolConfig(process.env)),
+  const database = new PostgresDatabase(config.databaseUrl, readDatabasePoolConfig(process.env));
+  const app = createApp({ database,
     trustedProxies: readTrustedProxies(process.env),
     ...(accessLog === 'off' ? {} : { accessLog: stdoutAccessLog }), // DC-029: allow-listed fields only
     ...(verifier ? { identity: verifier } : {}),
@@ -37,12 +43,12 @@ async function main() {
     },
     allowedOrigins: readAllowedOrigins(process.env.ALLOWED_ORIGINS),
     ...(voice ? { transcription: {
-      provider: createOpenAITranscriber(new OpenAI({ apiKey: voice.apiKey, maxRetries: 0 })),
+      provider: createOpenAITranscriber(new OpenAI({ apiKey: voice.apiKey, maxRetries: 0, fetch: observedFetch('transcription') })),
       model: voice.model, allowedOwners: voice.allowedOwners, limits: limits.transcription,
     } } : {}),
     ...(classification ? { classification } : {}),
     ...(commands ? { commands: {
-      provider: createOpenAIInterpreter(new OpenAI({ apiKey: commands.apiKey, maxRetries: 0 })),
+      provider: createOpenAIInterpreter(new OpenAI({ apiKey: commands.apiKey, maxRetries: 0, fetch: observedFetch('commands') })),
       model: commands.model, allowedOwners: commands.allowedOwners,
       perMinute: limits.commands.perMinute, perDay: limits.commands.perDay,
     } } : {}),
@@ -52,6 +58,8 @@ async function main() {
   process.once('SIGTERM', stop);
   await app.listen({ host: config.host, port: config.port });
   process.stdout.write('Plan Pal API started.\n');
+  // DC-047: sampled by the API so queue lag stays visible even when every worker is down.
+  every(async () => { samplePool(database); await sampleQueue(database); });
 }
 
 void main().catch((error: unknown) => {

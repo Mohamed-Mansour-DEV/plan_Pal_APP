@@ -11,6 +11,8 @@ import { classificationJobsConfig } from '../../apps/api/src/modules/jobs/config
 import { claimJob, retryDelayMs } from '../../apps/api/src/modules/jobs/queue.ts';
 import { purge, runJob, runNext } from '../../apps/api/src/modules/jobs/worker.ts';
 import { AI_SHARING_DOCUMENT_VERSION } from '../../apps/api/src/modules/consent/consent.ts';
+import { sampleQueue } from '../../apps/api/src/observability/gauges.ts';
+import { configureLogging } from '../../apps/api/src/observability/log.ts';
 import { FakeProvider, testConfig } from '../integration/classification/fakeProvider.ts';
 
 const a = randomUUID(), b = randomUUID(), free = randomUUID(), silent = randomUUID(), sessionId = randomUUID();
@@ -382,6 +384,26 @@ describe('provider outage', () => {
     expect([1, 2, 3, 4, 9].map(n => retryDelayMs(n, () => 1))).toEqual([30_000, 120_000, 480_000, 900_000, 900_000]);
     expect(retryDelayMs(1, () => 0)).toBe(15_000);
   });
+});
+
+// --- DC-047 tracing and queue metrics ------------------------------------------------------------------
+it('carries the client request ID from the API into the job and the worker log, without task text', async () => {
+  const lines = [];
+  configureLogging({ service: 'test', sink: line => lines.push(line), environment: 'test' });
+  try {
+    const traceId = randomUUID();
+    const response = await app.inject({ method: 'POST', url: '/api/v1/tasks', payload: { title: 'Very private title' },
+      headers: { authorization: 'Bearer ' + a, 'x-request-id': traceId } });
+    expect(response.statusCode).toBe(201);
+    expect((await jobs(a))[0].trace_id).toBe(traceId);
+    await sampleQueue(db);
+    await runNext(worker(provider()));
+    const events = lines.map(line => JSON.parse(line));
+    expect(events.find(e => e.event === 'request')).toMatchObject({ trace_id: traceId, route: '/api/v1/tasks' });
+    expect(events.find(e => e.event === 'job')).toMatchObject({ trace_id: traceId, outcome: 'succeeded', JobsFinished: 1 });
+    expect(events.find(e => e.event === 'queue')).toMatchObject({ QueueDepth: 1, DeadLetterJobs: 0 });
+    expect(lines.join()).not.toContain('Very private title');
+  } finally { configureLogging({ service: 'test', sink: null }); }
 });
 
 it('removes finished jobs after 30 days', async () => {
