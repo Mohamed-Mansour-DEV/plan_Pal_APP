@@ -42,6 +42,20 @@ describe('command preview', () => {
     await Promise.all(apps.map(app => app.close()));
   });
 
+  it('settles the reservation once when the provider call throws (estimate recorded) and once with reported counts on success', async () => {
+    const usage = new UsageGovernor(env.replicas[0], limits());
+    const throwing = { async interpret() { throw new Error('provider down'); } };
+    const failed = await post(commandApp(env.replicas[0], usage, throwing), A, { text: 'Add buy milk' });
+    expect(failed.statusCode).not.toBe(200);
+    const rows = await env.sql("SELECT unit, basis, count(*)::int AS n FROM usage_events WHERE owner_id=$1 GROUP BY unit, basis ORDER BY unit", [A]);
+    expect(rows).toEqual([{ unit: 'ai_job', basis: 'reported', n: 1 }, { unit: 'input_token', basis: 'estimated', n: 1 }, { unit: 'output_token', basis: 'estimated', n: 1 }]);
+    expect(await env.sql("SELECT used::int AS used FROM usage_quota_owner WHERE owner_id=$1 AND unit='ai_job'", [A])).toEqual([{ used: 1 }]);
+    await env.reset();
+    expect((await post(commandApp(env.replicas[0], usage, interpreter()), A, { text: 'Add buy milk' })).statusCode).toBe(200);
+    expect(await env.sql("SELECT unit, basis, count(*)::int AS n FROM usage_events WHERE owner_id=$1 GROUP BY unit, basis ORDER BY unit", [A]))
+      .toEqual([{ unit: 'ai_job', basis: 'reported', n: 1 }, { unit: 'input_token', basis: 'reported', n: 1 }, { unit: 'output_token', basis: 'reported', n: 1 }]);
+  });
+
   it('answers 503 PROVIDER_UNAVAILABLE without a provider call while protection is on', async () => {
     const provider = interpreter();
     const usage = new UsageGovernor(env.replicas[0], limits({ spike: { callsPerWindow: 1, windowSeconds: 3600 } }));
@@ -108,6 +122,16 @@ describe('voice', () => {
     const rows = await env.sql("SELECT unit, sum(quantity)::int AS quantity, min(basis) AS basis, min(cost_micros)::int AS cost FROM usage_events WHERE owner_id=$1 GROUP BY unit ORDER BY unit", [A]);
     expect(rows).toEqual([{ unit: 'ai_job', quantity: 2, basis: 'reported', cost: 0 }, { unit: 'audio_second', quantity: 4, basis: 'reported', cost: 200 }]);
     expect((await upload(app, B, 2)).statusCode).toBe(200); // another owner is not affected
+    await app.close();
+  });
+
+  it('settles the reservation once when the provider call throws: audio seconds stay visible', async () => {
+    const throwing = { async transcribe() { throw new Error('provider down'); } };
+    const app = voiceApp(env.replicas[0], new UsageGovernor(env.replicas[0], limits()), throwing);
+    expect((await upload(app, A, 2)).statusCode).not.toBe(200);
+    const rows = await env.sql("SELECT unit, quantity::int AS quantity FROM usage_events WHERE owner_id=$1 ORDER BY unit", [A]);
+    expect(rows).toEqual([{ unit: 'ai_job', quantity: 1 }, { unit: 'audio_second', quantity: 2 }]);
+    expect(await env.sql("SELECT unit, used::int AS used FROM usage_quota_owner WHERE owner_id=$1 ORDER BY unit", [A])).toEqual([{ unit: 'ai_job', used: 1 }, { unit: 'audio_second', used: 2 }]);
     await app.close();
   });
 });

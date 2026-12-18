@@ -103,15 +103,21 @@ export function registerCommands(app: FastifyInstance, database: DatabaseDepende
           owner, feature: 'command', model: options.model,
           inputTokens: Math.ceil((instructions.length + text.length) / 3), outputTokens: MAX_OUTPUT_TOKENS, // upper bound, from lengths only
         }, 'commands');
-        const result = await options.provider.interpret({
-          model: options.model,
-          instructions,
-          input: text,
-          maxOutputTokens: MAX_OUTPUT_TOKENS,
-          timeoutMs,
-        });
-        if (ticket) await options.usage?.settle(ticket, 'usage' in result ? result.usage : null);
-        return result;
+        // Settled exactly once: the provider's own counts on an answer, the reserved estimate when the call throws.
+        let actual: Parameters<UsageGovernor['settle']>[1] = null;
+        try {
+          const result = await options.provider.interpret({
+            model: options.model,
+            instructions,
+            input: text,
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
+            timeoutMs,
+          });
+          actual = 'usage' in result ? result.usage : null;
+          return result;
+        } finally {
+          if (ticket) await options.usage?.settle(ticket, actual);
+        }
       }, { timeoutMs: options.timeoutMs ?? INTERPRET_TIMEOUT_MS });
       if (outcome.kind === 'timeout') throw unavailable('Interpreting the command took too long. Nothing was changed. Try again.');
       if (outcome.kind === 'error') throw unavailable('Commands are unavailable right now. Nothing was changed. Try again.');

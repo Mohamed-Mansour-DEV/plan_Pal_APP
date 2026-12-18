@@ -6,7 +6,7 @@ Owner: B. Reviewer: A. Specification: Plan-Pal-Execution-Blueprint.md, DC-048.
 Ticket and specification version: DC-048, Execution Blueprint
 Single final outcome: Resource consumption is bounded by user quotas and visible monetary assumptions.
 Repository, base commit and branch: Project-SENG/plan_Pal_APP, base 55d017ed742b6315dcbc342e5faa6cf958605617 (origin/main), branch arda-dc-048
-Tested code commit: 1785b64fef2d82da837582a428434ee8eeaa8f5e
+Tested code commit: the review-fix commit on top of 64486d0 (tested as a working tree before it was committed; see verification.json "tested" and "reviewFix")
 Upstream versions: DC-029 limits and error codes, DC-041 consent gate, DC-045 queue, DC-046 owner move, DC-047 alarms: unchanged in behavior; additions only
 Changed paths and migrations: verification.json "changed"; migration db/migrations/008_dc048_usage_quotas.sql
 ```
@@ -28,7 +28,7 @@ Changed paths and migrations: verification.json "changed"; migration db/migratio
 
 ## Results (real commands, real output)
 
-See `verification.json`. In short, on PostgreSQL 18.6 in a local throwaway container: `npm run test:usage:db` 31 passed (3 files); every other suite listed there passed; lint, typecheck, build and the secret scan are clean. Key proofs:
+See `verification.json`. In short, on PostgreSQL 18.6 in a local throwaway container: `npm run test:usage:db` 34 passed (3 files); every other suite listed there passed; lint, typecheck, build and the secret scan are clean. Key proofs:
 
 * Two independent connection pools (two replicas) race 40 reservations against a limit of 5 AI jobs: exactly 5 succeed. Same for tokens, audio seconds and the global budget.
 * Through the HTTP routes, 24 sequential command requests alternating between two app instances against a limit of 4: 4 are `200`, 20 are `429 QUOTA_EXHAUSTED`, and the provider saw exactly 4 requests. Voice past the audio quota: `429`, provider not called.
@@ -56,7 +56,8 @@ The default global limits cap the whole system at about $47,608 per 30 days at t
 * The windows are fixed (tumbling), not sliding: up to twice a threshold can pass around a window edge.
 * The global counters are single rows, so every provider call takes the same row lock for a few milliseconds. Measured on a laptop: about 174 round trips per second. That is far above what 20-second provider calls allow per API pool, but it is a ceiling to re-measure on real hardware before 1m+ accounts.
 * Classification token counts are estimates (the adapter does not expose provider usage), and the adapter's own internal retry is not metered separately. Voice transcription is metered by measured audio seconds, with no token figure.
-* A reservation is released only by settling it. If a process dies between reserve and settle, the reservation stays counted for the rest of the window (it errs on the side of too much use) and no usage row is written for that call.
+* A reservation is settled in a `finally` on every provider path (classification worker, command preview, voice): when the provider call throws, the reserved estimate is recorded (`estimated`) and counted once. A reservation is released only by settling it. If a process dies between reserve and settle, the reservation stays counted for the rest of the window (it errs on the side of too much use) and no usage row is written for that call.
+* `usage_events` grows without a retention rule. It holds no content, only counts, price version and cost. The owner must decide a retention window and wire it into the DC-046 retention job later.
 * A request refused by the global call bucket or by protection is not counted as a call.
 * The metering write happens after the provider answers; if it fails the failure is logged (code only) and the user's request still succeeds.
 * The spend dashboard is a script, not a screen: there is no admin role in the product yet, so no HTTP endpoint was added.

@@ -3,7 +3,7 @@
   "date": "2026-12-18",
   "branch": "arda-dc-048",
   "base": "55d017ed742b6315dcbc342e5faa6cf958605617",
-  "tested": "1785b64fef2d82da837582a428434ee8eeaa8f5e",
+  "tested": "Working tree of the review-fix commit, which sits directly on 64486d0786a8adc33afbf143f8f17ce7c2a4555c (the fix commit's own SHA cannot be written into a file inside it; tested with the same file contents, uncommitted)",
   "runtime": {
     "node": "v24.21.0",
     "npm": "11.19.0",
@@ -24,6 +24,8 @@
     "apps/api/src/modules/usage/report.ts",
     "apps/api/src/server.ts",
     "db/migrations/008_dc048_usage_quotas.sql",
+    "docs/evidence/dc048/handoff.md",
+    "docs/evidence/dc048/verification.json",
     "infra/observability/alarms.json",
     "package.json",
     "scripts/contracts/test-db.mjs",
@@ -52,7 +54,7 @@
     },
     {
       "command": "npm run security:scan",
-      "result": "1071 files, 0 findings"
+      "result": "1087 files (3 in the web bundle), 0 findings"
     },
     {
       "command": "npm test",
@@ -141,8 +143,8 @@
     },
     {
       "command": "npm run test:usage:db",
-      "result": "3 files, 31 passed (run after the final code change)",
-      "tests": 31
+      "result": "3 files, 34 passed (31 earlier + 3 new settle-on-throw tests, run after the review fix)",
+      "tests": 34
     },
     {
       "command": "npm run test:contracts:db",
@@ -165,6 +167,10 @@
     {
       "command": "npm run usage:report; npm run usage:alerts",
       "result": "exit 0 on the empty seeded database; no alert"
+    },
+    {
+      "command": "npm run db:migrate && npm run db:seed; npm test; npm run test:integration; all test:*:db suites above (re-run after the review fix on PostgreSQL 18 throwaway container)",
+      "result": "npm test 48 files passed, 1 skipped; 820 tests passed, 3 skipped. test:integration 13 files, 319 passed. Every database suite passed with the same counts as listed, usage 34. Lint, typecheck, build, security:scan clean."
     }
   ],
   "acceptance": {
@@ -196,5 +202,15 @@
     "alarm delivery target and scheduling of npm run usage:alerts",
     "funded live run",
     "public publication"
-  ]
+  ],
+  "reviewFix": {
+    "problem": "A provider call that threw after a quota reservation left the reservation unsettled: quota stayed used and no usage_events row was written.",
+    "fix": "Settle in a finally in the classification worker (jobs/worker.ts), command preview (commands/route.ts) and voice (transcription/route.ts). A thrown call records the reserved estimate (basis estimated); success settles once with provider-reported counts where available. Refused reservations are unchanged (no provider call, nothing used).",
+    "newTests": [
+      "tests/usage-db/quota.test.mjs: classification worker, provider throws",
+      "tests/usage-db/routes.test.mjs: command preview, provider throws and success path",
+      "tests/usage-db/routes.test.mjs: voice, provider throws"
+    ],
+    "provedFailingOnOldCode": "With the three source files reverted to 64486d0, npm run test:usage:db: 3 failed, 31 passed; each failure was 'expected [] to deeply equal [...]' (no usage_events rows). Files restored and checked identical by sha256."
+  }
 }

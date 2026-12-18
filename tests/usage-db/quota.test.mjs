@@ -219,6 +219,19 @@ describe('classification jobs', () => {
     const rows = await env.sql("SELECT unit, quantity::int AS quantity, basis, feature FROM usage_events WHERE owner_id=$1 ORDER BY unit", [owner]);
     expect(rows.map(r => [r.feature, r.unit, r.quantity, r.basis])).toEqual([
       ['classification', 'ai_job', 1, 'reported'], ['classification', 'input_token', 3000, 'estimated'], ['classification', 'output_token', 1500, 'estimated']]);
+    const quota = await env.sql("SELECT unit, used::int AS used FROM usage_quota_owner WHERE owner_id=$1 ORDER BY unit", [owner]);
+    expect(quota).toEqual([{ unit: 'ai_job', used: 1 }, { unit: 'token', used: 4500 }]); // settled once, not twice
+  });
+
+  it('settles the reservation once when the provider call throws: one usage row set, quota counted once', async () => {
+    const [governor] = env.governors();
+    const failing = { ...worker(governor), extractEvidence: async () => { calls.n += 1; throw new Error('provider down'); } };
+    expect(await runNext(failing)).not.toBe('succeeded');
+    expect(calls.n).toBe(1);
+    const rows = await env.sql("SELECT unit, quantity::int AS quantity, basis FROM usage_events WHERE owner_id=$1 ORDER BY unit", [owner]);
+    expect(rows.map(r => [r.unit, r.quantity, r.basis])).toEqual([['ai_job', 1, 'reported'], ['input_token', 3000, 'estimated'], ['output_token', 1500, 'estimated']]);
+    const quota = await env.sql("SELECT unit, used::int AS used FROM usage_quota_owner WHERE owner_id=$1 ORDER BY unit", [owner]);
+    expect(quota).toEqual([{ unit: 'ai_job', used: 1 }, { unit: 'token', used: 4500 }]);
   });
 
   it('cancels the job without a provider call when the owner is over quota', async () => {
