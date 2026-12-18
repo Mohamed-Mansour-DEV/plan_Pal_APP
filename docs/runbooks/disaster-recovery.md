@@ -10,7 +10,7 @@ DC-044 created no infrastructure. The procedures in sections 4 and 5 are written
 Every restore, from any source, is followed by the same two steps before the service reopens:
 
 1. Replay the erasure log (section 3) so accounts erased after the backup are erased again.
-2. Run `npm run dr:verify` (section 6). If it prints `RESTORE NOT VERIFIED`, do not reopen.
+2. Run `npm run dr:verify -- --log erasure-log.json` (section 6). The log is mandatory: without it an old backup that still holds an account erased later could pass. If it prints `RESTORE NOT VERIFIED`, do not reopen.
 
 ## 2. What is protected, and how
 
@@ -87,14 +87,15 @@ instance and leaves the damaged one alone.
 
 ## 6. Verifying a restore
 
-`npm run dr:verify -- --log erasure-log.json` reads the restored database and checks:
+`npm run dr:verify -- --log erasure-log.json` reads the restored database and checks (the command refuses to run without `--log`; add `--min-profiles <n>` with the profile count you expect, to catch a wrong or empty restore target):
 
 1. the erasure schema exists (an older backup needs `npm run db:migrate` first);
 2. no erased account has a row in any table with an `owner_id`;
 3. the trigger that refuses an erased account is present;
 4. every task has its list and every schedule block has its task;
 5. the database has no migration the code does not know;
-6. every entry of the exported erasure log is in the database.
+6. every entry of the exported erasure log is in the database;
+7. with `--min-profiles <n>`: the database holds at least that many user profiles.
 
 It prints one line per check and `RESTORE VERIFIED` or `RESTORE NOT VERIFIED`. Exit code 1 means do not reopen.
 After it passes: create one new task in the restored service and confirm it saves (new IDs must not collide).
@@ -118,7 +119,7 @@ they must be deleted again through the admin API. The digests to match are in th
 
 ## 9. Drills
 
-Both drills use synthetic data on a throwaway local PostgreSQL server. They prove the mechanism and the
+Both drills need Linux (bash, `sha256sum`, `pkill`; on Windows use WSL). They use synthetic data on a throwaway local PostgreSQL server. They prove the mechanism and the
 invariants. They do **not** measure AWS timing or production data volume.
 
     # Logical backup, loss of the database, restore, erasure replay (needs a disposable server you can create databases on)
