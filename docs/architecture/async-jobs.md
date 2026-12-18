@@ -22,7 +22,7 @@ States: `queued`, `running`, `succeeded`, `failed`, `cancelled`.
 | Crash | A running job has a lease (provider timeout + 40 s). When it expires the job is queued again. Only the current lease token can write. |
 | Dead letter | `failed` rows keep their error for 30 days and are never retried automatically. |
 | Stale context | A result is dropped if the task, goals, locks or (when used) availability changed. The job runs again with new versions. An existing priority is never replaced by a failure. |
-| Fairness | One running job per owner; the owner served longest ago goes next. |
+| Fairness | One running job per owner; the owner served longest ago goes next. The global PostgreSQL advisory claim lock serializes claims and is suitable for this scale, not a large distributed worker pool. |
 | Admission | Feature on, owner funded, AI consent, no account deletion in progress. Checked when queued, before the provider call, and again when saving. |
 
 ## Decisions that differ from the plan
@@ -35,11 +35,11 @@ States: `queued`, `running`, `succeeded`, `failed`, `cancelled`.
   calls no provider.
 - **No per-minute provider budget here.** Quotas and billing are DC-056/058; until
   then only `CLASSIFICATION_ALLOWED_OWNERS` can create work.
+- **Stale context at the last attempt is cancelled.** A stale answer is never
+  saved. If the last attempt also finds stale context, the job ends in
+  `cancelled` rather than `failed`; earlier stale attempts requeue immediately.
 
 ## Integration still needed
 
-- DC-041: use its consent gate (disclosure version) in `modules/jobs/admission.ts`.
-  Its revoke endpoint cancels queued jobs; the worker then clears the task's
-  pending state within a minute.
 - Deployment: run the worker as its own process. It is not added to
   `compose.staging.yaml`, because classification is off there.

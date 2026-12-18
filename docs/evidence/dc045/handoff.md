@@ -40,10 +40,9 @@ Linux, Node 24.21.0, PostgreSQL 16 (CI uses 18). No real AI calls.
 ## Not done or not verified
 
 - No live AI provider, staging deployment, Windows run or mobile build.
-- Users cannot grant AI consent until DC-041 merges, so today the feature works
-  only with a consent row added directly in the database.
+- DC-040 and DC-041 are now merged. The live consent endpoint cancels waiting
+  AI jobs immediately, and the worker rechecks the current disclosure-version
+  consent before and during provider work.
 - No web button for "classify again"; the endpoint exists.
 - No fault test with the database itself going down.
 - DC-044's SQS queue is not used (see the design note).
-- DC-040 and DC-041 touch some of the same files (`app.ts`, `server.ts`,
-  `.env.example`, the migration list); expect small merge conflicts.
