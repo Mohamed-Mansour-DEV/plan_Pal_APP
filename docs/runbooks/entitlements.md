@@ -7,7 +7,7 @@ Design: `docs/architecture/entitlements.md`. Never paste a receipt, token, signe
 1. Apply migration 009 (`npm run db:migrate`).
 2. Set `STORE_PRODUCTS` (`apple:<product id>=pro,google:<product id>=pro_plus,...`). Product ids come from the owner's store setup (DC-055 is blocked on them). A product that is not listed grants nothing.
 3. Set `ENTITLEMENTS_ENABLED=true` on the API and on the classification worker (same value). Until a real store adapter exists, nothing can be verified, so every account stays Free unless it is on an allow-list.
-4. Real Apple and Google adapters, their credentials and the store webhook URLs are not delivered yet (handoff, "Needs real store access"). `STORE_TEST_ADAPTER_SECRET` turns on the signed TEST double for local work. The API refuses to start with it when `PLANPAL_ENV` or `NODE_ENV` is production.
+4. Real Apple and Google adapters, their credentials and the store webhook URLs are not delivered yet (handoff, "Needs real store access"). `STORE_TEST_ADAPTER_SECRET` turns on the signed TEST double for local work. The API and the reconcile job refuse it (startup error naming only `STORE_TEST_ADAPTER_SECRET`) unless `PLANPAL_ENV` is exactly `local` or `test` and `NODE_ENV` is not `production`. An unset or any other name (staging, production, a typo) refuses. It is also refused when `ENTITLEMENTS_ENABLED` is not `true`.
 5. Schedule `npm run jobs:entitlements:reconcile` (suggest every 15 minutes). It needs the same variables and `DATABASE_URL`.
 
 ## Questions you will get
