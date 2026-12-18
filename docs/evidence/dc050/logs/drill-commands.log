@@ -1,3 +1,4 @@
+# Curated summary of the console output of the four drill runs (not a raw terminal capture). The full reports are the JSON files next to this folder.
 $ node scripts/ops/dr-drill.mjs logical  --out logical-small.json
 DR drill (logical) on PostgreSQL 16.13
 PASS  logical backup restored into an isolated database, then the erasure log replayed  (RTO 0.5s)
