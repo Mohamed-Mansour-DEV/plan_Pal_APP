@@ -52,6 +52,11 @@ export const OWNER_TABLES: readonly TableSpec[] = [
 
 /** Tables with an owner_id that are intentionally NOT moved with the owner, and why. */
 export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
+  referral_codes: 'Cross-owner ledger (DC-059): attributions reference the code of another owner, so it must stay in one global place; owner moves do not carry it.',
+  referral_first_paid: 'Cross-owner ledger (DC-059): attributions reference the code of another owner, so it must stay in one global place; owner moves do not carry it.',
+  referral_attributions: 'Cross-owner ledger (DC-059): attributions reference the code of another owner, so it must stay in one global place; owner moves do not carry it.',
+  referral_credit_events: 'Cross-owner ledger (DC-059): attributions reference the code of another owner, so it must stay in one global place; owner moves do not carry it.',
+  referral_audit: 'Cross-owner ledger (DC-059): attributions reference the code of another owner, so it must stay in one global place; owner moves do not carry it.',
   account_deletion_receipts: 'Control-plane record; owner_id is nullable by design (SET NULL on erasure) and receipts must stay in one global place.',
 };
 
