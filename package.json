@@ -86,6 +86,8 @@
     "measure:dc048": "node --env-file-if-exists=.env --import tsx scripts/cost/measure-overhead.mjs",
     "usage:report": "node --env-file-if-exists=.env --import tsx scripts/ops/usage-report.mjs",
     "usage:alerts": "node --env-file-if-exists=.env --import tsx scripts/ops/usage-report.mjs --check",
+    "test:entitlements:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.entitlements-db.config.ts",
+    "jobs:entitlements:reconcile": "node --env-file-if-exists=.env --import tsx apps/api/src/jobs/entitlement-reconcile.ts",
     "jobs:retention": "node --env-file-if-exists=.env --import tsx apps/api/src/jobs/data-retention.ts"
   },
   "dependencies": {

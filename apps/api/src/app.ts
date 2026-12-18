@@ -17,6 +17,8 @@ import type { IdentityVerifier } from './modules/identity/auth.js';
 import { type DatabaseDependency, unavailableDatabase } from './database.js';
 import { AccountErasure, type AccountErasureDependencies } from './modules/account/erasure.js';
 import { registerAccount, type AccountRouteLimits } from './modules/account/routes.js';
+import { EntitlementService } from './modules/entitlements/service.js';
+import { registerEntitlements } from './modules/entitlements/route.js';
 
 declare module 'fastify' { interface FastifyInstance { accountIdle(): Promise<void> } }
 
@@ -34,7 +36,7 @@ function isClientBodyError(error: unknown, code: unknown) {
   return String(code).startsWith('FST_ERR_CTP_') && status >= 400 && status < 500;
 }
 
-export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[]; clientPolicy?: ClientPolicy } = {}) {
+export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[]; clientPolicy?: ClientPolicy; entitlements?: EntitlementService } = {}) {
   const database = dependencies.database ?? unavailableDatabase;
   // DC-041: AI-sharing consent read from the database before every provider transmission.
   const consent = dependencies.consent ?? databaseConsentGate(database);
@@ -62,6 +64,8 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
   registerJobs(app, database, dependencies.classification);
   registerClassificationLifecycle(app, database);
   registerConsents(app, database);
+  // DC-056: verified subscription entitlements. Without store adapters the account reads as Free and a proof is refused with 503.
+  registerEntitlements(app, dependencies.entitlements ?? new EntitlementService(database));
   registerTranscription(app, dependencies.transcription, consent);
   registerCommandExecution(app, database, classify);
   registerCommands(app, database, dependencies.commands, consent);

@@ -33,6 +33,8 @@ import { resolveDraft, type DraftCore } from './resolve.js';
 import { insertDraft, loadCommandContext } from './store.js';
 import { LIMITS, OwnerThrottle, withBoundedRetry } from '../../security/limits.js';
 import { admit, type UsageGovernor } from '../usage/governor.js';
+import { mayUsePaidFeature } from '../entitlements/gate.js';
+import type { EntitlementGate } from '../entitlements/service.js';
 import { requireAiConsent, REVOKED_BEFORE_RETRY, REVOKED_BEFORE_SEND, REVOKED_DURING_REQUEST, type ConsentGate } from '../consent/consent.js';
 
 export const INTERPRET_TIMEOUT_MS = 20_000;
@@ -44,6 +46,8 @@ export interface CommandOptions {
   provider: InterpreterProvider;
   model: string;
   allowedOwners: ReadonlySet<string>;
+  /** DC-056: verified subscriptions that also unlock commands (the allow-list still applies). */
+  entitlements?: EntitlementGate;
   timeoutMs?: number;
   now?: () => number;
   /** Override for tests; defaults to COMMANDS_PER_MINUTE. */
@@ -74,7 +78,7 @@ export function registerCommands(app: FastifyInstance, database: DatabaseDepende
   app.post('/api/v1/commands/interpret', async (request, reply) => {
     const owner = requireIdentity(request).ownerId.toLowerCase();
     if (!options) throw unavailable('Commands are not available right now. You can still add and plan tasks yourself.');
-    if (!options.allowedOwners.has(owner)) throw new DomainError(429, 'QUOTA_EXHAUSTED', 'Typed and spoken commands are part of paid plans. You can add and plan tasks yourself for free.');
+    if (!await mayUsePaidFeature(options.allowedOwners, options.entitlements, owner, 'ai')) throw new DomainError(429, 'QUOTA_EXHAUSTED', 'Typed and spoken commands are part of paid plans. You can add and plan tasks yourself for free.');
     await requireAiConsent(consent, owner, COMMAND_CONSENT_MESSAGE);
     if (!validator.request('interpretCommand', { body: request.body }).valid) throw new DomainError(422, 'VALIDATION_ERROR', 'Send the command as text of 1 to 2000 characters.');
     const text = (request.body as { text: string }).text.trim();
