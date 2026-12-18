@@ -60,12 +60,15 @@ CREATE TABLE referral_credit_events (
   id bigserial PRIMARY KEY,
   owner_id uuid NOT NULL REFERENCES user_profiles(owner_id) ON DELETE CASCADE,
   friend_digest text NOT NULL CHECK (friend_digest ~ '^[0-9a-f]{64}$'),
+  -- SHA-256 of the store subscription reference: lets a refund reverse the credit even after the friend erased their account.
+  subscription_digest text NOT NULL CHECK (subscription_digest ~ '^[0-9a-f]{64}$'),
   kind text NOT NULL CHECK (kind IN ('grant','reversal')),
   qualified_after integer NOT NULL CHECK (qualified_after >= 0),
   discount_percent_after integer NOT NULL CHECK (discount_percent_after BETWEEN 0 AND 30),
   reason text NOT NULL CHECK (reason IN ('vested','refund')),
   recorded_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (friend_digest, kind)
+  UNIQUE (friend_digest, kind),
+  UNIQUE (subscription_digest, kind)
 );
 CREATE INDEX referral_credit_events_owner ON referral_credit_events(owner_id, id);
 
@@ -164,11 +167,24 @@ END $$;
 CREATE FUNCTION referral_refund(p_ref text, p_at timestamptz DEFAULT now()) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE
   a referral_attributions%ROWTYPE;
+  g referral_credit_events%ROWTYPE;
+  digest text := encode(sha256(convert_to(p_ref, 'UTF8')), 'hex');
   referrer uuid;
   qualified integer;
 BEGIN
   SELECT * INTO a FROM referral_attributions WHERE subscription_ref = p_ref FOR UPDATE;
   IF NOT FOUND THEN
+    -- The friend may have erased their account after the credit vested: the credit event still knows the subscription by its digest.
+    SELECT * INTO g FROM referral_credit_events WHERE subscription_digest = digest AND kind = 'grant';
+    IF FOUND THEN
+      PERFORM 1 FROM referral_codes WHERE owner_id = g.owner_id FOR UPDATE;
+      IF EXISTS (SELECT 1 FROM referral_credit_events WHERE subscription_digest = digest AND kind = 'reversal') THEN RETURN 'duplicate'; END IF;
+      qualified := referral_qualified_count(g.owner_id) - 1;
+      INSERT INTO referral_credit_events(owner_id, friend_digest, subscription_digest, kind, qualified_after, discount_percent_after, reason, recorded_at)
+      VALUES (g.owner_id, g.friend_digest, digest, 'reversal', qualified, referral_discount_percent(qualified), 'refund', p_at);
+      PERFORM referral_log(g.owner_id, 'credit_reversed', jsonb_build_object('reason', 'refund', 'qualified_after', qualified, 'friend_erased', true), p_at);
+      RETURN 'credit_reversed';
+    END IF;
     IF EXISTS (SELECT 1 FROM referral_first_paid WHERE subscription_ref = p_ref) THEN RETURN 'not_referred'; END IF;
     RETURN 'unknown';
   END IF;
@@ -181,8 +197,8 @@ BEGIN
   SELECT owner_id INTO referrer FROM referral_codes WHERE code = a.code FOR UPDATE;
   UPDATE referral_attributions SET state = 'reversed', closed_at = p_at, updated_at = p_at WHERE owner_id = a.owner_id;
   qualified := referral_qualified_count(referrer) - 1;
-  INSERT INTO referral_credit_events(owner_id, friend_digest, kind, qualified_after, discount_percent_after, reason, recorded_at)
-  VALUES (referrer, dc040_owner_digest(a.owner_id), 'reversal', qualified, referral_discount_percent(qualified), 'refund', p_at);
+  INSERT INTO referral_credit_events(owner_id, friend_digest, subscription_digest, kind, qualified_after, discount_percent_after, reason, recorded_at)
+  VALUES (referrer, dc040_owner_digest(a.owner_id), encode(sha256(convert_to(a.subscription_ref, 'UTF8')), 'hex'), 'reversal', qualified, referral_discount_percent(qualified), 'refund', p_at);
   PERFORM referral_log(a.owner_id, 'refunded', '{"credit":true}', p_at);
   PERFORM referral_log(referrer, 'credit_reversed', jsonb_build_object('reason', 'refund', 'qualified_after', qualified), p_at);
   RETURN 'credit_reversed';
@@ -205,15 +221,15 @@ BEGIN
     SELECT owner_id INTO referrer FROM referral_codes WHERE code = a.code FOR UPDATE;
     qualified := referral_qualified_count(referrer) + 1;
     UPDATE referral_attributions SET state = 'vested', vested_at = p_at, updated_at = p_at WHERE owner_id = a.owner_id;
-    INSERT INTO referral_credit_events(owner_id, friend_digest, kind, qualified_after, discount_percent_after, reason, recorded_at)
-    VALUES (referrer, dc040_owner_digest(a.owner_id), 'grant', qualified, referral_discount_percent(qualified), 'vested', p_at);
+    INSERT INTO referral_credit_events(owner_id, friend_digest, subscription_digest, kind, qualified_after, discount_percent_after, reason, recorded_at)
+    VALUES (referrer, dc040_owner_digest(a.owner_id), encode(sha256(convert_to(a.subscription_ref, 'UTF8')), 'hex'), 'grant', qualified, referral_discount_percent(qualified), 'vested', p_at);
     PERFORM referral_log(referrer, 'vested', jsonb_build_object('qualified_after', qualified, 'discount_percent', referral_discount_percent(qualified)), p_at);
     granted := granted + 1;
   END LOOP;
   RETURN granted;
 END $$;
 
--- Fraud review decision for a held attribution. Returns: approved | rejected | credit_reversed | not_held | not_found.
+-- Fraud review decision for a held attribution. Returns: approved | rejected | not_held | not_found.
 CREATE FUNCTION referral_review(p_friend uuid, p_decision text, p_at timestamptz DEFAULT now()) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE
   a referral_attributions%ROWTYPE;
