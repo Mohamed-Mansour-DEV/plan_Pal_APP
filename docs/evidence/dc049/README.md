@@ -12,7 +12,7 @@ The executable workload is [`scripts/perf/dc049-capacity.js`](../../../scripts/p
 
 CI runs a 30-second, 10-iterations/second readiness workload against one built API process and a dedicated local PostgreSQL service on a single GitHub-hosted Ubuntu runner. The readiness endpoint pings the database. No identity token, provider key, provider call, or production system is involved. The runner checks the k6 script schema before execution and uploads the unaggregated k6 summary plus runner metadata as artifact `dc049-local-smoke-<commit>`.
 
-The committed measurement record is [`performance/ci-local-smoke.json`](performance/ci-local-smoke.json), with environment details in [`performance/ci-local-smoke-run-info.txt`](performance/ci-local-smoke-run-info.txt). The record reports only the actual sample achieved in CI; generator type and utilization, the use of a fresh PostgreSQL service, request route, and single API process are documented alongside it. This is a small single-host local-stack sample, not a target-scale certificate.
+The committed measurement record is [`performance/ci-local-smoke.json`](performance/ci-local-smoke.json), with environment details in [`performance/ci-local-smoke-run-info.txt`](performance/ci-local-smoke-run-info.txt). On commit `80f7fde`, k6 v0.57.0 ran on a 4-logical-CPU, 15 GiB GitHub-hosted Ubuntu runner for 30.004 seconds. One API process served the PostgreSQL 18.6 CI service. The workload issued 301 measured iterations (10.032/s); including the one setup readiness probe, k6 recorded 302 HTTP requests (10.065/s). All 302 readiness checks passed, there were zero failed requests, and p95 latency was **1.182 ms** (p95 threshold: 800 ms). This measures only `GET /health/ready` and its database ping; it uses no task fixture, user token, or provider call. It is a small single-host local-stack sample, not a target-scale certificate.
 
 ## Profiles and reproduction
 
@@ -61,7 +61,7 @@ Keep the full k6 JSON summary and `run-info.txt` for every run with the tested c
 
 | Scenario | Target or expected behavior | Evidence/result | Status |
 | --- | --- | --- | --- |
-| CI local smoke | 10 iterations/s for 30 seconds, one API, PostgreSQL-backed readiness | [Raw summary](performance/ci-local-smoke.json), [runner metadata](performance/ci-local-smoke-run-info.txt) | Measured locally on CI runner only; not a staging certificate |
+| CI local smoke | Target 10 iterations/s for 30 seconds, one API, PostgreSQL-backed readiness | 301 iterations / 30.004 s (10.032/s); 302 HTTP requests including setup (10.065/s); 0/302 failed; p95 1.182 ms. [Raw summary](performance/ci-local-smoke.json), [runner metadata](performance/ci-local-smoke-run-info.txt) | Measured on CI runner only; not a staging certificate |
 | Sustained | 5,000 RPS for 60 minutes; p95 < 800 ms; errors < 1% | Not run on staging | UNVERIFIED |
 | Stress | 10,000 RPS held for 5 minutes; p95 < 800 ms; errors < 1% | Not run on staging | UNVERIFIED |
 | Soak | 5,000 RPS held for 4 hours | Not run on staging | UNVERIFIED |
