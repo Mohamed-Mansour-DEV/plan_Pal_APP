@@ -1,0 +1,9 @@
+commit=80f7fde4312293445823243bc75563c2877fe3c6
+runner=ubuntu-latest
+k6_image=grafana/k6:0.57.0
+Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux
+logical_cpus=4
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       1.8Gi        11Gi        71Mi       3.2Gi        13Gi
+Swap:          3.0Gi          0B       3.0Gi
+k6 v0.57.0 (commit/50afd82c18, go1.23.6, linux/amd64)
