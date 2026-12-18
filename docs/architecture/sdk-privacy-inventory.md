@@ -19,7 +19,7 @@ Sources checked on 2026-12-16 against the installed dependency tree (`apps/mobil
 | Plan Pal API (`PLAN_PAL_API_URL`, HTTPS only except loopback) | `AccountSession.request` | Bearer token, so the API knows the user ID; `GET /identity/session`; `GET/PATCH /consents` (the AI-sharing choice) | Sign-in, resume, Settings |
 | Device storage | `expo-secure-store` | The Supabase session in the iOS Keychain or Android Keystore. It is excluded from Android backup (`configureAndroidBackup`) and cleared on sign-out. | Sign-in |
 
-Nothing else is sent. The app has no analytics, advertising, crash-reporting, attribution or tracking SDK, no OTA updates (`expo-updates` is not included) and no AI feature. In debug builds only, `expo-dev-client` connects to the developer's Metro server; release builds do not include the launcher. The microphone, camera, location, contacts, photos and notifications are not used.
+Nothing else is sent. The app has no analytics, advertising, crash-reporting, attribution or tracking SDK, no OTA updates (`expo-updates` is not included) and no AI feature. In debug builds only, `expo-dev-client` connects to the developer's Metro server; release builds do not include the launcher. The microphone is used only by the DC-038 microphone test (`expo-audio`): the recording stays on the device, is not uploaded and stops when the app leaves the screen. The camera, location, contacts, photos and notifications are not used.
 
 The **web app** (`apps/web`) uses `@supabase/supabase-js` for sign-in and calls the same API. It also uploads voice recordings and command text, which reach OpenAI only through the API and only with consent (see [ai-consent.md](ai-consent.md)). Store forms do not cover the web app. Its privacy policy is an owner item.
 
@@ -28,6 +28,7 @@ The **web app** (`apps/web`) uses `@supabase/supabase-js` for sign-in and calls 
 | Package | Version | Native code | Network | Data / storage | Privacy manifest |
 |---|---|---|---|---|---|
 | `@supabase/supabase-js` | 2.119.0 | No | Supabase Auth | Email, password, tokens | n/a (JavaScript) |
+| `expo-audio` | 58.0.12 | Yes | No | Microphone input while a recording is on screen; the file stays on the device and is not uploaded; background recording and playback are off (`enableBackgroundRecording`/`enableBackgroundPlayback` false) | None shipped |
 | `expo-secure-store` | 58.0.4 | Yes | No | Session in Keychain/Keystore | None shipped: Keychain is not a required-reason API |
 | `expo` (brings `expo-asset`, `expo-file-system`, `expo-keep-awake`, `expo-modules-core`, `expo-modules-jsi`, `@expo/dom-webview`) | 58.1.3 | Yes | No (app use) | App files only | `expo-file-system`: FileTimestamp `0A2A.1`, `3B52.1`; DiskSpace `E174.1`, `85F4.1` |
 | `expo-constants` | 58.0.16 | Yes | No | Build config | UserDefaults `CA92.1` |

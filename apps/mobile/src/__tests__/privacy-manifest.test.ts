@@ -13,7 +13,7 @@ const config = appConfig({ config: {} } as never);
 
 /** Direct dependencies reviewed in docs/architecture/sdk-privacy-inventory.md. */
 const REVIEWED_DEPENDENCIES = [
-  '@expo/metro-runtime', '@expo/vector-icons', '@supabase/supabase-js', 'expo', 'expo-constants', 'expo-dev-client',
+  '@expo/metro-runtime', '@expo/vector-icons', '@supabase/supabase-js', 'expo', 'expo-audio', 'expo-constants', 'expo-dev-client',
   'expo-font', 'expo-linking', 'expo-router', 'expo-secure-store', 'expo-status-bar', 'expo-system-ui', 'react',
   'react-dom', 'react-native', 'react-native-safe-area-context', 'react-native-screens', 'react-native-url-polyfill',
 ];
@@ -94,14 +94,18 @@ describe('DC-041 SDK privacy manifest', () => {
     }
   });
 
-  it('requests no microphone or other unnecessary permission', () => {
+  it('requests only the microphone (DC-038) and no other unnecessary permission', () => {
     const plist = (config.ios?.infoPlist ?? {}) as Record<string, unknown>;
     expect(Object.keys(plist).filter((key) => /UsageDescription$/.test(key))).toEqual([]);
     expect(config.android?.permissions ?? []).toEqual([]);
     expect(config.android?.blockedPermissions).toEqual(ANDROID_BLOCKED_PERMISSIONS);
     expect(ANDROID_BLOCKED_PERMISSIONS).not.toContain('android.permission.INTERNET');
-    expect(JSON.stringify(config)).not.toMatch(/RECORD_AUDIO|NSMicrophoneUsageDescription/);
-    // Only the secure-store backup plugin and the router are configured: no plugin adds a permission.
-    expect(config.plugins).toEqual(['expo-router', ['expo-secure-store', { configureAndroidBackup: true }]]);
+    // The microphone comes only from the expo-audio plugin (recording is on screen only, never in the background);
+    // the secure-store backup plugin and the router add no permission.
+    expect(config.plugins).toEqual([
+      'expo-router',
+      ['expo-secure-store', { configureAndroidBackup: true }],
+      ['expo-audio', expect.objectContaining({ recordAudioAndroid: true, enableBackgroundRecording: false, enableBackgroundPlayback: false })],
+    ]);
   });
 });

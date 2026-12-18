@@ -330,7 +330,7 @@ export class NativeIdentity {
     if (state !== 'completed' && state !== 'processing') throw new Error('Your account could not be deleted. Try again later.');
     await this.signOut(state === 'completed'
       ? 'Your account and its data were deleted. You have been signed out on every device.'
-      : 'Your account was deleted and can no longer sign in. Data removal finishes automatically.');
+      : 'Your account was deleted and can no longer be used. Data removal finishes automatically.');
     return state;
   }
 

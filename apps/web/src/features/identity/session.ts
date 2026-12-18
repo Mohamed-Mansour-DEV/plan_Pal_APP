@@ -74,11 +74,15 @@ export class AccountSession {
         throw error;
       }
       connection.answered();
+      // DC-047: one ID per action, so a user's report can be followed into the API and its job.
+      const traceId = globalThis.crypto.randomUUID?.();
+      if (traceId) headers.set('X-Request-Id', traceId);
+      const response = await fetch(path, { ...init, headers, cache: 'no-store', signal: controller.signal, redirect: 'error' });
       if (epoch !== this.#epoch) throw new Error('Account changed.');
       if (response.status === 401) { this.signOut(); throw new Error('Your session has expired. Please sign in again.'); }
       if (!response.ok) {
         const { code, detail } = await errorBody(response);
-        throw new ApiError(response.status === 503 ? 'Sign-in service is unavailable. Try again later.' : 'The request could not be completed.', response.status, code, detail);
+        throw Object.assign(new ApiError(response.status === 503 ? 'Sign-in service is unavailable. Try again later.' : 'The request could not be completed.', response.status, code, detail), { traceId });
       }
       const data: unknown = response.status === 204 ? null : await response.json();
       if (epoch !== this.#epoch) throw new Error('Account changed.');

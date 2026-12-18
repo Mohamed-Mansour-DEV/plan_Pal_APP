@@ -32,7 +32,7 @@ import type { InterpreterProvider } from './provider.js';
 import { resolveDraft, type DraftCore } from './resolve.js';
 import { insertDraft, loadCommandContext } from './store.js';
 import { LIMITS, OwnerThrottle, withBoundedRetry } from '../../security/limits.js';
-import { requireAiConsent, REVOKED_BEFORE_SEND, REVOKED_DURING_REQUEST, type ConsentGate } from '../consent/consent.js';
+import { requireAiConsent, REVOKED_BEFORE_RETRY, REVOKED_BEFORE_SEND, REVOKED_DURING_REQUEST, type ConsentGate } from '../consent/consent.js';
 
 export const INTERPRET_TIMEOUT_MS = 20_000;
 /** At most this many interpretations per owner per rolling minute (per API instance, in memory). */
@@ -89,9 +89,11 @@ export function registerCommands(app: FastifyInstance, database: DatabaseDepende
     try {
       const context = await database.transaction((client) => loadCommandContext(client, owner));
       const now = options.now?.() ?? Date.now();
+      let attempts = 0;
       const outcome = await withBoundedRetry(async (timeoutMs) => {
         // Consent is read right before EVERY provider attempt, a retry after a 503 included.
-        await requireAiConsent(consent, owner, REVOKED_BEFORE_SEND);
+        attempts += 1;
+        await requireAiConsent(consent, owner, attempts === 1 ? REVOKED_BEFORE_SEND : REVOKED_BEFORE_RETRY);
         return options.provider.interpret({
         model: options.model,
         instructions: buildInstructions(), // no date or time: the model copies date words, the server resolves them

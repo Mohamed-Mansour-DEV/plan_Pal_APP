@@ -169,8 +169,21 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           }
         : {}),
     },
-    // Keychain/Keystore items are excluded from Android auto backup.
-    plugins: ['expo-router', ['expo-secure-store', { configureAndroidBackup: true }]],
+    plugins: [
+      'expo-router',
+      // Keychain/Keystore items are excluded from Android auto backup.
+      ['expo-secure-store', { configureAndroidBackup: true }],
+      [
+        'expo-audio',
+        {
+          microphonePermission: 'Plan Pal uses the microphone only while you record a voice command.',
+          recordAudioAndroid: true,
+          // Recording and playback stop when the app leaves the screen (DC-038).
+          enableBackgroundRecording: false,
+          enableBackgroundPlayback: false,
+        },
+      ],
+    ],
     experiments: { typedRoutes: false },
     extra: {
       ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),

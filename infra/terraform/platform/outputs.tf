@@ -32,3 +32,7 @@ output "cache_endpoint" { value = aws_elasticache_replication_group.main.primary
 output "job_queue_url" { value = aws_sqs_queue.jobs.url }
 output "dead_letter_queue_url" { value = aws_sqs_queue.dead.url }
 output "openai_secret_name" { value = aws_secretsmanager_secret.openai.name }
+output "dashboard" { value = aws_cloudwatch_dashboard.main.dashboard_name }
+output "alert_topic" { value = aws_sns_topic.alerts.arn }
+output "worker_service" { value = var.classification_enabled ? aws_ecs_service.worker[0].name : "" }
+output "worker_task_definition" { value = aws_ecs_task_definition.app["worker"].arn }

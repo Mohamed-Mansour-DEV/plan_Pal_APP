@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 
@@ -11,6 +12,7 @@ import { useTheme } from '../src/theme/useTheme';
 /** Pushed screen that reports the running build; returns with native back. */
 export default function SettingsScreen() {
   const theme = useTheme();
+  const router = useRouter();
   const config = Constants.expoConfig;
   const { identity, snapshot } = useIdentity();
   const request = useCallback(
@@ -43,6 +45,7 @@ export default function SettingsScreen() {
         <SectionTitle>Appearance</SectionTitle>
         <BodyText>{`Follows the system setting. Current: ${theme.scheme}.`}</BodyText>
       </Surface>
+      <Button label="Microphone test" kind="secondary" onPress={() => router.push('/voice')} />
       {identity ? <DeleteAccount identity={identity} /> : null}
     </Page>
   );

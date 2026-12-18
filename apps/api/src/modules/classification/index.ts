@@ -25,7 +25,7 @@ export { withConsent, ConsentRequiredError, CLASSIFICATION_CONSENT_MESSAGE, type
  * There is deliberately no default model: the model is a configuration decision.
  * DC-041: every call reads the task owner's AI-sharing consent first; without it nothing is sent.
  */
-export function createAdapterFromEnv(options: { consent: ConsentGate }, env: NodeJS.ProcessEnv = process.env) {
+export function createAdapterFromEnv(options: { consent: ConsentGate }, env: NodeJS.ProcessEnv = process.env, fetchImpl?: typeof fetch) {
   const apiKey = env.OPENAI_API_KEY;
   const model = env.CLASSIFIER_MODEL;
   if (!apiKey) throw new Error("OPENAI_API_KEY is not set");
@@ -36,6 +36,6 @@ export function createAdapterFromEnv(options: { consent: ConsentGate }, env: Nod
     maxOutputTokens: Number(env.CLASSIFIER_MAX_OUTPUT_TOKENS ?? DEFAULT_LIMITS.maxOutputTokens),
     maxTaskChars: DEFAULT_LIMITS.maxTaskChars,
   };
-  const provider = createOpenAIProvider(new OpenAI({ apiKey }));
+  const provider = createOpenAIProvider(new OpenAI({ apiKey, ...(fetchImpl ? { fetch: fetchImpl } : {}) }));
   return withConsent(options.consent, (input) => classifyEvidence(input, { provider, config }));
 }
