@@ -15,7 +15,7 @@ import { DomainError, type Client } from '../domain/http.js';
 import { CODE_ALPHABET, normalizeReferralCode } from './policy.js';
 
 export type AttributionOutcome = 'attributed' | 'held';
-export type FirstPaidOutcome = 'pending' | 'recorded' | 'duplicate' | 'not_first';
+export type FirstPaidOutcome = 'pending' | 'recorded' | 'duplicate' | 'not_first' | 'already_credited';
 export type RefundOutcome = 'reversed' | 'credit_reversed' | 'duplicate' | 'not_referred' | 'unknown';
 export type ReviewOutcome = 'approved' | 'rejected' | 'not_held' | 'not_found';
 export type Standing = Readonly<{ qualified: number; discountPercent: number; pending: number; held: number }>;
