@@ -1,7 +1,7 @@
 {
   "task": "DC-002",
   "kind": "dc001-runner-integration",
-  "startedAt": "2026-12-18T15:02:17.043Z",
+  "startedAt": "2026-12-16T19:29:42.935Z",
   "migrationSha256": "9ec983b37cbb2ee76068c6de6c47cf7fa782b0775cb1056660a4809e0bab3f8e",
   "fixtureSha256": "f0782a536ad4e5dcd1f813259314f0c5df6b460b3253d9986574a977185c0233",
   "checks": [
@@ -165,5 +165,5 @@
   "scratchDatabaseRemoved": true,
   "dc001IntegrationVerified": true,
   "postgresqlVersion": "18.6",
-  "finishedAt": "2026-12-18T15:02:17.726Z"
+  "finishedAt": "2026-12-16T19:29:44.626Z"
 }
