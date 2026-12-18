@@ -1,0 +1,16 @@
+$ npm run test:mobile
+
+> plan-pal@0.0.0 test:mobile
+> npm test --prefix apps/mobile
+
+
+> @plan-pal/mobile@0.1.0 test
+> jest --ci
+
+
+Test Suites: 38 passed, 38 total
+Tests:       3 skipped, 281 passed, 284 total
+Snapshots:   0 total
+Time:        24.98 s, estimated 28 s
+Ran all test suites in 2 projects.
+exit code: 0

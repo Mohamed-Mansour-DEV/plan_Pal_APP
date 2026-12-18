@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
 import { Pressable } from 'react-native';
 
+import { OfflineBanner, SavedNote } from '../../src/components/Offline';
 import { BodyText, Button, EmptyState, MetaText, Notice, Page, SectionTitle, Surface } from '../../src/components/ui';
 import type { Api } from '../../src/features/api/client';
 import { describeError } from '../../src/features/api/errors';
 import type { PlanProposal, ScheduleBlock } from '../../src/features/api/types';
 import { useApi } from '../../src/features/api/useApi';
 import { useLoad } from '../../src/features/api/useLoad';
+import { useConnection } from '../../src/features/offline/connection';
 import { groupByDay, newIdempotencyKey, planWindow, timeRange } from '../../src/features/planner/time';
 import { useTheme } from '../../src/theme/useTheme';
 
@@ -23,6 +25,7 @@ async function loadPlan(api: Api): Promise<PlanData> {
 export default function PlanScreen() {
   const api = useApi();
   const { state, reload } = useLoad(api ? () => loadPlan(api) : null, 'plan');
+  const { online } = useConnection();
   const [proposal, setProposal] = useState<PlanProposal | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -72,7 +75,8 @@ export default function PlanScreen() {
 
   return (
     <Page testID="screen-plan">
-      <Button label="Plan my week" onPress={() => void createPlan()} disabled={busy || !api || proposal !== null} accessibilityHint="Suggests times for your prioritised tasks. Nothing is saved until you apply." />
+      <OfflineBanner>Planning needs a connection. Your schedule loads again when you are connected.</OfflineBanner>
+      <Button label="Plan my week" onPress={() => void createPlan()} disabled={busy || !api || !online || proposal !== null} accessibilityHint="Suggests times for your prioritised tasks. Nothing is saved until you apply." />
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done ? <Notice tone="info">{done}</Notice> : null}
 
@@ -82,6 +86,7 @@ export default function PlanScreen() {
           titles={titles}
           selected={selected}
           busy={busy}
+          online={online}
           onToggle={toggle}
           onApply={() => void apply()}
           onDiscard={() => {
@@ -99,6 +104,7 @@ export default function PlanScreen() {
           <Button label="Try again" kind="secondary" onPress={reload} />
         </>
       ) : null}
+      {state.status === 'ready' ? <SavedNote savedAt={state.savedAt} /> : null}
       {state.status === 'ready' && state.data.blocks.length === 0 ? (
         <EmptyState title="Nothing scheduled" next="Plan your week to place your prioritised tasks." note={null} />
       ) : null}
@@ -121,6 +127,7 @@ function ProposalReview({
   titles,
   selected,
   busy,
+  online,
   onToggle,
   onApply,
   onDiscard,
@@ -129,6 +136,7 @@ function ProposalReview({
   titles: Record<string, string>;
   selected: string[];
   busy: boolean;
+  online: boolean;
   onToggle: (id: string) => void;
   onApply: () => void;
   onDiscard: () => void;
@@ -167,7 +175,7 @@ function ProposalReview({
       {proposal.unplaced.map((item) => (
         <MetaText key={item.task_id}>{`${titles[item.task_id] ?? 'Task'}: ${item.explanation || item.reason}`}</MetaText>
       ))}
-      <Button label="Apply selected" onPress={onApply} disabled={busy || selected.length === 0} />
+      <Button label="Apply selected" onPress={onApply} disabled={busy || !online || selected.length === 0} />
       <Button label="Discard plan" kind="secondary" onPress={onDiscard} disabled={busy} />
     </Surface>
   );

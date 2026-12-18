@@ -6,6 +6,7 @@ import { useShell } from '../../shell/ShellContext';
 import { useIdentity } from '../identity/IdentityContext';
 import { json, useLists, useProfile } from './data';
 import { ApiError } from '../identity/session';
+import { useConnection } from '../offline/connection';
 import { scheduleSearch, type List, type Task } from './model';
 import { TaskEditor } from './TaskEditor';
 
@@ -85,6 +86,7 @@ function ListTools({ list, items }: { list?: List | undefined; items: List[] }) 
 export function TasksPage({ listId, today = false }: { listId?: string | undefined; today?: boolean }) {
   const { session, account } = useIdentity();
   const { openAddTask, notify } = useShell();
+  const { online } = useConnection();
   const cache = useQueryClient();
   const profile = useProfile();
   const lists = useLists();
@@ -145,7 +147,7 @@ export function TasksPage({ listId, today = false }: { listId?: string | undefin
         classification.state === 'manual_required' ? 'Needs clarification' : classification.state.replaceAll('_', ' '),
     ].filter(Boolean).join(' · ');
     return <div className="workspace-item" key={task.id}>
-      <label className="pp-check-hit"><input className="pp-check" type="checkbox" checked={done} disabled={busy}
+      <label className="pp-check-hit"><input className="pp-check" type="checkbox" checked={done} disabled={busy || !online}
         aria-label={(done ? 'Reopen ' : 'Complete ') + task.title} onChange={() => void toggle(task)} /></label>
       <button className="task-row" onClick={() => select(task.id)}>
         <span>{task.title}</span><small>{overdue(task, now) && <strong className="pp-error-text">Overdue · </strong>}{meta}</small>
@@ -153,7 +155,9 @@ export function TasksPage({ listId, today = false }: { listId?: string | undefin
       <Link className="pp-btn pp-btn--ghost" to={'/tasks/' + task.id} aria-label={'Details for ' + task.title}>Details</Link>
     </div>;
   }
-  const failed = tasks.isError || profile.isError || (listId && lists.isError);
+  // A failed refresh does not take away what was already loaded; it is marked as old instead (DC-039).
+  const failed = (tasks.isError && !tasks.data) || (profile.isError && !profile.data) || (listId && lists.isError && !lists.data);
+  const stale = tasks.isError || profile.isError || !online;
   const filtered = search || quadrant || status !== (today ? 'open' : '');
   return <div className="sh-page workspace">
     <div className="sh-page-head"><h1 tabIndex={-1}>{today ? 'Today' : list?.name ?? (listId ? 'List' : 'Tasks')}</h1>
@@ -174,13 +178,15 @@ export function TasksPage({ listId, today = false }: { listId?: string | undefin
       </select></label>
     </div>
     {undo && <p role="status">{undo.status === 'completed' ? 'Completed ' : 'Reopened '}{undo.title}{' '}
-      <button className="pp-btn" disabled={busy} onClick={() => void toggle(undo, true)}>Undo</button></p>}
+      <button className="pp-btn" disabled={busy || !online} onClick={() => void toggle(undo, true)}>Undo</button></p>}
     {failed ? <p role="alert">Could not load tasks. <button className="pp-btn" onClick={() => {
       if (lists.isError) void lists.refetch();
       if (profile.isError) void profile.refetch();
       if (tasks.isError) void tasks.refetch();
     }}>Try again</button></p> : listId && lists.data && !list ? <p role="alert">List unavailable.</p> :
       !summary || !tasks.data || input.trim() !== search ? <LoadingRows /> : <>
+        {stale && <p role="status">Tasks loaded at {new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(tasks.dataUpdatedAt)}. They may be out of date.
+          {online && <> <button className="pp-btn" onClick={() => { void tasks.refetch(); void profile.refetch(); }}>Try again</button></>}</p>}
         <div className="workspace-summary" aria-live="polite">
           <span>{dayLabel(summary.date)} · {zone}</span>
           <strong>{summary.minutes} min planned today</strong>

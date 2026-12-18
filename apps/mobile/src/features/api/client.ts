@@ -90,8 +90,9 @@ export function createApi(request: Requester) {
       };
     },
 
-    async createTask(input: TaskInput): Promise<Task> {
-      return expectTask(await send('POST', '/tasks', input));
+    /** The key makes a retry safe: the same key never adds a second task. */
+    async createTask(input: TaskInput, idempotencyKey: string): Promise<Task> {
+      return expectTask(await send('POST', '/tasks', { ...input, idempotency_key: idempotencyKey }));
     },
 
     async patchTask(id: string, expectedVersion: number, fields: TaskPatchFields): Promise<Task> {

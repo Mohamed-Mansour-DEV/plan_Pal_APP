@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { blockFields, resizeBlock } from './schedule.js';
 import { advanceSchedule } from './availability.js';
 import type { FastifyInstance } from 'fastify';
 import type { DatabaseDependency } from '../../database.js';
-import { checkVersion, invalid, lockProfile, missing, route, type Client } from './http.js';
+import { checkVersion, DomainError, invalid, lockProfile, missing, route, type Client } from './http.js';
 import { afterTaskEdit, refreshDueForOwner, refreshIfDue } from './classification-lifecycle.js';
 import type { AutoClassify } from '../jobs/route.js';
 
@@ -39,6 +40,28 @@ export async function createTask(client: Client, owner: string, data: Fields, cl
   await client.query('INSERT INTO classifications(task_id,owner_id,context_version) VALUES ($1,$2,$3)', [id,owner,profile.context_version]);
   await classify?.(client,owner,id); // DC-045: queued in the same transaction as the task
   return task(client,owner,id);
+}
+
+/**
+ * POST /tasks. DC-039: with an idempotency key, a retry after a lost answer returns the task that
+ * was already created instead of adding a second one. Same storage and rules as applyPlan (DC-017):
+ * the profile lock serializes retries, the record is written in the same transaction as the task,
+ * and one key with different fields is refused.
+ */
+async function createTaskOnce(client: Client, owner: string, { idempotency_key: key, ...data }: Fields, classify?: AutoClassify) {
+  if (key === undefined) return createTask(client,owner,data,classify);
+  await lockProfile(client,owner);
+  const hash = createHash('sha256').update(JSON.stringify(['createTask', ...taskFields.map(field => data[field] ?? null)])).digest('hex');
+  const prior = (await client.query('SELECT payload_hash,result FROM execution_records WHERE owner_id=$1 AND idempotency_key=$2', [owner,key])).rows[0];
+  if (prior) {
+    if (prior.payload_hash !== hash) throw new DomainError(409,'IDEMPOTENCY_KEY_REUSED','Use a new key for a different request.');
+    // The task was added and later deleted (see DELETE /tasks/:id). Adding it again is the person's choice.
+    if (prior.result.id === undefined) throw new DomainError(409,'IDEMPOTENCY_KEY_REUSED','This task was already added and then deleted.');
+    return prior.result;
+  }
+  const created = await createTask(client,owner,data,classify);
+  await client.query('INSERT INTO execution_records(owner_id,idempotency_key,payload_hash,result) VALUES ($1,$2,$3,$4)', [owner,key,hash,created]);
+  return created;
 }
 
 function updateFields(data: Fields, allowed: string[]) {
@@ -82,7 +105,7 @@ function cursor(value: unknown): [string | null, string | null] {
 }
 
 export function registerTasks(app: FastifyInstance, db: DatabaseDependency, classify?: AutoClassify) {
-  route(app,db,'POST','/tasks','createTask',201,(client,owner,req) => createTask(client,owner,req.body as Fields,classify));
+  route(app,db,'POST','/tasks','createTask',201,(client,owner,req) => createTaskOnce(client,owner,req.body as Fields,classify));
   route(app,db,'GET','/tasks','listTasks',200,async (client,owner,req) => {
     const q = req.query as Fields;
     const limit = Number(q.limit ?? 25);
@@ -128,6 +151,8 @@ export function registerTasks(app: FastifyInstance, db: DatabaseDependency, clas
     const removed = await client.query('DELETE FROM schedule_blocks WHERE owner_id=$1 AND task_id=$2',[owner,id]);
     if (removed.rowCount) await advanceSchedule(client,owner);
     await client.query('DELETE FROM tasks WHERE owner_id=$1 AND id=$2',[owner,id]);
+    // DC-039: the stored answer of createTask holds the title and notes. Only the used key stays, until retain_until.
+    await client.query("UPDATE execution_records SET result='{}' WHERE owner_id=$1 AND result->>'id'=$2",[owner,id]);
   });
   route(app,db,'GET','/lists','listLists',200,async (client,owner) => {
     await lockProfile(client,owner);

@@ -68,6 +68,9 @@ test('task field boundaries, nullability, UTC instants and version requirements'
   valid('TaskCreate', { title: 'a' }); valid('TaskCreate', { title: 'a'.repeat(120), notes: 'n'.repeat(2000), duration_minutes: 15 });
   for (const body of [{ title: '' }, { title: '   ' }, { title: ' leading' }, { title: 'trailing ' }, { title: 'a'.repeat(121) }, { title: 'a', duration_minutes: 14 }, { title: 'a', duration_minutes: 481 }, { title: 'a', duration_minutes: 15.5 }, { title: 'a', notes: null }, { title: 'a', due_at: '2026-11-03T09:00:00+03:00' }, { title: 'a', due_at: '2026-02-30T09:00:00Z' }, { title: 'a', consequence: 'x'.repeat(501) }]) invalid('TaskCreate', body);
   valid('TaskCreate', { title: 'a', duration_minutes: null, due_at: null, consequence: null });
+  // DC-039: the retry key belongs to POST /tasks only, stays optional, and is never part of a command payload.
+  valid('TaskCreateRequest', { title: 'a' }); valid('TaskCreateRequest', { title: 'a', idempotency_key: 'draft-1' });
+  invalid('TaskCreateRequest', { title: 'a', idempotency_key: 'has spaces' }); invalid('TaskCreate', { title: 'a', idempotency_key: 'draft-1' });
   invalid('TaskPatch', { title: 'a' }); invalid('TaskPatch', { expected_version: 0, title: 'a' }); invalid('TaskPatch', { expected_version: 1 });
   invalid('TaskQuery', { limit: 51 }); invalid('TaskQuery', { cursor: '' });
   invalid('CommandInterpret', { text: 'x'.repeat(2001) });
@@ -139,6 +142,7 @@ test('bounded jobs expose only terminal results/errors with matching kind', () =
 test('execution keys and payload hash constraints exclude malformed replay records', () => {
   const record = { owner_id: ids.owner, idempotency_key: 'apply-1', payload_hash: 'a'.repeat(64), result: { proposal_id: ids.plan, blocks: [block], schedule_version: 2 }, created_at: '2026-11-02T08:00:00Z' };
   valid('ExecutionRecord', record);
+  valid('ExecutionRecord', { ...record, result: responseExamples.Task });
   invalid('ExecutionRecord', { ...record, payload_hash: 'bad' });
   invalid('ExecutionRecord', { ...record, idempotency_key: '' });
 });
