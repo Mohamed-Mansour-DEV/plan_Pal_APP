@@ -15,6 +15,7 @@ import type { AdapterResult, ClassifyInput } from '../classification/types.js';
 import { classifyTask } from '../classification/policy-service.js';
 import { createClassificationPorts, saveClassification } from '../domain/classifications.js';
 import { normalizeDates, validator, type Client } from '../domain/http.js';
+import type { UsageGovernor } from '../usage/governor.js';
 import { refusalFor } from './admission.js';
 import type { ClassificationJobsConfig } from './config.js';
 import {
@@ -29,7 +30,18 @@ export type WorkerDeps = {
   leaseMs?: number;
   now?: () => Date;
   random?: () => number;
+  /**
+   * DC-048: shared quotas, metering and provider protection. Checked right before every provider call.
+   * Over the owner's quota the job is cancelled (the task keeps manual priority); while the system is
+   * over capacity or protection is on, the job is queued again with the normal bounded back-off.
+   */
+  usage?: UsageGovernor;
+  /** Model id recorded with the usage (a label, never content). */
+  model?: string;
 };
+
+/** Upper-bound token estimates for one classification call (assumption: the provider's usage is not exposed by the adapter). */
+export const CLASSIFICATION_TOKEN_ESTIMATE = { input: 3_000, output: 1_500 } as const;
 
 export type JobOutcome = 'succeeded' | 'failed' | 'retry' | 'cancelled' | 'superseded';
 
@@ -104,7 +116,15 @@ async function execute(deps: WorkerDeps, lease: Lease): Promise<JobOutcome> {
           await holdLease(client, lease);
           if (await refusalFor(client, lease.owner_id, deps.config)) throw new NotAllowed();
         });
-        const result = await deps.extractEvidence(input);
+        const reserved = deps.usage ? await deps.usage.reserve({
+          owner: lease.owner_id, feature: 'classification', model: deps.model ?? 'unknown',
+          inputTokens: CLASSIFICATION_TOKEN_ESTIMATE.input, outputTokens: CLASSIFICATION_TOKEN_ESTIMATE.output,
+        }) : null;
+        if (reserved && !reserved.ok) throw reserved.refusal.scope === 'owner' ? new NotAllowed() : new Retry();
+        // Every reserved call is settled exactly once, whether the provider answers or throws (the estimate stays visible).
+        let result: AdapterResult;
+        try { result = await deps.extractEvidence(input); }
+        finally { if (reserved?.ok) await deps.usage!.settle(reserved.ticket, null); }
         if (!('evidence' in result) && result.error.retryable && lease.attempt < lease.max_attempts) throw new Retry();
         return result;
       },

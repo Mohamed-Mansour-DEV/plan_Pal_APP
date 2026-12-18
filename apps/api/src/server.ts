@@ -16,6 +16,7 @@ import { commandsConfig } from './modules/commands/config.js';
 import { createOpenAIInterpreter } from './modules/commands/provider.js';
 import { readOwnerLimits } from './security/limits.js';
 import { stdoutAccessLog } from './security/access-log.js';
+import { readUsageLimits, UsageGovernor } from './modules/usage/governor.js';
 
 async function main() {
   configureLogging({ service: 'api' });
@@ -31,6 +32,7 @@ async function main() {
   const accessLog = (process.env.API_ACCESS_LOG ?? '').trim().toLowerCase();
   if (!['', 'on', 'off'].includes(accessLog)) throw new ConfigurationError(['API_ACCESS_LOG']);
   const database = new PostgresDatabase(config.databaseUrl, readDatabasePoolConfig(process.env));
+  const usage = new UsageGovernor(database, readUsageLimits(process.env)); // DC-048: quotas shared through PostgreSQL by every replica
   const app = createApp({ database,
     trustedProxies: readTrustedProxies(process.env),
     ...(accessLog === 'off' ? {} : { accessLog: stdoutAccessLog }), // DC-029: allow-listed fields only
@@ -44,13 +46,13 @@ async function main() {
     allowedOrigins: readAllowedOrigins(process.env.ALLOWED_ORIGINS),
     ...(voice ? { transcription: {
       provider: createOpenAITranscriber(new OpenAI({ apiKey: voice.apiKey, maxRetries: 0, fetch: observedFetch('transcription') })),
-      model: voice.model, allowedOwners: voice.allowedOwners, limits: limits.transcription,
+      model: voice.model, allowedOwners: voice.allowedOwners, limits: limits.transcription, usage,
     } } : {}),
     ...(classification ? { classification } : {}),
     ...(commands ? { commands: {
       provider: createOpenAIInterpreter(new OpenAI({ apiKey: commands.apiKey, maxRetries: 0, fetch: observedFetch('commands') })),
       model: commands.model, allowedOwners: commands.allowedOwners,
-      perMinute: limits.commands.perMinute, perDay: limits.commands.perDay,
+      perMinute: limits.commands.perMinute, perDay: limits.commands.perDay, usage,
     } } : {}),
   });
   const stop = () => { void app.close().catch(() => { process.exitCode = 1; }); };
