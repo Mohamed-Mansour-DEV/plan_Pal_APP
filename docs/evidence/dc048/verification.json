@@ -1,0 +1,200 @@
+{
+  "task": "DC-048",
+  "date": "2026-12-18",
+  "branch": "arda-dc-048",
+  "base": "55d017ed742b6315dcbc342e5faa6cf958605617",
+  "tested": "1785b64fef2d82da837582a428434ee8eeaa8f5e",
+  "runtime": {
+    "node": "v24.21.0",
+    "npm": "11.19.0",
+    "os": "Windows 11 (x64)",
+    "database": "PostgreSQL 18.6 (throwaway Docker container, bound to 127.0.0.1 only, removed afterwards)"
+  },
+  "changed": [
+    ".env.example",
+    ".github/workflows/ci.yml",
+    "apps/api/src/data/owner-migration.ts",
+    "apps/api/src/jobs/classification-worker.ts",
+    "apps/api/src/modules/commands/provider.ts",
+    "apps/api/src/modules/commands/route.ts",
+    "apps/api/src/modules/jobs/worker.ts",
+    "apps/api/src/modules/transcription/route.ts",
+    "apps/api/src/modules/usage/governor.ts",
+    "apps/api/src/modules/usage/pricing.ts",
+    "apps/api/src/modules/usage/report.ts",
+    "apps/api/src/server.ts",
+    "db/migrations/008_dc048_usage_quotas.sql",
+    "infra/observability/alarms.json",
+    "package.json",
+    "scripts/contracts/test-db.mjs",
+    "scripts/cost/cost-model.mjs",
+    "scripts/cost/measure-overhead.mjs",
+    "scripts/ops/usage-report.mjs",
+    "tests/deletion-db/schema-classification.test.mjs",
+    "tests/usage-db/cost-model.test.mjs",
+    "tests/usage-db/helpers.mjs",
+    "tests/usage-db/quota.test.mjs",
+    "tests/usage-db/routes.test.mjs",
+    "vitest.usage-db.config.ts"
+  ],
+  "commands": [
+    {
+      "command": "npm run lint",
+      "result": "ESLint: No issues found"
+    },
+    {
+      "command": "npm run typecheck",
+      "result": "0 errors (api, web, contracts, tests)"
+    },
+    {
+      "command": "npm run build",
+      "result": "built"
+    },
+    {
+      "command": "npm run security:scan",
+      "result": "1071 files, 0 findings"
+    },
+    {
+      "command": "npm test",
+      "result": "48 files passed, 1 skipped; 820 tests passed, 3 skipped",
+      "tests": 820
+    },
+    {
+      "command": "npm run db:migrate && npm run db:seed; npm run test:integration",
+      "result": "13 files; 319 tests passed (first run before migrate/seed: 1 failure, baseline-migration check, expected on an unmigrated database)",
+      "tests": 319
+    },
+    {
+      "command": "npm run test:identity:db",
+      "result": "35 passed",
+      "tests": 35
+    },
+    {
+      "command": "npm run test:profile:db",
+      "result": "13 passed",
+      "tests": 13
+    },
+    {
+      "command": "npm run test:tasks:db",
+      "result": "8 passed",
+      "tests": 8
+    },
+    {
+      "command": "npm run test:availability:db",
+      "result": "6 passed",
+      "tests": 6
+    },
+    {
+      "command": "npm run test:planner:db",
+      "result": "7 passed",
+      "tests": 7
+    },
+    {
+      "command": "npm run test:apply:db",
+      "result": "21 passed",
+      "tests": 21
+    },
+    {
+      "command": "npm run test:commands:db",
+      "result": "17 passed",
+      "tests": 17
+    },
+    {
+      "command": "npm run test:planner-race:db",
+      "result": "40 passed",
+      "tests": 40
+    },
+    {
+      "command": "npm run test:deletion:db",
+      "result": "2 files, 19 passed (includes schema classification of the new tables)",
+      "tests": 19
+    },
+    {
+      "command": "npm run test:schedule:db",
+      "result": "7 passed",
+      "tests": 7
+    },
+    {
+      "command": "npm run test:classification:db",
+      "result": "23 passed",
+      "tests": 23
+    },
+    {
+      "command": "npm run test:security:db",
+      "result": "5 passed",
+      "tests": 5
+    },
+    {
+      "command": "npm run test:consent:db",
+      "result": "9 passed",
+      "tests": 9
+    },
+    {
+      "command": "npm run test:jobs:db",
+      "result": "31 passed",
+      "tests": 31
+    },
+    {
+      "command": "npm run test:scale:db",
+      "result": "3 files, 24 passed (includes the owner move rehearsal with the new tables)",
+      "tests": 24
+    },
+    {
+      "command": "npm run test:usage:db",
+      "result": "3 files, 31 passed (run after the final code change)",
+      "tests": 31
+    },
+    {
+      "command": "npm run test:contracts:db",
+      "result": "39 checks passed (lists migration 008)",
+      "tests": 39
+    },
+    {
+      "command": "npm run test:contracts",
+      "result": "50 passed",
+      "tests": 50
+    },
+    {
+      "command": "npm run cost:model",
+      "result": "exit 0; wrote docs/evidence/dc048/cost-model.md"
+    },
+    {
+      "command": "npm run measure:dc048",
+      "result": "exit 0; wrote docs/evidence/dc048/overhead-measurement.json"
+    },
+    {
+      "command": "npm run usage:report; npm run usage:alerts",
+      "result": "exit 0 on the empty seeded database; no alert"
+    }
+  ],
+  "acceptance": {
+    "concurrentReplicasHonorOneQuota": "tests/usage-db/quota.test.mjs: two pools, 40 racing reservations against a limit of 5, exactly 5 succeed; also tokens, audio seconds and the global budget; routes.test.mjs repeats it through HTTP (4 of 24 succeed, provider saw 4)",
+    "billableUnitsTraceableWithoutRawContent": "usage_events columns are labels and numbers only (CHECK-constrained); tests assert owner, unit, quantity, basis, provider, model, price version, cost; no command text found in any usage table",
+    "providerSpikeTriggersProtection": "quota.test.mjs: call spike and cost spike trip protection, one alert line, refusals never reach the provider; cool-down expiry waited for 2 s in a real test; window rollover simulated by deleting the bucket row",
+    "costModelScenarios": "tests/usage-db/cost-model.test.mjs and docs/evidence/dc048/cost-model.md: 100k, 1m and 10m accounts at 2%, 5% and 10% paid; all inputs ASSUMED",
+    "noCrossUserCaching": "routes.test.mjs: identical text from two owners is separate provider calls and drafts; static guard over the AI modules",
+    "erasure": "quota.test.mjs: real AccountErasure.resumePending removes the owner's usage_events and usage_quota_owner rows; schema-classification test classifies all four new tables"
+  },
+  "measured": {
+    "file": "overhead-measurement.json",
+    "scope": "database overhead of reserve and settle on a local container; not production, not provider time, not prices"
+  },
+  "assumed": [
+    "all prices (pricing.ts, version assumed-2026-12-01)",
+    "usage per account and paid share (scripts/cost/cost-model.mjs)",
+    "default quotas, spike thresholds and spend threshold (governor.ts)"
+  ],
+  "notRun": [
+    "npm run test:e2e (no web code changed)",
+    "mobile checks (no mobile code touched)",
+    "any live provider call or funded run",
+    "real alert delivery"
+  ],
+  "ownerBlocked": [
+    "real provider prices and currency",
+    "approved paid quotas (DC-065)",
+    "alarm delivery target and scheduling of npm run usage:alerts",
+    "funded live run",
+    "public publication"
+  ]
+}
