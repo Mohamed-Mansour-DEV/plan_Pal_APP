@@ -18,6 +18,7 @@ import { every, samplePool } from '../observability/gauges.js';
 import { configureLogging, installCrashReporter, logError } from '../observability/log.js';
 import { observedFetch } from '../observability/provider.js';
 import { purge, runNext } from '../modules/jobs/worker.js';
+import { readUsageLimits, UsageGovernor } from '../modules/usage/governor.js';
 
 async function main() {
   configureLogging({ service: 'worker' });
@@ -31,6 +32,7 @@ async function main() {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 4) throw new ConfigurationError(['CLASSIFICATION_WORKER_CONCURRENCY']);
 
   const database = new PostgresDatabase(url);
+  const usage = new UsageGovernor(database, readUsageLimits(process.env)); // DC-048: the same shared quotas as the API
   const extractEvidence = createAdapterFromEnv({ consent: databaseConsentGate(database) }, process.env, observedFetch('classification')); // DC-041: consent is read before every provider call
   const leaseMs = Number(process.env.CLASSIFIER_TIMEOUT_MS ?? DEFAULT_LIMITS.timeoutMs) + 40_000;
   const stopping = new AbortController();
@@ -42,7 +44,7 @@ async function main() {
   const slot = async () => {
     while (!stopping.signal.aborted) {
       try {
-        const outcome = await runNext({ database, config, extractEvidence, leaseMs });
+        const outcome = await runNext({ database, config, extractEvidence, leaseMs, usage, model: process.env.CLASSIFIER_MODEL ?? 'unknown' });
         if (outcome === null) await pause(1_000);
       } catch (error) {
         logError('queue_unavailable', error);

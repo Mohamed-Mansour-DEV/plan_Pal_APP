@@ -33,6 +33,8 @@ const MAP = {
   execution_records: { kind: 'erase', userColumns: ['owner_id'] },
   consents: { kind: 'erase', userColumns: ['owner_id'] },
   jobs: { kind: 'erase', userColumns: ['owner_id'] },
+  usage_events: { kind: 'erase', userColumns: ['owner_id'] }, // DC-048: metering rows, numbers and labels only
+  usage_quota_owner: { kind: 'erase', userColumns: ['owner_id'] }, // DC-048: the owner's quota counters
   account_deletion_receipts: {
     kind: 'retain', userColumns: ['owner_id'], why: 'The receipt proves the request. owner_id is set to NULL on completion.',
     columns: ['channel', 'completed_at', 'idempotency_key', 'owner_id', 'receipt_id', 'requested_at', 'state', 'updated_at'],
@@ -46,6 +48,8 @@ const MAP = {
     columns: ['detail', 'event', 'id', 'receipt_id', 'recorded_at'],
   },
   deletion_verification_tokens: { kind: 'exempt', userColumns: [], why: 'SHA-256 of single-use links, bound to a receipt; no person column. Expired links are deleted by the job.' },
+  usage_quota_global: { kind: 'exempt', userColumns: [], why: 'DC-048: system-wide counters keyed by unit and time window; no owner column.' },
+  provider_protection: { kind: 'exempt', userColumns: [], why: 'DC-048: one row, the system-wide provider protection switch; no owner column.' },
   app_metadata: { kind: 'exempt', userColumns: [], why: 'Application settings.' },
   schema_migrations: { kind: 'exempt', userColumns: [], why: 'Migration ledger.' },
   task_contract_rows: { kind: 'exempt', userColumns: ['owner_id'], why: 'View over tasks; its rows go with tasks.' },
