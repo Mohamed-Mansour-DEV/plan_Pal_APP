@@ -18,10 +18,11 @@ const profiles = {
 };
 if (!profiles[profile]) throw new Error(`Unknown LOAD_PROFILE: ${profile}`);
 const baseUrl = __ENV.BASE_URL || 'http://127.0.0.1:3001';
-const parsedBase = /^(https?):\/\/(\[[^\]]+\]|[^/:?#]+)(?::\d+)?(?:[/?#]|$)/i.exec(baseUrl);
+const parsedBase = /^(https?):\/\/(\[[^\]]+\]|[^/:?#]+)(:\d+)?(?:[/?#]|$)/i.exec(baseUrl);
 const protocol = parsedBase?.[1]?.toLowerCase();
 const authority = parsedBase?.[2] || '';
-const baseOrigin = parsedBase ? `${protocol}://${authority}` : '';
+const port = parsedBase?.[3] || '';
+const baseOrigin = parsedBase ? `${protocol}://${authority}${port}` : '';
 const hostname = authority.replace(/^\[|\]$/g, '').toLowerCase();
 
 const counter = (name) => new Counter(name);
