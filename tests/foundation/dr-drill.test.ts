@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -52,8 +53,8 @@ describe('summary of a drill', () => {
 });
 
 /** A scripted database: answers by what the SQL asks for. */
-function database(answers: { schema?: boolean; resurrected?: number; trigger?: number; orphans?: number; migrations?: number; tombstones?: string[] }): Queryable {
-  const value = { schema: true, resurrected: 0, trigger: 1, orphans: 0, migrations: countMigrationFiles(), tombstones: [DIGEST], ...answers };
+function database(answers: { schema?: boolean; resurrected?: number; trigger?: number; orphans?: number; migrations?: number; tombstones?: string[]; profiles?: number }): Queryable {
+  const value = { schema: true, resurrected: 0, trigger: 1, orphans: 0, migrations: countMigrationFiles(), tombstones: [DIGEST], profiles: 5, ...answers };
   return {
     async query(text: string) {
       if (text.includes('to_regprocedure')) return { rows: [{ ok: value.schema }] };
@@ -62,6 +63,7 @@ function database(answers: { schema?: boolean; resurrected?: number; trigger?: n
       if (text.includes('dc040_owner_digest(owner_id)')) return { rows: [{ n: value.resurrected }] };
       if (text.includes('pg_trigger')) return { rows: [{ n: value.trigger }] };
       if (text.includes('LEFT JOIN')) return { rows: [{ blocks: value.orphans, tasks: 0 }] };
+      if (text.includes('FROM user_profiles')) return { rows: [{ n: value.profiles }] };
       if (text.includes('schema_migrations')) return { rows: [{ n: value.migrations }] };
       if (text.includes('owner_digest FROM')) return { rows: value.tombstones.map(owner_digest => ({ owner_digest })) };
       throw new Error(`unexpected query: ${text.slice(0, 40)}`);
@@ -79,6 +81,11 @@ describe('restore verification', () => {
   });
   it('refuses a database whose erasure log is missing entries', async () => {
     expect(failures(await verifyRestore(database({ tombstones: [] }), { logDigests: [DIGEST] }))).toEqual(['every entry of the erasure log is in this database']);
+  });
+  it('refuses a database with fewer profiles than expected, and ignores the count when none is asked for', async () => {
+    expect(failures(await verifyRestore(database({ profiles: 0 }), { minProfiles: 1 }))).toEqual(['the database holds at least the expected number of profiles']);
+    expect(failures(await verifyRestore(database({ profiles: 5 }), { minProfiles: 5 }))).toEqual([]);
+    expect(failures(await verifyRestore(database({ profiles: 0 })))).toEqual([]);
   });
   it('stops at a database that predates the erasure schema', async () => {
     const checks = await verifyRestore(database({ schema: false }));
@@ -103,12 +110,25 @@ describe('restore verification', () => {
     writeFileSync(bad, JSON.stringify({ format: 'other', entries: [] }));
     expect(() => readLogDigests(bad)).toThrow();
   });
+  it.each([[[]], [['--min-profiles', '3']], [['--log']], [['--log', 'a.json', '--log', 'b.json']], [['--log', 'a.json', '--min-profiles', 'x']]])(
+    'the command refuses to run without a usable erasure log: %j',
+    args => {
+      const run = spawnSync(process.execPath, [path.join(root, 'scripts/ops/dr-verify.mjs'), ...args], { encoding: 'utf8', env: { PATH: process.env.PATH ?? '' } });
+      expect(run.status).toBe(1);
+      expect(run.stderr).toContain('The erasure log is required');
+    },
+  );
   it('counts the repository migrations', () => {
     expect(countMigrationFiles()).toBe(readdirSync(path.join(root, 'db/migrations')).filter(name => name.endsWith('.sql')).length);
   });
 });
 
 describe('runbook against the repository', () => {
+  it('says the erasure log is mandatory for dr:verify', () => {
+    expect(runbook).toContain('dr:verify -- --log erasure-log.json');
+    expect(runbook).not.toMatch(/npm run dr:verify`\s*(\(|\.|$)/m);
+    expect(runbook).toContain('The log is mandatory');
+  });
   it('states the ticket objectives', () => {
     expect(runbook).toContain('RPO ≤ 15 minutes');
     expect(runbook).toContain('RTO ≤ 60 minutes');
