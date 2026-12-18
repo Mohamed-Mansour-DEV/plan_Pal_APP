@@ -1,0 +1,284 @@
+{
+  "task": "DC-051",
+  "scope": "Mobile/backend version compatibility",
+  "checkedAt": "2026-12-18T09:47:12.251Z",
+  "sourceCommit": "9554378 (code); evidence commit follows",
+  "baseCommit": "55d017ed742b6315dcbc342e5faa6cf958605617",
+  "branch": "arda-dc-051",
+  "runtime": {
+    "node": "v24.21.0",
+    "platform": "win32",
+    "database": "postgres:18.6-alpine3.24 in a throwaway local container, 127.0.0.1:54329 only, local-only password; container removed afterwards"
+  },
+  "commands": [
+    {
+      "command": "npm ci --no-fund --no-audit",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "261 packages"
+    },
+    {
+      "command": "npm run mobile:install",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "apps/mobile lockfile install"
+    },
+    {
+      "command": "npm run lint",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "ESLint: No issues found"
+    },
+    {
+      "command": "npm run typecheck",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "api, web, contracts, domain and tests projects"
+    },
+    {
+      "command": "npm run build",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "77 schemas and 35 HTTP operations generated; docs unchanged"
+    },
+    {
+      "command": "npm test",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "49 files passed, 1 skipped; 839 tests passed, 3 skipped (includes tests/foundation/client-compat.test.ts: 19 tests)"
+    },
+    {
+      "command": "npm run test:integration",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "13 files, 319 tests passed",
+      "note": "first run failed one test that needs db:seed; after npm run db:migrate and npm run db:seed (as CI does) it passed"
+    },
+    {
+      "command": "npm run test:startup",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "2 tests passed"
+    },
+    {
+      "command": "npm run contracts:check",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "77 schemas and 35 HTTP operations; generated files unchanged"
+    },
+    {
+      "command": "npm run test:contracts",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "50 tests passed"
+    },
+    {
+      "command": "npm run security:scan",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "1071 files, 0 findings"
+    },
+    {
+      "command": "npm run compat:check",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "35 operations, 16 read profiles, 7 migrations frozen, 0 added; passed"
+    },
+    {
+      "command": "npm run test:compat",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "16 tests passed (positive and negative cases)"
+    },
+    {
+      "command": "npm run test:compat:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "7 tests passed on real PostgreSQL (replay of 23 requests, expand, block, flag, hazard, contract-fails)"
+    },
+    {
+      "command": "npm run test:profile:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "13 tests"
+    },
+    {
+      "command": "npm run test:tasks:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "8 tests"
+    },
+    {
+      "command": "npm run test:classification:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "23 tests"
+    },
+    {
+      "command": "npm run test:jobs:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "31 tests"
+    },
+    {
+      "command": "npm run test:availability:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "6 tests"
+    },
+    {
+      "command": "npm run test:schedule:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "7 tests"
+    },
+    {
+      "command": "npm run test:planner:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "7 tests"
+    },
+    {
+      "command": "npm run test:apply:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "21 tests"
+    },
+    {
+      "command": "npm run test:commands:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "17 tests"
+    },
+    {
+      "command": "npm run test:planner-race:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "40 tests"
+    },
+    {
+      "command": "npm run test:deletion:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "19 tests"
+    },
+    {
+      "command": "npm run test:identity:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "35 tests"
+    },
+    {
+      "command": "npm run test:security:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "5 tests"
+    },
+    {
+      "command": "npm run test:consent:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "9 tests"
+    },
+    {
+      "command": "npm run test:scale:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "24 tests"
+    },
+    {
+      "command": "npm run test:contracts:db",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "39 checks passed",
+      "note": "rewrote docs/evidence/dc002/database.json; restored to the committed state"
+    },
+    {
+      "command": "npm run typecheck:mobile",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "tsc --noEmit"
+    },
+    {
+      "command": "npm run test:mobile",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "jest iOS and Android presets: 44 suites passed; 333 tests passed, 3 skipped; node --test scripts: 21 passed (includes 8 ota-guard tests)"
+    },
+    {
+      "command": "npm run deps:check --prefix apps/mobile",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "expo install --check: Dependencies are up to date (pins unchanged)"
+    },
+    {
+      "command": "npm run export:mobile",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "expo export for ios and android"
+    },
+    {
+      "command": "npm run verify:mobile:native",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "status": "passed",
+      "result": "native verification passed"
+    },
+    {
+      "command": "node apps/mobile/scripts/ota-guard.mjs --base 55d017e",
+      "expectedExitCode": 1,
+      "exitCode": 1,
+      "status": "passed",
+      "result": "refuses this change as OTA: app.config.ts and policy-relevant files changed (expected: the change needs a store build)"
+    }
+  ],
+  "notRun": [
+    {
+      "command": "npm run test:e2e",
+      "reason": "no web code changed"
+    },
+    {
+      "command": "terraform validate / terraform test",
+      "reason": "provider download failed in the verification container; CI infra-check.yml runs them"
+    },
+    {
+      "command": "real EAS build, OTA update, store submission, physical device",
+      "reason": "owner-blocked; nothing in this ticket claims them"
+    }
+  ],
+  "logs": "docs/evidence/dc051/logs"
+}
