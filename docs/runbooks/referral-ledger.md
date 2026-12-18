@@ -18,7 +18,7 @@ Referrer discount after n qualified friends: `min(30, 10 + 2*(n-1))` percent (n=
 - Self referral and attaching a code after the friend already paid are refused.
 - A credit is keyed by the friend's erasure digest: one grant and at most one reversal per friend. Replays return `duplicate`.
 - Holds: more than 10 attributions on one code in 24 h (`burst`), or two users who used each other's codes (`reciprocal`). A held attribution never vests until an operator approves it.
-- Erasure: a friend who erases their account does not remove the referrer's earned credit (the ledger is keyed by digest); an erased referrer loses their rows with the account.
+- Erasure: a friend who erases their account does not remove the referrer's earned credit (the ledger is keyed by digest); an erased referrer loses their rows with the account. A refund that arrives after the friend erased still reverses the credit: the credit event keeps a SHA-256 of the store subscription reference (not the reference itself).
 
 ## Operator commands (psql on the production database)
 
