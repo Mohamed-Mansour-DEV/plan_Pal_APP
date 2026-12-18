@@ -27,3 +27,7 @@
 @media (pointer: coarse) { .brand { min-height: 44px; } }
 /* Sign-in screens centre the logo above the card, as on the AUTH boards. */
 .identity-page .brand { margin-inline: auto; }
+/* DC-040 deletion receipt: existing tokens only. */
+.deletion-receipt { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 16px 0; }
+.deletion-receipt dt { color: var(--pp-text-secondary); }
+.deletion-receipt dd { margin: 0; overflow-wrap: anywhere; }

@@ -60,6 +60,8 @@ jobs:
         run: npm run test:tasks:db
       - name: Verify DC-011 classification lifecycle, history and concurrency
         run: npm run test:classification:db
+      - name: Verify DC-045 job queue, worker faults and fairness
+        run: npm run test:jobs:db
       - name: Run the DC-011 classification refresh job once
         run: npm run jobs:classification:refresh
       - name: Verify DC-014 availability overlap, ownership, block safety and DC-010 integration
@@ -74,10 +76,18 @@ jobs:
         run: npm run test:commands:db
       - name: Verify DC-026 planner invariants and races on isolated PostgreSQL
         run: npm run test:planner-race:db
+      - name: Verify DC-040 account erasure, tombstones and restore replay
+        run: npm run test:deletion:db
       - name: Verify DC-003 owner boundaries on isolated PostgreSQL
         run: npm run test:identity:db
       - name: Verify DC-029 privacy, provider limits and access hardening on isolated PostgreSQL
         run: npm run test:security:db
+      - name: Verify DC-041 AI-sharing consent endpoints and server enforcement on isolated PostgreSQL
+        run: npm run test:consent:db
+      - name: Verify DC-046 query plans, retention and owner move rehearsal on scratch databases
+        run: npm run test:scale:db
+      - name: Run the DC-046 data retention job once
+        run: npm run jobs:retention
       - name: Verify DC-002 migrations and invariants on an isolated database
         run: npm run test:contracts:db
       - name: Install the pinned Playwright Chromium build
@@ -148,13 +158,22 @@ jobs:
           set -o pipefail
           export JAVA_HOME="$JAVA_HOME_17_X64"
           # arm64 only: it covers current Android phones and avoids compiling native code four times.
-          if ! ./gradlew assembleDebug assembleRelease --no-daemon \
+          # A download from Maven or the Gradle plugin portal sometimes fails on the runner (for example
+          # "Plugin [id: 'org.gradle.toolchains.foojay-resolver-convention'] was not found"). Only such
+          # network failures are tried again, at most 3 times in all. A compile or test error fails at once.
+          attempt=1
+          until ./gradlew assembleDebug assembleRelease --no-daemon \
             -PreactNativeArchitectures=arm64-v8a \
-            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" 2>&1 | tee gradle.log; then
-            echo "===== Why the build failed ====="
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" 2>&1 | tee gradle.log; do
+            echo "===== Why the build failed (attempt ${attempt}) ====="
             grep -A30 "What went wrong" gradle.log | head -80 || true
-            exit 1
-          fi
+            if [ "$attempt" -ge 3 ] || ! grep -qE "could not resolve plugin artifact|Could not resolve |Could not GET |Could not HEAD |Read timed out|Connection reset|Connection timed out|Remote host terminated" gradle.log; then
+              exit 1
+            fi
+            attempt=$((attempt + 1))
+            echo "Network failure while fetching build inputs. Trying again (attempt ${attempt} of 3) in 20 seconds."
+            sleep 20
+          done
       - name: Publish the APKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

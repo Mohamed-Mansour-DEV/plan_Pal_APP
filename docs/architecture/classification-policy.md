@@ -113,7 +113,7 @@ The row always satisfies the migration's own checks: `quadrant_boolean_invariant
 
 **Interim availability adapter.** Until DC-014 merges, `readAvailabilitySnapshot` reads the existing `availability` table directly. It is read-only and returns the agreed shape, with `version = user_profiles.schedule_version`. Once DC-014 lands, it should be swapped for DC-014's module.
 
-**No HTTP route in DC-010.** Classification costs an AI call. The Free tier must never trigger one, and entitlement and consent gating isn't built yet. `classifyTask` is therefore a service for the classification job path, not a public endpoint.
+**No HTTP route in DC-010.** Classification costs an AI call. The Free tier must never trigger one, and entitlement and consent gating isn't built yet. `classifyTask` is therefore a service for the classification job path, not a public endpoint. Since DC-041 the provider adapter (`createAdapterFromEnv`) checks the task owner's AI-sharing consent before every call ([ai-consent.md](ai-consent.md)).
 
 ## Shared decisions
 

@@ -1,0 +1,143 @@
+import { randomBytes } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+// DC-040 review point 3. Erasure finds owned rows by the `owner_id` column. A table
+// that keys a person any other way (user_id, created_by, a member list, a push
+// token) would be skipped without an error. This test reads the migrated schema and
+// fails unless EVERY table is classified here, and every column that can name a
+// person is declared. Adding a table or such a column breaks this test on purpose:
+// decide erase, retain or exempt, and write the reason.
+//
+//   erase  : rows are deleted by the erasure transaction. Must be keyed by owner_id and
+//            must reach user_profiles through foreign keys, so a late write after erasure fails.
+//   retain : rows survive erasure. Only anonymous or pseudonymous data; `columns` is the full
+//            column list so a new column forces a review.
+//   exempt : holds no person-linked data (system tables, derived views, one-time links that
+//            belong to a retained receipt).
+const MAP = {
+  user_profiles: { kind: 'erase', userColumns: ['owner_id'] },
+  profile_goals: { kind: 'erase', userColumns: ['owner_id'] },
+  profile_responsibilities: { kind: 'erase', userColumns: ['owner_id'] },
+  task_lists: { kind: 'erase', userColumns: ['owner_id'] },
+  tasks: { kind: 'erase', userColumns: ['owner_id'] },
+  classifications: { kind: 'erase', userColumns: ['owner_id'] },
+  classification_history: { kind: 'erase', userColumns: ['owner_id'] },
+  classification_history_archive: { kind: 'erase', userColumns: ['owner_id'] }, // DC-046: cold copy of classification_history
+  classification_inputs: { kind: 'erase', userColumns: ['owner_id'] },
+  availability: { kind: 'erase', userColumns: ['owner_id'] },
+  schedule_blocks: { kind: 'erase', userColumns: ['owner_id'] },
+  plan_proposals: { kind: 'erase', userColumns: ['owner_id'] },
+  command_drafts: { kind: 'erase', userColumns: ['owner_id'] },
+  execution_records: { kind: 'erase', userColumns: ['owner_id'] },
+  consents: { kind: 'erase', userColumns: ['owner_id'] },
+  jobs: { kind: 'erase', userColumns: ['owner_id'] },
+  account_deletion_receipts: {
+    kind: 'retain', userColumns: ['owner_id'], why: 'The receipt proves the request. owner_id is set to NULL on completion.',
+    columns: ['channel', 'completed_at', 'idempotency_key', 'owner_id', 'receipt_id', 'requested_at', 'state', 'updated_at'],
+  },
+  account_erasure_tombstones: {
+    kind: 'retain', userColumns: [], why: 'Pseudonymous SHA-256 of the owner id; blocks resurrection and drives restore replay.',
+    columns: ['erased_at', 'owner_digest', 'receipt_id'],
+  },
+  account_erasure_audit: {
+    kind: 'retain', userColumns: [], why: 'Receipt id, step and row counts only. No owner id, email or content.',
+    columns: ['detail', 'event', 'id', 'receipt_id', 'recorded_at'],
+  },
+  deletion_verification_tokens: { kind: 'exempt', userColumns: [], why: 'SHA-256 of single-use links, bound to a receipt; no person column. Expired links are deleted by the job.' },
+  app_metadata: { kind: 'exempt', userColumns: [], why: 'Application settings.' },
+  schema_migrations: { kind: 'exempt', userColumns: [], why: 'Migration ledger.' },
+  task_contract_rows: { kind: 'exempt', userColumns: ['owner_id'], why: 'View over tasks; its rows go with tasks.' },
+};
+
+/** Columns that can name a person, however they are spelled. */
+const PERSON_COLUMN = /(^|_)(owner|user|member|author|assignee|invitee|recipient|participant|collaborator|creator|sharer|email|subject|account)(_id|_ids)?$|_by$|(push|device|fcm|apns|session)_?token|^token$/;
+/** Table names that would mean sharing or collaboration exists. */
+const SHARING_TABLE = /share|member|collab|invit|team|group|participant|subscription|push|device/;
+
+const name = `planpal_dc040_schema_${randomBytes(6).toString('hex')}`;
+let admin, client;
+
+const urlFor = database => { const url = new URL(process.env.DATABASE_URL ?? ''); url.pathname = `/${database}`; return url.href; };
+
+beforeAll(async () => {
+  const url = new URL(process.env.DATABASE_URL ?? '');
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) throw new Error('A loopback DATABASE_URL is required.');
+  admin = new pg.Client({ connectionString: url.href }); await admin.connect();
+  await admin.query(`CREATE DATABASE "${name}"`);
+  const run = spawnSync(process.execPath, ['scripts/db/migrate.mjs'], { env: { ...process.env, DATABASE_URL: urlFor(name) }, encoding: 'utf8', windowsHide: true });
+  expect(run.status, 'Migrations must succeed').toBe(0);
+  client = new pg.Client({ connectionString: urlFor(name) }); await client.connect();
+});
+afterAll(async () => {
+  await client?.end();
+  await admin?.query(`DROP DATABASE IF EXISTS "${name}"`);
+  await admin?.end();
+});
+
+async function tables() {
+  const { rows } = await client.query(`SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() ORDER BY 1`);
+  return rows.map(row => row.table_name);
+}
+async function columns(table) {
+  const { rows } = await client.query(`SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 `, [table]);
+  return rows.map(row => row.column_name).sort();
+}
+/** Columns of a table that reference user_profiles or the auth schema through a foreign key. */
+async function userForeignKeys(table) {
+  const { rows } = await client.query(`
+    SELECT a.attname AS column_name FROM pg_constraint c
+    JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
+    JOIN pg_class r ON r.oid = c.confrelid JOIN pg_namespace rn ON rn.oid = r.relnamespace
+    JOIN LATERAL unnest(c.conkey) AS k(attnum) ON true JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum
+    WHERE c.contype = 'f' AND n.nspname = current_schema() AND t.relname = $1
+      AND (r.relname = 'user_profiles' OR rn.nspname = 'auth')`, [table]);
+  return rows.map(row => row.column_name);
+}
+
+describe('DC-040 every table that can hold a person is classified', () => {
+  it('has no unclassified and no stale table', async () => {
+    const live = await tables();
+    expect(live.filter(table => !MAP[table]), 'Unclassified table: add it to MAP as erase, retain or exempt, with a reason.').toEqual([]);
+    expect(Object.keys(MAP).filter(table => !live.includes(table)), 'Stale MAP entry.').toEqual([]);
+  });
+
+  it('declares every column that can name a person (owner_id, user_id, created_by, member and token style columns, foreign keys to users)', async () => {
+    for (const table of await tables()) {
+      const named = (await columns(table)).filter(column => PERSON_COLUMN.test(column));
+      const keyed = await userForeignKeys(table);
+      const found = [...new Set([...named, ...keyed])].sort();
+      expect(found, `${table}: person-linked columns changed. Classify the new column, then update MAP.`).toEqual([...MAP[table].userColumns].sort());
+    }
+  });
+
+  it('erases only through owner_id and every erase table reaches user_profiles by foreign key', async () => {
+    const { rows } = await client.query(`
+      SELECT t.relname AS child, r.relname AS parent, array_agg(a.attname) AS cols FROM pg_constraint c
+      JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_class r ON r.oid = c.confrelid
+      JOIN LATERAL unnest(c.conkey) AS k(attnum) ON true JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum
+      WHERE c.contype = 'f' AND n.nspname = current_schema() GROUP BY c.oid, t.relname, r.relname`);
+    // Edges that carry owner_id, so a child row cannot name an owner without its parent chain.
+    const parents = new Map();
+    for (const row of rows.filter(r => r.cols.includes('owner_id'))) parents.set(row.child, [...(parents.get(row.child) ?? []), row.parent]);
+    const reaches = (table, seen = new Set()) => table === 'user_profiles' || (!seen.has(table) && (parents.get(table) ?? []).some(parent => reaches(parent, seen.add(table))));
+    for (const [table, entry] of Object.entries(MAP).filter(([, entry]) => entry.kind === 'erase')) {
+      expect(entry.userColumns, `${table}: erasure code deletes by owner_id only`).toEqual(['owner_id']);
+      expect(reaches(table), `${table}: owner_id must reference user_profiles (directly or through its parent) so a late write for an erased owner is refused`).toBe(true);
+    }
+  });
+
+  it('records why each retained or exempt table stays, and freezes the columns of retained tables', async () => {
+    for (const [table, entry] of Object.entries(MAP).filter(([, entry]) => entry.kind !== 'erase')) {
+      expect(entry.why, `${table}: reason`).toMatch(/\S{3}/);
+      if (entry.kind === 'retain') expect(await columns(table), `${table}: a new column on a retained table needs a privacy review`).toEqual([...entry.columns].sort());
+    }
+  });
+
+  it('has no sharing, collaboration, membership or push-token table (shared-plan decision)', async () => {
+    // DC-040 decision: the schema has no plan sharing. If one is added, decide what erasure
+    // does to items the person shared or contributed, extend MAP, and replace this test.
+    expect((await tables()).filter(table => SHARING_TABLE.test(table))).toEqual([]);
+  });
+});

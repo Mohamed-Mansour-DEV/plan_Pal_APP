@@ -1,0 +1,413 @@
+{
+  "task": "DC-040",
+  "date": "2026-12-16",
+  "branch": "arda-dc-040",
+  "base": "cc10925b02cde38893c797283531d8b077a6c735",
+  "tested": "decd21d076a12b39fbf5dd47bea19b55c350a8c9",
+  "runtime": {
+    "node": "v24.21.0",
+    "npm": "11.19.0",
+    "os": "Windows 11 (x64)",
+    "supabaseJs": "2.119.0",
+    "database": "local PostgreSQL 18.6 (tools/environment/local-db.mjs)",
+    "supabaseProject": "not used: Supabase Auth, admin API and mail relay are loopback stand-ins in tests/deletion-db",
+    "browser": "Playwright with system Chrome (route stubs for the API)"
+  },
+  "changed": [
+    ".env.example",
+    ".github/workflows/ci.yml",
+    "apps/api/src/app.ts",
+    "apps/api/src/jobs/account-erasure.ts",
+    "apps/api/src/modules/account/erasure.ts",
+    "apps/api/src/modules/account/provider.ts",
+    "apps/api/src/modules/account/routes.ts",
+    "apps/api/src/modules/domain/http.ts",
+    "apps/api/src/modules/identity/auth.ts",
+    "apps/api/src/server.ts",
+    "apps/mobile/app/settings.tsx",
+    "apps/mobile/src/__tests__/identity-navigation.test.tsx",
+    "apps/mobile/src/features/identity/__tests__/fakes.ts",
+    "apps/mobile/src/features/identity/__tests__/identity.test.ts",
+    "apps/mobile/src/features/identity/identity.ts",
+    "apps/mobile/src/features/identity/runtime.ts",
+    "apps/web/src/App.tsx",
+    "apps/web/src/features/account/DeleteAccountSection.tsx",
+    "apps/web/src/features/account/PublicDeletionPage.tsx",
+    "apps/web/src/features/account/deletion.ts",
+    "apps/web/src/features/identity/AuthScreen.tsx",
+    "apps/web/src/features/identity/ProfilePage.tsx",
+    "apps/web/src/features/identity/client.ts",
+    "apps/web/src/styles/identity.css",
+    "db/migrations/004_dc040_account_erasure.sql",
+    "docs/architecture/account-erasure.md",
+    "infra/supabase/dc040-account-lookup.sql",
+    "package.json",
+    "scripts/contracts/test-db.mjs",
+    "scripts/db/erasure-log.mjs",
+    "tests/deletion-db/erasure.test.mjs",
+    "tests/deletion-db/schema-classification.test.mjs",
+    "tests/e2e/account-deletion.spec.ts",
+    "tests/identity/account-erasure.test.mjs",
+    "tests/identity/auth.test.mjs",
+    "tests/identity/no-file-storage.test.mjs",
+    "tests/identity/sign-in-methods.test.mjs",
+    "vitest.deletion-db.config.ts"
+  ],
+  "commands": [
+    {
+      "command": "npm run lint",
+      "log": "logs/lint.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run typecheck",
+      "log": "logs/typecheck.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm test",
+      "log": "logs/test.log",
+      "exit": 0,
+      "result": "Test Files 31 passed | 1 skipped (32); Tests 554 passed | 3 skipped (557)"
+    },
+    {
+      "command": "npm run build",
+      "log": "logs/build.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run contracts:check",
+      "log": "logs/contracts-check.log",
+      "exit": 0,
+      "result": "Checked 77 schemas and 35 HTTP operations (contract unchanged)"
+    },
+    {
+      "command": "npm run test:contracts",
+      "log": "logs/contracts-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 50 passed (50)"
+    },
+    {
+      "command": "npm run test:contracts:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/contracts-db-test.log",
+      "exit": 0,
+      "result": "DC-002 database: 39 checks passed; migrations 001-004 applied and replayed; docs/evidence/dc002/database.json restored afterwards"
+    },
+    {
+      "command": "npm run test:integration (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/integration-test.log",
+      "exit": 0,
+      "result": "Test Files 12 passed (12); Tests 265 passed (265)"
+    },
+    {
+      "command": "npm run test:identity",
+      "log": "logs/identity-test.log",
+      "exit": 0,
+      "result": "Test Files 7 passed (7); Tests 79 passed (79); includes the new tests/identity/account-erasure.test.mjs"
+    },
+    {
+      "command": "npm run test:identity:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/identity-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 35 passed (35)"
+    },
+    {
+      "command": "npm run test:profile:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/profile-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 10 passed (10)"
+    },
+    {
+      "command": "npm run test:tasks:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/tasks-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 8 passed (8)"
+    },
+    {
+      "command": "npm run test:availability:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/availability-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 6 passed (6)"
+    },
+    {
+      "command": "npm run test:planner:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/planner-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 7 passed (7)"
+    },
+    {
+      "command": "npm run test:apply:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/apply-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 21 passed (21)"
+    },
+    {
+      "command": "npm run test:schedule:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/schedule-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 7 passed (7)"
+    },
+    {
+      "command": "npm run test:classification:db (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/classification-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 23 passed (23)"
+    },
+    {
+      "command": "npm run test:deletion:db -- --reporter=verbose (DATABASE_URL from the local DB config, not printed)",
+      "log": "logs/deletion-db-test.log",
+      "exit": 0,
+      "result": "Test Files 1 passed (1); Tests 8 passed (8)"
+    },
+    {
+      "command": "npm run test:e2e (first run)",
+      "log": "logs/e2e.log",
+      "exit": 1,
+      "result": "46 passed, 1 failed, 3 skipped. All 6 account-deletion.spec.ts tests passed. The failure is voice.spec.ts:122 (DC-020): the page reported \"The recording could not be used\" from the fake microphone; no DC-040 code is on that path"
+    },
+    {
+      "command": "npm run test:e2e (rerun, same commit)",
+      "log": "logs/e2e-rerun.log",
+      "exit": 0,
+      "result": "47 passed, 3 skipped (50); the voice test passed"
+    },
+    {
+      "command": "npm run typecheck:mobile",
+      "log": "logs/mobile-typecheck.log",
+      "exit": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:mobile -- --verbose",
+      "log": "logs/mobile-test.log",
+      "exit": 0,
+      "result": "Test Suites 16 passed (16); Tests 121 passed | 3 skipped (124); iOS and Android presets; the 3 skips are the existing DC-035 Android hardware-back cases under the iOS preset"
+    }
+  ],
+  "notRun": [
+    "Real Supabase project: SUPABASE_SECRET_KEY, the admin user API and infra/supabase/dc040-account-lookup.sql are owner-controlled; verified only against a loopback stand-in",
+    "Real mail provider and sender domain (DELETION_MAIL_*): owner-controlled; a loopback relay stand-in received the messages",
+    "Public domain (PUBLIC_WEB_ORIGIN) and store-listing link to /delete-account: owner action",
+    "Provider backup and restore drill: DC-030/DC-050; the rehearsal here uses a template copy of the database",
+    "Physical devices, native builds and expo export: DC-040 changes only TypeScript screens and the identity adapter; no native config or dependency changed",
+    "GitHub Actions: branch not pushed"
+  ],
+  "testedPreviousRound": "b69d4f18b8b13f86944dbae9bb7c9e15e615e463",
+  "reviewRound1": {
+    "date": "2026-12-16",
+    "commands": [
+      {
+        "command": "npm run lint",
+        "log": "logs/review1-lint.log",
+        "exit": 0,
+        "result": "passed"
+      },
+      {
+        "command": "npm run typecheck",
+        "log": "logs/review1-typecheck.log",
+        "exit": 0,
+        "result": "passed"
+      },
+      {
+        "command": "npm run test",
+        "log": "logs/review1-test.log",
+        "exit": 0,
+        "result": "Test Files  31 passed | 1 skipped (32); Tests  554 passed | 3 skipped (557)"
+      },
+      {
+        "command": "npm run test:identity",
+        "log": "logs/review1-test-identity.log",
+        "exit": 0,
+        "result": "Test Files  9 passed (9); Tests  82 passed (82)"
+      },
+      {
+        "command": "npm run test:identity:db",
+        "log": "logs/review1-test-identity-db.log",
+        "exit": 0,
+        "result": "Test Files  1 passed (1); Tests  35 passed (35)"
+      },
+      {
+        "command": "npm run test:profile:db",
+        "log": "logs/review1-test-profile-db.log",
+        "exit": 0,
+        "result": "Test Files  1 passed (1); Tests  10 passed (10)"
+      },
+      {
+        "command": "npm run test:tasks:db",
+        "log": "logs/review1-test-tasks-db.log",
+        "exit": 0,
+        "result": "Test Files  1 passed (1); Tests  8 passed (8)"
+      },
+      {
+        "command": "npm run test:availability:db",
+        "log": "logs/review1-test-availability-db.log",
+        "exit": 0,
+        "result": "Test Files  1 passed (1); Tests  6 passed (6)"
+      },
+      {
+        "command": "npm run test:planner:db",
+        "log": "logs/review1-test-planner-db.log",
+        "exit": 0,
+        "result": "Test Files  1 passed (1); Tests  7 passed (7)"
+      },
+      {
+        "command": "npm run test:apply:db",
+        "log": "logs/review1-test-apply-db.log",
+        "exit": 0,
+        "result": "Test Files  1 passed (1); Tests  21 passed (21)"
+      },
+      {
+        "command": "npm run test:schedule:db",
+        "log": "logs/review1-test-schedule-db.log",
+        "exit": 0,
+        "result": "Test Files  1 passed (1); Tests  7 passed (7)"
+      },
+      {
+        "command": "npm run test:classification:db",
+        "log": "logs/review1-test-classification-db.log",
+        "exit": 0,
+        "result": "Test Files  1 passed (1); Tests  23 passed (23)"
+      },
+      {
+        "command": "npm run test:deletion:db",
+        "log": "logs/review1-test-deletion-db.log",
+        "exit": 0,
+        "result": "Test Files  2 passed (2); Tests  17 passed (17)"
+      },
+      {
+        "command": "npm run test:integration",
+        "log": "logs/review1-test-integration.log",
+        "exit": 0,
+        "result": "Test Files  12 passed (12); Tests  265 passed (265)"
+      },
+      {
+        "command": "npm run test:contracts:db",
+        "log": "logs/review1-test-contracts-db.log",
+        "exit": 0,
+        "result": "DC-002 database: 39 checks passed; scratch database removed."
+      },
+      {
+        "command": "npm run contracts:check",
+        "log": "logs/review1-contracts-check.log",
+        "exit": 0,
+        "result": "Checked 77 schemas and 35 HTTP operations."
+      }
+    ],
+    "notRun": [
+      "test:e2e, mobile Jest and typecheck: no web or mobile code changed in round 1; round 0 results stand (see commands above)",
+      "Real Supabase project, mail relay, public domain and device or native builds: owner-controlled or out of scope (see handoff)",
+      "GitHub Actions: branch not pushed"
+    ]
+  },
+  "testedPreviousRound1": "68de8612aba53e1fb7e5fb96609daeced8ac584b",
+  "reviewRound2": {
+    "date": "2026-12-17",
+    "note": "Reviewer commit 460fcb3 cherry-picked as 511af40 (author kept), then decd21d (docs). Main not merged.",
+    "commands": [
+      {
+        "command": "npm run lint && npm run typecheck && npm run build",
+        "log": "logs/review2-lint-typecheck-build.log",
+        "exit": 0,
+        "result": "passed"
+      },
+      {
+        "command": "npm test",
+        "log": "logs/review2-test.log",
+        "exit": 0,
+        "result": "Test Files  32 passed | 1 skipped (33); Tests  557 passed | 3 skipped (560)"
+      },
+      {
+        "command": "npm run test:identity",
+        "log": "logs/review2-test-identity.log",
+        "exit": 0,
+        "result": "Test Files  9 passed (9); Tests  82 passed (82)"
+      },
+      {
+        "command": "npm run test:identity:db",
+        "log": "logs/review2-test-identity-db.log",
+        "exit": 0,
+        "result": "Tests  35 passed (35)"
+      },
+      {
+        "command": "npm run test:profile:db",
+        "log": "logs/review2-test-profile-db.log",
+        "exit": 0,
+        "result": "Tests  10 passed (10)"
+      },
+      {
+        "command": "npm run test:tasks:db",
+        "log": "logs/review2-test-tasks-db.log",
+        "exit": 0,
+        "result": "Tests  8 passed (8)"
+      },
+      {
+        "command": "npm run test:availability:db",
+        "log": "logs/review2-test-availability-db.log",
+        "exit": 0,
+        "result": "Tests  6 passed (6)"
+      },
+      {
+        "command": "npm run test:planner:db",
+        "log": "logs/review2-test-planner-db.log",
+        "exit": 0,
+        "result": "Tests  7 passed (7)"
+      },
+      {
+        "command": "npm run test:apply:db",
+        "log": "logs/review2-test-apply-db.log",
+        "exit": 0,
+        "result": "Tests  21 passed (21)"
+      },
+      {
+        "command": "npm run test:schedule:db",
+        "log": "logs/review2-test-schedule-db.log",
+        "exit": 0,
+        "result": "Tests  7 passed (7)"
+      },
+      {
+        "command": "npm run test:classification:db",
+        "log": "logs/review2-test-classification-db.log",
+        "exit": 0,
+        "result": "Tests  23 passed (23)"
+      },
+      {
+        "command": "npm run test:deletion:db",
+        "log": "logs/review2-test-deletion-db.log",
+        "exit": 0,
+        "result": "Test Files  2 passed (2); Tests  19 passed (19)"
+      },
+      {
+        "command": "npm run test:integration",
+        "log": "logs/review2-test-integration.log",
+        "exit": 0,
+        "result": "Test Files  12 passed (12); Tests  265 passed (265)"
+      },
+      {
+        "command": "npm run test:contracts:db",
+        "log": "logs/review2-test-contracts-db.log",
+        "exit": 0,
+        "result": "DC-002 database: 39 checks passed; docs/evidence/dc002/database.json restored afterwards"
+      },
+      {
+        "command": "npm run contracts:check",
+        "log": "logs/review2-contracts-check.log",
+        "exit": 0,
+        "result": "passed"
+      },
+      {
+        "command": "npm run test:contracts",
+        "log": "logs/review2-test-contracts.log",
+        "exit": 0,
+        "result": "Test Files  1 passed (1); Tests  50 passed (50)"
+      }
+    ],
+    "notRun": [
+      "test:e2e, mobile Jest and typecheck: no web or mobile code changed in round 2",
+      "Real Supabase project, mail relay, public domain, scheduler and proxy: owner-controlled",
+      "GitHub Actions: branch not pushed; the mobile job fails only on expo install --check (fix in PR #50, out of scope)"
+    ]
+  }
+}

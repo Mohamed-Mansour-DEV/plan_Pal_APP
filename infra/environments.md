@@ -73,3 +73,11 @@ storage, Supabase, OpenAI, and any Fargate task for migration or maintenance.
 2. <https://sparecores.com/database/aws/db.t4g.medium>
 3. <https://easeploy.com/blog/saas-hosting-cost-on-aws>
 4. <https://www.koyotec.digital/engineering/en/cloud-costs/nat-instance/>
+
+## DC-047 addition
+
+| GitHub environment variable | Value |
+| --- | --- |
+| `ALERT_EMAILS` | JSON list of on-call addresses, for example `["oncall@your-domain"]` |
+
+Until it is set, alarms change state but nobody is told.

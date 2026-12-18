@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { ConfigurationError } from '../../config.js';
 
 export type Identity = Readonly<{ ownerId: string; sessionId: string }>;
@@ -9,6 +9,23 @@ export interface IdentityVerifier { verify(token: string): Promise<Identity> }
  * data; a failure means sessions may survive, so the caller must not finish.
  */
 export interface SessionRevoker { revokeAllSessions(token: string): Promise<void> }
+/**
+ * DC-040: destructive requests need proof of a recent primary sign-in, not just
+ * a refreshed token. The token must pass verify() and carry an `amr` entry for
+ * password, OTP or magic-link sign-in no older than REAUTHENTICATION_MAX_AGE_SECONDS.
+ */
+export interface Reauthenticator { verifyReauthentication(token: string): Promise<Identity> }
+export const REAUTHENTICATION_MAX_AGE_SECONDS = 300;
+export function recentPrimarySignIn(claims: Record<string, unknown>, nowSeconds = Date.now() / 1000) {
+  const amr = Array.isArray(claims.amr) ? claims.amr as unknown[] : [];
+  return amr.some(entry => {
+    if (!entry || typeof entry !== 'object') return false;
+    const { method, timestamp } = entry as { method?: unknown; timestamp?: unknown };
+    return typeof method === 'string' && ['password', 'otp', 'magiclink'].includes(method) &&
+      typeof timestamp === 'number' && Number.isFinite(timestamp) &&
+      timestamp <= nowSeconds + 60 && nowSeconds - timestamp <= REAUTHENTICATION_MAX_AGE_SECONDS;
+  });
+}
 export class IdentityError extends Error {
   constructor(readonly unavailable = false) { super('Identity verification failed.'); }
 }
@@ -24,7 +41,7 @@ export function identityConfig(env: NodeJS.ProcessEnv) {
   } catch { throw new ConfigurationError(['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY']); }
 }
 
-export class SupabaseIdentity implements IdentityVerifier, SessionRevoker {
+export class SupabaseIdentity implements IdentityVerifier, SessionRevoker, Reauthenticator {
   readonly #key: JWTVerifyGetKey;
   constructor(private readonly config: { url: string; key: string }) {
     this.#key = createRemoteJWKSet(new URL(`${config.url}/auth/v1/.well-known/jwks.json`), { timeoutDuration: 3000 });
@@ -61,6 +78,12 @@ export class SupabaseIdentity implements IdentityVerifier, SessionRevoker {
       if (await active.json() !== true) throw new IdentityError();
       return Object.freeze({ ownerId, sessionId });
     } catch (error) { throw error instanceof IdentityError ? error : new IdentityError(true); }
+  }
+  async verifyReauthentication(token: string): Promise<Identity> {
+    const identity = await this.verify(token);
+    // verify() has checked the signature, so the decoded claims are trusted.
+    if (!recentPrimarySignIn(decodeJwt(token))) throw new IdentityError();
+    return identity;
   }
   async revokeAllSessions(token: string): Promise<void> {
     // Supabase's global sign-out deletes every auth.sessions row of the token's

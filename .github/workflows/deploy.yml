@@ -46,6 +46,7 @@ jobs:
       TF_VAR_supabase_publishable_key: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
       TF_VAR_budget_email: ${{ vars.BUDGET_EMAIL }}
       TF_VAR_monthly_budget_usd: ${{ vars.MONTHLY_BUDGET_USD || '0' }}
+      TF_VAR_alert_emails: ${{ vars.ALERT_EMAILS || '[]' }}
     steps:
       - name: Refuse unsafe requests
         run: |
@@ -128,6 +129,12 @@ jobs:
           if [ "$code" != 0 ]; then echo "Migration failed. The API was not moved to the new version."; exit 1; fi
           aws ecs update-service --cluster "$cluster" --service "$(out service)" --task-definition "$(out api_task_definition)" >/dev/null
           aws ecs wait services-stable --cluster "$cluster" --services "$(out service)"
+          # DC-045/047: the classification worker exists only when classification is on.
+          worker=$(out worker_service)
+          if [ -n "$worker" ]; then
+            aws ecs update-service --cluster "$cluster" --service "$worker" --task-definition "$(out worker_task_definition)" >/dev/null
+            aws ecs wait services-stable --cluster "$cluster" --services "$worker"
+          fi
 
       - name: Publish the web app and check it
         if: inputs.action == 'deploy'

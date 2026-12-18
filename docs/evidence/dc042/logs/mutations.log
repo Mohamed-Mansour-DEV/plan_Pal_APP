@@ -1,0 +1,8 @@
+Each line: one deliberate error, the matching test run, then the file restored.
+eas.json production Android buildType apk -> Tests:       2 failed, 18 passed, 20 total
+eas.json submit profile added -> Tests:       2 failed, 18 passed, 20 total | scripts: # pass 9 # fail 1 
+eas.json requireCommit false -> Tests:       2 failed, 18 passed, 20 total
+app.config.ts development-identifier check removed -> Tests:       2 failed, 18 passed, 20 total
+release-lib.mjs secret scan disabled -> # pass 9 # fail 1 
+release-manifest.mjs commit check removed -> # pass 9 # fail 1 
+after restore -> jest Tests:       20 passed, 20 total | scripts: # pass 10 # fail 0 

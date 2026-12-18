@@ -36,6 +36,12 @@ mock_provider "aws" {
   mock_resource "aws_s3_bucket" {
     defaults = { arn = "arn:aws:s3:::mock" }
   }
+  mock_resource "aws_sns_topic" {
+    defaults = { arn = "arn:aws:sns:eu-central-1:000000000000:mock" }
+  }
+  mock_resource "aws_cloudwatch_metric_alarm" {
+    defaults = { arn = "arn:aws:cloudwatch:eu-central-1:000000000000:alarm:mock" }
+  }
   mock_resource "aws_sqs_queue" {
     defaults = { arn = "arn:aws:sqs:eu-central-1:000000000000:mock" }
   }
@@ -140,4 +146,34 @@ run "a_secret_supabase_key_is_refused" {
   command = plan
   variables { supabase_publishable_key = "sb_secret_abc" }
   expect_failures = [var.supabase_publishable_key]
+}
+
+run "alarms_page_the_owner_and_the_worker_is_off_by_default" {
+  command = apply
+  variables { alert_emails = ["owner@example.com"] }
+  assert {
+    condition     = length(aws_sns_topic_subscription.email) == 1 && length(aws_cloudwatch_metric_alarm.rule) == 11
+    error_message = "Every rule except the two classification ones needs an alarm, and someone to page."
+  }
+  assert {
+    condition     = length(aws_ecs_service.worker) == 0
+    error_message = "No worker while classification is off."
+  }
+}
+
+run "classification_adds_the_worker_and_its_alarms" {
+  command = apply
+  variables {
+    classification_enabled        = true
+    classification_allowed_owners = "00000000-0000-4000-8000-000000000001"
+    classifier_model              = "model"
+  }
+  assert {
+    condition     = length(aws_ecs_service.worker) == 1 && length(aws_cloudwatch_metric_alarm.rule) == 13
+    error_message = "The worker needs to run and be watched."
+  }
+  assert {
+    condition     = !strcontains(aws_ecs_task_definition.app["synthetic"].container_definitions, "DATABASE_URL")
+    error_message = "The synthetic journey gets no secret."
+  }
 }

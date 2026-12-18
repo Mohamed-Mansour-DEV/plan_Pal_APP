@@ -8,12 +8,23 @@ import { DomainError, invalid } from './modules/domain/http.js';
 import { registerTranscription, type TranscriptionOptions } from './modules/transcription/route.js';
 import { registerCommandExecution } from './modules/commands/apply.js';
 import { registerCommands, type CommandOptions } from './modules/commands/route.js';
+import { autoClassify, registerJobs, type ClassificationJobsOptions } from './modules/jobs/route.js';
 import Fastify from 'fastify';
+import { registerObservability } from './observability/http.js';
+import { TRACE_HEADER, traceIdFrom } from './observability/trace.js';
 import { registerIdentity } from './modules/identity/boundary.js';
 import type { IdentityVerifier } from './modules/identity/auth.js';
 import { type DatabaseDependency, unavailableDatabase } from './database.js';
+import { AccountErasure, type AccountErasureDependencies } from './modules/account/erasure.js';
+import { registerAccount, type AccountRouteLimits } from './modules/account/routes.js';
+
+declare module 'fastify' { interface FastifyInstance { accountIdle(): Promise<void> } }
+
+export type AccountDependencies = Omit<AccountErasureDependencies, 'database'> & { limits?: AccountRouteLimits };
+
 import { LIMITS } from './security/limits.js';
 import { noteError, registerAccessLog, type AccessLogSink } from './security/access-log.js';
+import { databaseConsentGate, registerConsents, type ConsentGate } from './modules/consent/consent.js';
 
 /** A request-time content-type parser error with a 4xx status (Fastify `FST_ERR_CTP_*`). */
 function isClientBodyError(error: unknown, code: unknown) {
@@ -21,11 +32,15 @@ function isClientBodyError(error: unknown, code: unknown) {
   return String(code).startsWith('FST_ERR_CTP_') && status >= 400 && status < 500;
 }
 
-export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; accessLog?: AccessLogSink } = {}) {
+export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[] } = {}) {
   const database = dependencies.database ?? unavailableDatabase;
+  // DC-041: AI-sharing consent read from the database before every provider transmission.
+  const consent = dependencies.consent ?? databaseConsentGate(database);
   // DC-029: no framework logger (it would record URLs with search text); the
   // access log below writes allow-listed fields only.
-  const app = Fastify({ logger: false });
+  // DC-047: a trace id per request (from the trace header when it is well formed).
+  const app = Fastify({ logger: false, genReqId: (request) => traceIdFrom(request.headers[TRACE_HEADER]), trustProxy: dependencies.trustedProxies?.length ? dependencies.trustedProxies : false });
+  registerObservability(app); // first, so refused requests are traced too
   // DC-029: JSON and text bodies are capped well above the largest contract-valid
   // body (instead of Fastify's 1 MiB default); the audio route keeps its own parser and limit.
   const json = app.getDefaultJsonParser('error', 'error');
@@ -38,12 +53,19 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
   registerAvailability(app, database);
   registerSchedule(app, database);
   registerPlans(app, database);
-  registerTasks(app, database);
+  const classify = autoClassify(dependencies.classification);
+  registerTasks(app, database, classify);
+  registerJobs(app, database, dependencies.classification);
   registerClassificationLifecycle(app, database);
-  registerTranscription(app, dependencies.transcription);
-  registerCommandExecution(app, database);
-  registerCommands(app, database, dependencies.commands);
-  app.addHook('onClose', async () => database.close());
+  registerConsents(app, database);
+  registerTranscription(app, dependencies.transcription, consent);
+  registerCommandExecution(app, database, classify);
+  registerCommands(app, database, dependencies.commands, consent);
+  const { limits, ...account } = dependencies.account ?? {};
+  const erasure = new AccountErasure({ database, ...account }); // DC-040
+  registerAccount(app, erasure, limits);
+  app.decorate('accountIdle', () => erasure.idle());
+  app.addHook('onClose', async () => { await erasure.idle(); await database.close(); });
   app.setNotFoundHandler(async (request, reply) => {
     noteError(request, 'NOT_FOUND');
     return reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Resource not found.', requestId: request.id } });
@@ -55,7 +77,9 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
       // DC-031: malformed JSON, an empty JSON body or an unsupported content type is the
       // client's error (Fastify gives it a 4xx); it was reported as 500 INTERNAL_ERROR.
       : isClientBodyError(error, code) ? invalid()
-      : ['23514','22003','22007','22008'].includes(String(code)) ? invalid() : undefined;
+      : ['23514','22003','22007','22008'].includes(String(code)) ? invalid()
+      // DC-040: a request for an erased account (tombstone trigger) ends that session.
+      : code === 'PE410' ? new DomainError(401, 'UNAUTHENTICATED', 'Your session is invalid or expired.') : undefined;
     if (domain) {
       noteError(request, domain.code, error);
       return reply.code(domain.status).send({ error: { code: domain.code, message: domain.message, requestId: request.id } });
