@@ -1,4 +1,4 @@
-/* global __ENV, __ITER, URL */
+/* global __ENV, __ITER */
 import http from 'k6/http';
 import { check } from 'k6';
 import { Counter, Trend } from 'k6/metrics';
@@ -17,7 +17,12 @@ const profiles = {
   'failure-recovery': [{ duration: '3m', target: 3 }],
 };
 if (!profiles[profile]) throw new Error(`Unknown LOAD_PROFILE: ${profile}`);
-const baseUrl = new URL(__ENV.BASE_URL || 'http://127.0.0.1:3001');
+const baseUrl = __ENV.BASE_URL || 'http://127.0.0.1:3001';
+const parsedBase = /^(https?):\/\/(\[[^\]]+\]|[^/:?#]+)(?::\d+)?(?:[/?#]|$)/i.exec(baseUrl);
+const protocol = parsedBase?.[1]?.toLowerCase();
+const authority = parsedBase?.[2] || '';
+const baseOrigin = parsedBase ? `${protocol}://${authority}` : '';
+const hostname = authority.replace(/^\[|\]$/g, '').toLowerCase();
 
 const counter = (name) => new Counter(name);
 const workloadErrors = counter('workload_errors');
@@ -83,8 +88,8 @@ if (profile === 'provider-protection') {
 export const options = { scenarios, thresholds };
 
 function validateRunConfig() {
-  if (!__ENV.BASE_URL) throw new Error('BASE_URL is required');
-  const host = baseUrl.hostname.toLowerCase();
+  if (!__ENV.BASE_URL || !parsedBase || authority.includes('@')) throw new Error('BASE_URL must be a valid absolute HTTP(S) URL without credentials');
+  const host = hostname;
   const loopback = ['127.0.0.1', 'localhost', '::1'].includes(host);
   const stagingHosts = (__ENV.STAGING_HOSTS || '').split(',').map((value) => value.trim().toLowerCase()).filter(Boolean);
   const markedStaging = /(^|[.-])(staging|stg)([.-]|$)/.test(host);
@@ -93,6 +98,7 @@ function validateRunConfig() {
   } else if (!markedStaging && !stagingHosts.includes(host)) {
     throw new Error('BASE_URL must be an explicitly staged host (name it staging/stg or list it in STAGING_HOSTS)');
   }
+  if (!loopback && protocol !== 'https') throw new Error('Staging requests must use HTTPS');
   if (['smoke', 'sustained', 'stress', 'soak'].includes(profile) && !__ENV.AUTH_TOKEN) throw new Error('AUTH_TOKEN is required');
   if (profile === 'quota-exhaustion' && !__ENV.QUOTA_TEST_TOKEN) throw new Error('QUOTA_TEST_TOKEN for a Free test account is required');
   if (['request-throttle', 'provider-protection'].includes(profile) && (!__ENV.FUNDED_TEST_TOKEN || __ENV.PROVIDER_STUB_CONFIRMED !== 'true')) {
@@ -102,7 +108,7 @@ function validateRunConfig() {
 
 export function setup() {
   validateRunConfig();
-  const response = http.get(`${baseUrl.origin}/health/ready`, { timeout: '5s', responseCallback: http.expectedStatuses(200) });
+  const response = http.get(`${baseOrigin}/health/ready`, { timeout: '5s', responseCallback: http.expectedStatuses(200) });
   if (!check(response, { 'API and database readiness return 200': (r) => r.status === 200 })) {
     throw new Error(`API readiness failed with HTTP ${response.status}; refusing to start the workload`);
   }
@@ -113,7 +119,7 @@ function bodyCode(response) {
 }
 
 function healthRequest() {
-  const response = http.get(`${baseUrl.origin}/health/ready`, { timeout: '5s', responseCallback: http.expectedStatuses(200) });
+  const response = http.get(`${baseOrigin}/health/ready`, { timeout: '5s', responseCallback: http.expectedStatuses(200) });
   return response;
 }
 
@@ -128,7 +134,7 @@ function readWorkload(token, tenantClass) {
   const routes = ['/api/v1/me', '/api/v1/tasks?limit=50', '/api/v1/lists', '/api/v1/availability'];
   // k6's iteration counter is VU-local; its route selection does not allocate tenants.
   const route = routes[(__ITER ?? 0) % routes.length];
-  const response = http.get(`${baseUrl.origin}${route}`, { headers, tags: { route, tenant_class: tenantClass } });
+  const response = http.get(`${baseOrigin}${route}`, { headers, tags: { route, tenant_class: tenantClass } });
   const ok = check(response, { 'read returns success': (r) => r.status >= 200 && r.status < 300 });
   if (!ok) workloadErrors.add(1);
   if (tenantClass === 'hot') hotLatency.add(response.timings.duration);
@@ -139,7 +145,7 @@ export function normalWorkload() { readWorkload(__ENV.AUTH_TOKEN, 'normal'); }
 export function hotTenantWorkload() { readWorkload(__ENV.HOT_AUTH_TOKEN, 'hot'); }
 
 export function quotaWorkload() {
-  const response = http.post(`${baseUrl.origin}/api/v1/commands/interpret`, JSON.stringify({ text: 'Add a load test task tomorrow' }), {
+  const response = http.post(`${baseOrigin}/api/v1/commands/interpret`, JSON.stringify({ text: 'Add a load test task tomorrow' }), {
     headers: { Authorization: `Bearer ${__ENV.QUOTA_TEST_TOKEN}`, 'Content-Type': 'application/json' },
     responseCallback: http.expectedStatuses(429), tags: { case: 'free-owner-quota' },
   });
@@ -149,7 +155,7 @@ export function quotaWorkload() {
 }
 
 export function throttleWorkload() {
-  const response = http.post(`${baseUrl.origin}/api/v1/commands/interpret`, JSON.stringify({ text: 'Add a request throttle test task tomorrow' }), {
+  const response = http.post(`${baseOrigin}/api/v1/commands/interpret`, JSON.stringify({ text: 'Add a request throttle test task tomorrow' }), {
     headers: { Authorization: `Bearer ${__ENV.FUNDED_TEST_TOKEN}`, 'Content-Type': 'application/json' },
     responseCallback: http.expectedStatuses(200, 429), tags: { case: 'per-owner-request-throttle' },
   });
@@ -162,7 +168,7 @@ export function throttleWorkload() {
 }
 
 export function protectionWorkload() {
-  const response = http.post(`${baseUrl.origin}/api/v1/commands/interpret`, JSON.stringify({ text: 'Add a provider protection test task tomorrow' }), {
+  const response = http.post(`${baseOrigin}/api/v1/commands/interpret`, JSON.stringify({ text: 'Add a provider protection test task tomorrow' }), {
     headers: { Authorization: `Bearer ${__ENV.FUNDED_TEST_TOKEN}`, 'Content-Type': 'application/json' },
     responseCallback: http.expectedStatuses(200, 503), tags: { case: 'provider-protection' },
   });
