@@ -66,6 +66,9 @@ export class AccountSession {
     try {
       const headers = new Headers(init.headers);
       headers.set('Authorization', `Bearer ${this.#session.access_token}`);
+      // DC-047: one ID per action, so a user's report can be followed into the API and its job.
+      const traceId = globalThis.crypto.randomUUID?.();
+      if (traceId) headers.set('X-Request-Id', traceId);
       let response: Response;
       try {
         response = await fetch(path, { ...init, headers, cache: 'no-store', signal: controller.signal, redirect: 'error' });
@@ -74,10 +77,6 @@ export class AccountSession {
         throw error;
       }
       connection.answered();
-      // DC-047: one ID per action, so a user's report can be followed into the API and its job.
-      const traceId = globalThis.crypto.randomUUID?.();
-      if (traceId) headers.set('X-Request-Id', traceId);
-      const response = await fetch(path, { ...init, headers, cache: 'no-store', signal: controller.signal, redirect: 'error' });
       if (epoch !== this.#epoch) throw new Error('Account changed.');
       if (response.status === 401) { this.signOut(); throw new Error('Your session has expired. Please sign in again.'); }
       if (!response.ok) {

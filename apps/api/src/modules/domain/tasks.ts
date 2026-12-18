@@ -48,8 +48,8 @@ export async function createTask(client: Client, owner: string, data: Fields, cl
  * the profile lock serializes retries, the record is written in the same transaction as the task,
  * and one key with different fields is refused.
  */
-async function createTaskOnce(client: Client, owner: string, { idempotency_key: key, ...data }: Fields) {
-  if (key === undefined) return createTask(client,owner,data);
+async function createTaskOnce(client: Client, owner: string, { idempotency_key: key, ...data }: Fields, classify?: AutoClassify) {
+  if (key === undefined) return createTask(client,owner,data,classify);
   await lockProfile(client,owner);
   const hash = createHash('sha256').update(JSON.stringify(['createTask', ...taskFields.map(field => data[field] ?? null)])).digest('hex');
   const prior = (await client.query('SELECT payload_hash,result FROM execution_records WHERE owner_id=$1 AND idempotency_key=$2', [owner,key])).rows[0];
@@ -59,7 +59,7 @@ async function createTaskOnce(client: Client, owner: string, { idempotency_key: 
     if (prior.result.id === undefined) throw new DomainError(409,'IDEMPOTENCY_KEY_REUSED','This task was already added and then deleted.');
     return prior.result;
   }
-  const created = await createTask(client,owner,data);
+  const created = await createTask(client,owner,data,classify);
   await client.query('INSERT INTO execution_records(owner_id,idempotency_key,payload_hash,result) VALUES ($1,$2,$3,$4)', [owner,key,hash,created]);
   return created;
 }
@@ -104,10 +104,8 @@ function cursor(value: unknown): [string | null, string | null] {
   throw invalid();
 }
 
-export function registerTasks(app: FastifyInstance, db: DatabaseDependency) {
-  route(app,db,'POST','/tasks','createTask',201,(client,owner,req) => createTaskOnce(client,owner,req.body as Fields));
 export function registerTasks(app: FastifyInstance, db: DatabaseDependency, classify?: AutoClassify) {
-  route(app,db,'POST','/tasks','createTask',201,(client,owner,req) => createTask(client,owner,req.body as Fields,classify));
+  route(app,db,'POST','/tasks','createTask',201,(client,owner,req) => createTaskOnce(client,owner,req.body as Fields,classify));
   route(app,db,'GET','/tasks','listTasks',200,async (client,owner,req) => {
     const q = req.query as Fields;
     const limit = Number(q.limit ?? 25);
