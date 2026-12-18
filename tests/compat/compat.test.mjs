@@ -93,6 +93,75 @@ describe('the check fails when the rule is broken', () => {
   });
 });
 
+describe('a renamed schema is compared by content, not by name', () => {
+  // DC-039 renamed TaskCreate to TaskCreateRequest when it added an optional idempotency_key. The old name is gone from the
+  // current contract here, as it can be after a real rename.
+  const renamed = (change) => {
+    const next = clone(current);
+    next.defs.TaskCreateRequest = clone(frozen.defs.TaskCreate);
+    delete next.defs.TaskCreate;
+    next.operations.find((op) => op.operationId === 'createTask').request = 'TaskCreateRequest';
+    change?.(next.defs.TaskCreateRequest, next);
+    return next;
+  };
+
+  it('the real contract renamed it and still passes', () => {
+    expect(frozen.operations.find((op) => op.operationId === 'createTask').request).not.toBe(current.operations.find((op) => op.operationId === 'createTask').request);
+    expect(diffContracts(frozen, current)).toEqual([]);
+  });
+
+  it('a rename with identical fields passes', () => {
+    expect(diffContracts(frozen, renamed())).toEqual([]);
+  });
+
+  it('a rename that adds an OPTIONAL field passes', () => {
+    expect(diffContracts(frozen, renamed((schema) => { schema.properties.idempotency_key = { type: 'string' }; }))).toEqual([]);
+  });
+
+  it('a rename that adds a REQUIRED field fails', () => {
+    const problems = diffContracts(frozen, renamed((schema) => {
+      schema.properties.idempotency_key = { type: 'string' };
+      schema.required = [...schema.required, 'idempotency_key'];
+    }));
+    expect(problems.some((line) => line.includes('TaskCreate -> TaskCreateRequest') && line.endsWith('.idempotency_key: new REQUIRED request field'))).toBe(true);
+  });
+
+  it('a rename that makes an optional field required fails', () => {
+    const problems = diffContracts(frozen, renamed((schema) => { schema.required = [...schema.required, 'notes']; }));
+    expect(problems.some((line) => line.endsWith('.notes: request field became required'))).toBe(true);
+  });
+
+  it('a rename that removes a field fails', () => {
+    const problems = diffContracts(frozen, renamed((schema) => { delete schema.properties.notes; }));
+    expect(problems.some((line) => line.includes('TaskCreate -> TaskCreateRequest') && line.endsWith('.notes: field removed'))).toBe(true);
+  });
+
+  it('a rename that retypes a field fails', () => {
+    const problems = diffContracts(frozen, renamed((schema) => { schema.properties.title = { type: 'integer' }; }));
+    expect(problems.some((line) => line.includes('.title: type changed'))).toBe(true);
+  });
+
+  it('a renamed RESPONSE schema is compared the same way', () => {
+    const rename = (change) => {
+      const next = clone(current);
+      next.defs.TaskView = clone(next.defs.Task);
+      delete next.defs.Task;
+      next.operations.find((op) => op.operationId === 'createTask').response = 'TaskView';
+      change?.(next.defs.TaskView);
+      return next;
+    };
+    const problems = (change) => diffContracts(frozen, rename(change)).filter((line) => line.includes('Task -> TaskView'));
+    expect(problems()).toEqual([]);
+    expect(problems((schema) => { delete schema.properties.title; }).some((line) => line.endsWith('.title: field removed'))).toBe(true);
+  });
+
+  it('a request or response that appears or disappears is still reported', () => {
+    const next = clone(current);
+    next.operations.find((op) => op.operationId === 'createTask').request = null;
+    expect(diffContracts(frozen, next)).toContain('createTask: request changed from TaskCreate to none');
+  });
+});
+
 describe('response bodies are checked against the same profile', () => {
   const task = { id: 'a', owner_id: 'o', version: 1, title: 't', notes: '', duration_minutes: null, due_at: null, goal_id: null, consequence: null, list_id: 'l', status: 'open', classification_status: 'manual_required', created_at: 'x', updated_at: 'y' };
   it('accepts a complete body and reports a missing or retyped field', () => {

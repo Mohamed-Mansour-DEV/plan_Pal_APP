@@ -166,11 +166,25 @@ const reachable = (defs, roots) => {
  */
 export function diffContracts(frozen, current) {
   const problems = [];
+  const renamed = new Set(); // old schema names whose content was compared with the renamed schema
   for (const old of frozen.operations) {
     const next = current.operations.find((op) => op.operationId === old.operationId);
     if (!next) { problems.push(`${old.operationId}: operation removed`); continue; }
-    for (const key of ['method', 'path', 'status', 'response', 'request']) {
+    for (const key of ['method', 'path', 'status']) {
       if ((old[key] ?? null) !== (next[key] ?? null)) problems.push(`${old.operationId}: ${key} changed from ${old[key] ?? 'none'} to ${next[key] ?? 'none'}`);
+    }
+    // A schema may be renamed (for example TaskCreate -> TaskCreateRequest when an optional field is added). A rename alone
+    // is not a break: compare the old and the new schema by content, with the same rules as for an unchanged name.
+    for (const key of ['response', 'request']) {
+      const before = old[key] ?? null;
+      const after = next[key] ?? null;
+      if (before === after) continue;
+      if (!before || !after || !frozen.defs[before] || !current.defs[after]) {
+        problems.push(`${old.operationId}: ${key} changed from ${before ?? 'none'} to ${after ?? 'none'}`);
+        continue;
+      }
+      renamed.add(before);
+      compareNode(`${old.operationId}.${key} (${before} -> ${after})`, frozen.defs[before], current.defs[after], key, frozen.defs, current.defs, problems);
     }
   }
   const responseSide = reachable(frozen.defs, frozen.operations.map((op) => op.response));
@@ -181,7 +195,7 @@ export function diffContracts(frozen, current) {
   for (const [name, side] of sides) {
     const before = frozen.defs[name];
     const after = current.defs[name];
-    if (!after) { problems.push(`${name}: schema removed`); continue; }
+    if (!after) { if (!renamed.has(name)) problems.push(`${name}: schema removed`); continue; }
     compareNode(name, before, after, side, frozen.defs, current.defs, problems);
   }
   return problems;

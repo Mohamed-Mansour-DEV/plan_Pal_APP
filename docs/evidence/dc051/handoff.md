@@ -27,6 +27,13 @@ The fields follow the blueprint handoff template.
 - **`CLIENT_LATEST_VERSION_*` below `CLIENT_MIN_VERSION_*`** is now a startup error naming the setting only. It used to be raised silently to the minimum.
 - **Merge repair.** The merge of `main` left `apps/api/src/server.ts` with a stray duplicate `const app = createApp({ database, clientPolicy,` line (parse error, lint failed). Removed the duplicate, kept `clientPolicy` in the one real call; DC-048's `usage` is unchanged.
 
+## Review round with main merge
+
+- **Main merged.** `main` (now with DC-039, PR #62) is merged into this branch. The only text conflict, `apps/mobile/src/features/identity/identity.ts`, keeps both the `nativeCompat` and the offline imports.
+- **Renamed request schema.** DC-039 added an optional `idempotency_key` to `POST /tasks`, so the request schema became `TaskCreateRequest` and `compat:check` failed with "request changed from TaskCreate to TaskCreateRequest". `diffContracts` now compares a changed request or response schema name by content, with the same expand/contract rules as for an unchanged name. A rename alone passes. A new required field, a field that becomes required, a removed field and a retyped field still fail. A schema that appears or disappears is still reported. New tests in `tests/compat/compat.test.mjs` cover each case (9 added, 27 in file).
+- **Policy reaches the server.** New `tests/foundation/client-policy-boot.test.ts` boots the built server with `CLIENT_MIN_VERSION_IOS`, `CLIENT_LATEST_VERSION_IOS` and `FEATURE_FLAGS` set and reads them back from `GET /api/v1/client-policy`. It fails if `server.ts` stops passing `clientPolicy` to `createApp`.
+- **Proof.** With the old `scripts/compat/lib.mjs` 10 tests in `tests/compat` fail (8 of the new rename tests, plus the two existing whole-contract tests, because the old code reports the real rename); with `clientPolicy` removed from `createApp({ database, clientPolicy, ...})` the boot test fails with `expected '0.1.0' to be '7.8.9'`. Both files were restored and compared by hash.
+
 ## Acceptance criterion → actual evidence
 
 | Criterion | State | Evidence |
