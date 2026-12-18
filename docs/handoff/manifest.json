@@ -571,7 +571,7 @@
     "reviewer": "B",
     "estimateHours": 10
    },
-   "repository": "not started",
+   "repository": "partial — owner publishing runbook, handoff checklist and desk rehearsal; real store rehearsal blocked (no candidate, accounts or devices)",
    "branch": null,
    "tip": null,
    "prs": []
@@ -592,7 +592,7 @@
   },
   "DC-057": {
    "jira": null,
-   "repository": "not in Jira",
+   "repository": "partial: paywall, onboarding choice, restore and manage built and tested with a test double; no store sandbox run",
    "branch": null,
    "tip": null,
    "prs": []

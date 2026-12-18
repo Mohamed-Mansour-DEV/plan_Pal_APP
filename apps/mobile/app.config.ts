@@ -208,6 +208,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     extra: {
       ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
       ...(identity ? { identity } : {}),
+      ...(optionalEnv('PLAN_PAL_STORE_PRODUCTS') ? { store: { products: optionalEnv('PLAN_PAL_STORE_PRODUCTS') } } : {}),
       compat: { storeUrlIos: storeUrl('PLAN_PAL_STORE_URL_IOS'), storeUrlAndroid: storeUrl('PLAN_PAL_STORE_URL_ANDROID') },
       ...(release ? { release } : {}),
     },

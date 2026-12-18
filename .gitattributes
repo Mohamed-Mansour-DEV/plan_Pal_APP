@@ -5,3 +5,4 @@
 *.yaml text eol=lf
 packages/contracts/schemas/contracts.schema.json text eol=lf
 docs/architecture/endpoint-inventory.md text eol=lf
+docs/evidence/dc055/offer-matrix.csv text eol=lf
