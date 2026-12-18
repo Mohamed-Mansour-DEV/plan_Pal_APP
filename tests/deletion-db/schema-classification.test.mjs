@@ -18,6 +18,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 //            belong to a retained receipt).
 const MAP = {
   user_profiles: { kind: 'erase', userColumns: ['owner_id'] },
+  referral_codes: { kind: 'erase', userColumns: ['owner_id'] }, // DC-059
+  referral_first_paid: { kind: 'erase', userColumns: ['owner_id'] }, // DC-059
+  referral_attributions: { kind: 'erase', userColumns: ['owner_id'] }, // DC-059
+  referral_credit_events: { kind: 'erase', userColumns: ['owner_id'] }, // DC-059
+  referral_audit: { kind: 'erase', userColumns: ['owner_id'] }, // DC-059
   profile_goals: { kind: 'erase', userColumns: ['owner_id'] },
   profile_responsibilities: { kind: 'erase', userColumns: ['owner_id'] },
   task_lists: { kind: 'erase', userColumns: ['owner_id'] },
