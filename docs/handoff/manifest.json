@@ -501,8 +501,8 @@
     "reviewer": "B",
     "estimateHours": 24
    },
-   "repository": "not started",
-   "branch": null,
+   "repository": "partial — k6 workload and NOT CERTIFIED report; target load runs blocked",
+   "branch": "c-dc-049",
    "tip": null,
    "prs": []
   },
