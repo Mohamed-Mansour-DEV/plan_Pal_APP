@@ -270,6 +270,30 @@ describe('erasure', () => {
     expect(await standing(r.owner)).toMatchObject({ qualified: 1, discountPercent: 10 });
   });
 
+  it('still reverses the credit when the friend erased their account after it vested and then refunded', async () => {
+    const r = await env.referrer();
+    const { friend, sub } = await env.paidFriend(r.code, T0);
+    await a().vestDue(days(14));
+    expect(await standing(r.owner)).toMatchObject({ qualified: 1, discountPercent: 10 });
+    await erase(friend);
+    expect(await a().recordRefund(sub, days(20))).toBe('credit_reversed');
+    expect(await standing(r.owner)).toMatchObject({ qualified: 0, discountPercent: 0 });
+    const outcomes = await Promise.all(Array.from({ length: 6 }, (_, i) => env.ledgers[i % 2].recordRefund(sub, days(21))));
+    expect(outcomes.every(o => o === 'duplicate')).toBe(true);
+    expect((await credit(r.owner)).filter(e => e.kind === 'reversal')).toHaveLength(1);
+    const stored = await env.sql('SELECT subscription_digest FROM referral_credit_events WHERE owner_id=$1', [r.owner]);
+    expect(JSON.stringify(stored)).not.toContain(sub); // only the digest of the store reference is kept
+  });
+
+  it('a friend who erased before the credit vested earns nothing, and a refund then changes nothing', async () => {
+    const r = await env.referrer();
+    const { friend, sub } = await env.paidFriend(r.code, T0);
+    await erase(friend);
+    expect(await a().vestDue(days(30))).toBe(0);
+    expect(await a().recordRefund(sub, days(31))).toBe('unknown');
+    expect((await standing(r.owner)).qualified).toBe(0);
+  });
+
   it('removes an erased referrer, their code, their ledger and the links to their friends', async () => {
     const r = await env.referrer();
     const { friend } = await env.paidFriend(r.code, T0);
