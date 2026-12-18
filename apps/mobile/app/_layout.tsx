@@ -1,9 +1,10 @@
-import { Stack } from 'expo-router';
+import { Redirect, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { CompatGate } from '../src/features/compat/CompatGate';
 import { IdentityProvider, useIdentity } from '../src/features/identity/IdentityProvider';
+import { usePlanChoice } from '../src/features/subscription/planChoice';
 import { useTheme } from '../src/theme/useTheme';
 
 /**
@@ -29,11 +30,15 @@ export default function RootLayout() {
 
 function RootStack() {
   const theme = useTheme();
-  const { status } = useIdentity().snapshot;
+  const { status, session } = useIdentity().snapshot;
   const signedIn = status === 'signedIn';
+  const pathname = usePathname();
+  // DC-057: the first time an account opens the app it is offered the plan choice, Free first.
+  const { seen } = usePlanChoice(signedIn ? (session?.user.id ?? null) : null);
   const signedOut = status === 'signedOut' || status === 'unconfigured' || status === 'loading';
   return (
     <>
+      {signedIn && seen === false && pathname !== '/welcome' ? <Redirect href="/welcome" /> : null}
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -49,7 +54,9 @@ function RootStack() {
           <Stack.Screen name="task/new" options={{ title: 'New task', presentation: 'modal' }} />
           <Stack.Screen name="task/[id]" options={{ title: 'Task' }} />
           <Stack.Screen name="command" options={{ title: 'Command', presentation: 'modal' }} />
+          <Stack.Screen name="welcome" options={{ title: 'Welcome', headerShown: false }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="subscription" options={{ title: 'Plan and subscription' }} />
           <Stack.Screen name="voice" options={{ title: 'Voice' }} />
         </Stack.Protected>
         <Stack.Protected guard={signedOut}>
