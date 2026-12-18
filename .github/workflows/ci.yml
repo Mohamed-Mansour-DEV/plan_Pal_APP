@@ -158,13 +158,22 @@ jobs:
           set -o pipefail
           export JAVA_HOME="$JAVA_HOME_17_X64"
           # arm64 only: it covers current Android phones and avoids compiling native code four times.
-          if ! ./gradlew assembleDebug assembleRelease --no-daemon \
+          # A download from Maven or the Gradle plugin portal sometimes fails on the runner (for example
+          # "Plugin [id: 'org.gradle.toolchains.foojay-resolver-convention'] was not found"). Only such
+          # network failures are tried again, at most 3 times in all. A compile or test error fails at once.
+          attempt=1
+          until ./gradlew assembleDebug assembleRelease --no-daemon \
             -PreactNativeArchitectures=arm64-v8a \
-            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" 2>&1 | tee gradle.log; then
-            echo "===== Why the build failed ====="
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" 2>&1 | tee gradle.log; do
+            echo "===== Why the build failed (attempt ${attempt}) ====="
             grep -A30 "What went wrong" gradle.log | head -80 || true
-            exit 1
-          fi
+            if [ "$attempt" -ge 3 ] || ! grep -qE "could not resolve plugin artifact|Could not resolve |Could not GET |Could not HEAD |Read timed out|Connection reset|Connection timed out|Remote host terminated" gradle.log; then
+              exit 1
+            fi
+            attempt=$((attempt + 1))
+            echo "Network failure while fetching build inputs. Trying again (attempt ${attempt} of 3) in 20 seconds."
+            sleep 20
+          done
       - name: Publish the APKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

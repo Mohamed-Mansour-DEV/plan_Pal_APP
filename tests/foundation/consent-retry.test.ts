@@ -48,6 +48,9 @@ describe('DC-041 consent before every provider attempt (commands)', () => {
     expect(interpreter.calls).toBe(1);
     expect(response.statusCode).toBe(422);
     expect(response.json().error.code).toBe('CONSENT_REQUIRED');
+    // The first attempt was already sent, so the message must not claim that nothing was sent.
+    expect(response.json().error.message).toContain('An earlier attempt had already been sent');
+    expect(response.json().error.message).not.toContain('Nothing was sent');
   });
 
   it('consent revoked right after the first check: not even the first attempt is sent', async () => {
@@ -56,6 +59,7 @@ describe('DC-041 consent before every provider attempt (commands)', () => {
     expect(interpreter.calls).toBe(0);
     expect(response.statusCode).toBe(422);
     expect(response.json().error.code).toBe('CONSENT_REQUIRED');
+    expect(response.json().error.message).toContain('Nothing was sent');
   });
 });
 

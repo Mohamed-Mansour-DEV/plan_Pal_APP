@@ -95,7 +95,7 @@ function Confirm() {
     <h1 id="deletion-title" ref={heading} tabIndex={-1}>{receipt.state === 'completed' ? 'Your account was deleted' : 'Deletion is in progress'}</h1>
     <Receipt receipt={receipt} />
     <p role="status" className="notice">{receipt.state === 'completed' ? 'You have been signed out everywhere. Keep the status link from your email to check this receipt later.'
-      : 'Your account can no longer sign in. Deletion finishes automatically; use the status link from your email to check it.'}</p>
+      : 'Your account can no longer be used. Deletion finishes automatically; use the status link from your email to check it.'}</p>
   </>;
   return <>
     <h1 id="deletion-title" ref={heading} tabIndex={-1}>Confirm account deletion</h1>
