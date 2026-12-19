@@ -108,6 +108,10 @@ jobs:
         run: npm run billing:dc060:check
       - name: Verify DC-063 revenue reconciliation and reporting on isolated PostgreSQL
         run: npm run test:revenue:db
+      - name: Check the DC-072 template catalog and its content lock
+        run: npm run templates:check
+      - name: Verify DC-072 template preview, import and undo on isolated PostgreSQL
+        run: npm run test:templates:db
       - name: Run the DC-046 data retention job once
         run: npm run jobs:retention
       - name: Verify DC-002 migrations and invariants on an isolated database
