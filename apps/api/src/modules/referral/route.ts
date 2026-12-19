@@ -60,9 +60,8 @@ export function registerReferrals(app: FastifyInstance, options: ReferralOptions
     const offer = await options.redemption.reserveForAccount(owner, {
       idempotencyKey: body.idempotency_key, platform: body.platform, productKey: body.product_key, territory: body.territory,
     });
-    const outcome = offer.outcome === 'key_reused' ? 'in_progress' : offer.outcome; // key_reused is raised by reserve; never reached
     return reply.code(200).send(respond('redeemReferralReward', {
-      outcome,
+      outcome: offer.outcome,
       redemption: redemptionView(offer.redemption),
       authorization: offer.authorization
         ? { key_id: offer.authorization.keyId, signature: offer.authorization.signature, issued_at: offer.authorization.issuedAt.toISOString() }
