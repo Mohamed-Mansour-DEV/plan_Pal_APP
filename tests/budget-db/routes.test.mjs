@@ -4,6 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../apps/api/src/app.ts';
 import { EntitlementService } from '../../apps/api/src/modules/entitlements/service.ts';
+import { AI_SHARING_DOCUMENT_VERSION } from '../../apps/api/src/modules/consent/consent.ts';
+import { runNext } from '../../apps/api/src/modules/jobs/worker.ts';
+import { operationIdFor } from '../../apps/api/src/modules/usage/ledger.ts';
 import { UsageGovernor } from '../../apps/api/src/modules/usage/governor.ts';
 import { BudgetLedger } from '../../apps/api/src/modules/usage/ledger.ts';
 import { PlanMeter } from '../../apps/api/src/modules/usage/plan.ts';
@@ -278,5 +281,42 @@ describe('manual capture works when AI is blocked', () => {
     expect(response.json().error.code).toBe('PROVIDER_UNAVAILABLE');
     expect(commands.seen).toHaveLength(0);
     expect((await createTask(app, owner)).statusCode).toBe(201);
+  });
+});
+
+describe('the classification worker through the ledger', () => {
+  const jobsConfig = { allowedOwners: new Set(), paidEntitlements: true };
+  async function queuedJob(owner) {
+    await subscribe(env.sql, owner);
+    const app = createApp({ database: env.replicas[0], classification: jobsConfig, identity });
+    await app.inject({ method: 'GET', url: '/api/v1/me', headers: as(owner) });
+    await env.sql('INSERT INTO consents(owner_id, ai_sharing, document_version, granted_at) VALUES ($1, true, $2, now()) ON CONFLICT DO NOTHING', [owner, AI_SHARING_DOCUMENT_VERSION]);
+    expect((await app.inject({ method: 'POST', url: '/api/v1/tasks', headers: as(owner), payload: { title: 'Study calculus' } })).statusCode).toBe(201);
+  }
+  const worker = (extractEvidence, budget = roomy()) => ({
+    database: env.replicas[1], config: jobsConfig, extractEvidence, random: () => 0, model: 'test-model',
+    usage: new UsageGovernor(env.replicas[1], limits(), { plan: new PlanMeter(env.replicas[1], PLAN), ledger: new BudgetLedger(budget) }),
+  });
+
+  it('an extractor that throws keeps the incurred cost, releases the plan unit, and the retry is a separate operation', async () => {
+    const owner = randomUUID();
+    await queuedJob(owner);
+    expect(await runNext(worker(async () => { throw new Error('provider down'); }))).not.toBe('succeeded');
+    const [job] = await env.sql('SELECT id, attempt FROM jobs WHERE owner_id = $1', [owner]);
+    const [row] = await env.sql('SELECT operation_id, state FROM budget_reservation WHERE owner_id = $1', [owner]);
+    expect(row.state).toBe('failed');
+    expect(row.operation_id).toBe(operationIdFor('classification', job.id, String(job.attempt - 1 || 1)));
+    expect((await env.sql('SELECT micros::int AS micros FROM budget_spend WHERE owner_id = $1', [owner]))[0].micros).toBeGreaterThan(0);
+    expect(await n('SELECT COALESCE(sum(used),0)::int AS n FROM plan_usage WHERE owner_id = $1', [owner])).toBe(0);
+    expect(await verifyLedger(env.replicas[0])).toEqual({ mismatches: 0, details: [] });
+  });
+
+  it('a ceiling that refuses the worker stops the job without a provider call (owner level: not allowed; no retry loop)', async () => {
+    const owner = randomUUID();
+    await queuedJob(owner);
+    let calls = 0;
+    await runNext(worker(async () => { calls += 1; throw new Error('must not be called'); }, roomy({ owner: { moneyMicrosPerDay: 1 } })));
+    expect(calls).toBe(0);
+    expect(await n('SELECT count(*)::int AS n FROM budget_reservation WHERE owner_id = $1', [owner])).toBe(0);
   });
 });

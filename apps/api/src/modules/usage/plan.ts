@@ -42,7 +42,7 @@ export type PlanPolicy = Readonly<Record<Tier, Readonly<Record<PlanUnit, number>
 
 /**
  * STARTING VALUES, NOT APPROVED. The paid allowances must come from owner-approved unit economics (DC-065,
- * DC-048 cost model) and match what the paywall says (DC-057 `PLAN_PAL_PRO_PLUS_LIMITS`). Override with PLAN_*.
+ * DC-048 cost model) and match what the paywall says (DC-057 `PLAN_PAL_PRO_PLUS_LIMITS`). DC-065 adds money and token ceilings per period on top. Override with PLAN_*.
  */
 export const DEFAULT_PLAN_POLICY: PlanPolicy = Object.freeze({
   pro: Object.freeze({ ai_job: 300, audio_second: 3_600 }),

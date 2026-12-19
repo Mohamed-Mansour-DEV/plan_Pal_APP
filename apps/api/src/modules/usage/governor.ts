@@ -37,7 +37,7 @@ export const DAY_SECONDS = 86_400;
 
 /**
  * Starting values. They are NOT approved paid quotas: the funded quotas need the owner-approved unit
- * economics (DC-065). They bound what one account and the whole system can consume per UTC day.
+ * economics (owner decision; DC-065 adds the money and token ceilings in the budget ledger). They bound what one account and the whole system can consume per UTC day.
  */
 export type UsageLimits = Readonly<{
   owner: Readonly<{ aiJobsPerDay: number; tokensPerDay: number; audioSecondsPerDay: number }>;
