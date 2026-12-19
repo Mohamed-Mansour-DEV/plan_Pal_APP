@@ -28,6 +28,10 @@ export const templateSummary = { id: ids.template, slug: 'exam-two-weeks', versi
 export const templateTask = { key: 'syllabus', title: 'List every topic on the syllabus', notes: '', duration_minutes: 45, due: { day: 0, time: '18:00' } };
 export const templateImport = { id: ids.job, template_id: ids.template, slug: 'exam-two-weeks', version: 1, title: 'Exam in two weeks', start_date: '2026-11-02',
   list_id: ids.list, list_created: true, task_ids: [ids.task], created_at: t, undone_at: null };
+const orgId = '12000000-0000-4000-8000-000000000001';
+const org = { id: orgId, name: 'Study group', role: 'owner', seat_limit: 5, seats_used: 1, created_at: t };
+const orgMember = { user_id: ids.owner, role: 'owner', joined_at: t };
+const orgInvitation = { id: '13000000-0000-4000-8000-000000000001', role: 'member', label: 'Fixture invite', created_by: ids.owner, created_at: t, expires_at: '2026-12-09T08:00:00Z' };
 export const responseExamples = {
   UserProfile: profile, Task: task, TaskPage: { items: [task], nextCursor: null },
   TaskDetail: { task, classification, block: null }, Classification: classified,
@@ -39,6 +43,9 @@ export const responseExamples = {
   Transcription: { text: 'Create a task to submit assignment.' }, CommandDraft: draft,
   CommandResult: { kind: 'task', value: task }, List: list, ListPage: { items: [list] }, Job: job,
   Consent: { owner_id: ids.owner, version: 1, ai_sharing: false, document_version: 'fixture-only-v1', granted_at: null, revoked_at: null },
+  Organization: org, OrganizationPage: { items: [org] }, OrganizationMember: orgMember, OrganizationMemberPage: { items: [orgMember] },
+  OrganizationInvitation: orgInvitation, OrganizationInvitationPage: { items: [orgInvitation] },
+  OrganizationInvitationCreated: { invitation: orgInvitation, token: 'fixture-only-invitation-token-0000000000' },
   Entitlements: { tier: 'pro', entitlements: ['ad_free', 'ai', 'voice'], state: 'active', access_until: '2026-12-02T08:00:00Z', auto_renew: true, store: 'apple', account_binding_token: ids.owner, deletion_notice: 'Deleting your Plan Pal account does not cancel your subscription. Cancel it in your Apple ID subscriptions first.', checked_at: t },
   DeletionReceipt: receipt, PublicDeletionAcknowledgment: { message: 'If the request is eligible, verification instructions will be sent.' },
   ReferralStatus: { code: 'ABCDEFGH23', share_url: 'https://example.invalid/r/ABCDEFGH23', friends: { joined: 3, waiting: 1, qualified: 2, under_review: 0 }, rewards_redeemed: 0, discount_percent: 12, next_discount_percent: 14, qualification_days: 14, reward: 'available', campaign: 'open', redemption: null, used_code: false },
@@ -73,6 +80,8 @@ export const requestExamples = {
   ListCreate: { name: 'Study' }, ListPatch: { expected_version: 1, sort_order: 2 },
   ListDeleteQuery: { expected_version: 1, target_list_id: ids.list, expected_target_version: 1 },
   ConsentPatch: { expected_version: 1, ai_sharing: false, document_version: 'fixture-only-v1' },
+  OrganizationCreate: { name: 'Study group' }, OrganizationMemberPatch: { role: 'admin' }, OrganizationInvitationCreate: { role: 'member', label: 'Fixture invite' },
+  OrganizationInvitationAccept: { token: 'fixture-only-invitation-token-0000000000' }, OrganizationOwnershipTransfer: { new_owner_id: ids.other }, OrganizationSeatsPatch: { seat_limit: 8 },
   PurchaseProof: { platform: 'apple', token: 'fixture-only-proof' },
   RestoreRequest: { proofs: [{ platform: 'apple', token: 'fixture-only-proof' }] },
   ReferralStatusQuery: { platform: 'apple', territory: 'DE' },
