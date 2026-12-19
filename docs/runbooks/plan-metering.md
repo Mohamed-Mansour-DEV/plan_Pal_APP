@@ -1,7 +1,7 @@
 # Plan-aware metering (DC-058)
 
 Ticket SCRUM-93. Owner C, reviewer A. Code: `apps/api/src/modules/usage/plan.ts` (plan meter), `usage/governor.ts`
-(DC-048 reservation, now with the plan step), `entitlements/gate.ts`. Migration `db/migrations/012_dc058_plan_metering.sql`.
+(DC-048 reservation, now with the plan step), `entitlements/gate.ts`. Migration `db/migrations/013_dc058_plan_metering.sql`.
 
 ## What it does
 

@@ -5,7 +5,7 @@ Ticket: DC-058 / SCRUM-93. Owner C (handed over by B), reviewer A. Estimate 14 h
 Single final outcome: AI/voice paid-tier quotas are enforced consistently without losing user work.
 Base: branch arda-dc-056 at 635b684 (DC-056, PR #77, not merged yet), which includes main at 2e96893.
 Branch: c-dc-058. The PR must be merged after #77.
-Migration: db/migrations/012_dc058_plan_metering.sql (new tables only).
+Migration: db/migrations/013_dc058_plan_metering.sql (new tables only).
 ```
 
 ## Status
@@ -40,7 +40,7 @@ Migration: db/migrations/012_dc058_plan_metering.sql (new tables only).
 
 | Path | Change |
 |---|---|
-| `db/migrations/012_dc058_plan_metering.sql` | `plan_usage`, `usage_wallets`, `plan_usage_ledger` |
+| `db/migrations/013_dc058_plan_metering.sql` | `plan_usage`, `usage_wallets`, `plan_usage_ledger` |
 | `apps/api/src/modules/usage/plan.ts` | new: plan meter, policy, wallets, summary |
 | `apps/api/src/modules/usage/governor.ts` | plan step inside `reserve`; `settle(ticket, actual, delivered)`; plan refusal messages |
 | `apps/api/src/modules/entitlements/gate.ts` | bought units also open the gate, for their capability only |
@@ -49,7 +49,7 @@ Migration: db/migrations/012_dc058_plan_metering.sql (new tables only).
 | `apps/api/src/server.ts`, `jobs/classification-worker.ts` | create the plan meter from `PLAN_*` |
 | `apps/api/src/data/owner-migration.ts` | the three tables move with an owner (DC-046) |
 | `tests/deletion-db/schema-classification.test.mjs` | the three tables are erased with the account (DC-040) |
-| `scripts/contracts/test-db.mjs` | migration list includes 012 |
+| `scripts/contracts/test-db.mjs` | migration list: main's 012 (DC-060), then 013 (DC-058) |
 | `tests/usage-db/plan.test.mjs` | 21 new tests |
 | `docs/runbooks/plan-metering.md`, `.env.example`, `docs/handoff/manifest.json` | operator documentation, settings, manifest entry |
 

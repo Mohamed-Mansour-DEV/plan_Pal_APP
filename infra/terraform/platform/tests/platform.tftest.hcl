@@ -89,8 +89,16 @@ run "production_is_private_redundant_and_unpublished" {
     error_message = "With AI off, no task receives the provider key."
   }
   assert {
-    condition     = alltrue([for block in values(aws_s3_bucket_public_access_block.private) : block.restrict_public_buckets && block.block_public_policy])
-    error_message = "Buckets must block public access."
+    condition     = alltrue([for block in values(aws_s3_bucket_public_access_block.private) :
+      block.block_public_acls && block.ignore_public_acls && block.block_public_policy && block.restrict_public_buckets
+    ])
+    error_message = "Buckets must block public ACLs and policies and restrict public access."
+  }
+  assert {
+    condition     = aws_db_instance.main.storage_encrypted && alltrue([for configuration in values(aws_s3_bucket_server_side_encryption_configuration.private) :
+      one(one(configuration.rule).apply_server_side_encryption_by_default).sse_algorithm == "AES256"
+    ])
+    error_message = "Database and S3 storage must use encryption at rest."
   }
 }
 
