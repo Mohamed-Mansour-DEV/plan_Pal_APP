@@ -37,6 +37,9 @@ describe('referral model', () => {
       'Your reward: 14% off one month of Pro or Pro Plus (monthly plans only).', 'With one more qualified friend: 16% off one month.', '1 reward redeemed so far.',
     ]);
     expect(rewardLines(status({ discount_percent: 30, next_discount_percent: null }))[1]).toBe('You have reached the largest reward.');
+    expect(rewardLines(status({ reward: 'redeemed', discount_percent: 14, next_discount_percent: 16, rewards_redeemed: 1 }))[0]).toBe(
+      'Your latest reward was redeemed. The next one needs another qualified friend.',
+    );
   });
 
   it('shows the stored store price, the effective discount when it differs, and makes no automatic-renewal promise', () => {

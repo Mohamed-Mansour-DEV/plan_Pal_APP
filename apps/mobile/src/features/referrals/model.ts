@@ -97,7 +97,9 @@ export function friendLines(status: ReferralStatus): string[] {
 /** What the person has earned and what the next qualified friend would add. */
 export function rewardLines(status: ReferralStatus): string[] {
   const lines: string[] = [];
-  if (status.discount_percent > 0) {
+  if (status.reward === 'redeemed') {
+    lines.push('Your latest reward was redeemed. The next one needs another qualified friend.');
+  } else if (status.discount_percent > 0) {
     lines.push(`Your reward: ${status.discount_percent}% off one month of Pro or Pro Plus (monthly plans only).`);
   } else {
     lines.push('You earn a reward when a friend you invited subscribes and keeps their plan.');
@@ -126,7 +128,7 @@ export function offerLines(r: Redemption, now: Date, locale?: string): string[] 
   if (r.state === 'reserved') {
     const expires = new Date(r.expires_at);
     lines.push(expires.getTime() > now.getTime()
-      ? `This offer is held for you until ${expires.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}.`
+      ? `This offer is held for you until ${expires.toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`
       : 'This offer has expired. If you did not finish in the store, your reward comes back once the store confirms it.');
   }
   if (r.state === 'failed') lines.push('The purchase did not go through. Your reward comes back once the store confirms nothing was redeemed.');

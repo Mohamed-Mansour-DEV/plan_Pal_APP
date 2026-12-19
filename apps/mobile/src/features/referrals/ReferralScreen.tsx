@@ -18,7 +18,8 @@ type Load = { status: 'loading' } | { status: 'ready'; data: ReferralStatus } | 
 function refusal(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 404 && error.code === 'NOT_FOUND') return error.detail ?? 'This invite code is not valid.';
-    if ([409, 422].includes(error.status) && error.detail) return error.detail;
+    if (error.status === 409) return error.detail ?? 'This reward changed. Reload the screen and try again.';
+    if (error.status === 422 && error.detail) return error.detail;
     if (error.code === 'RATE_LIMITED') return 'Too many tries. Wait a while and try again.';
   }
   return describeError(error);
@@ -149,13 +150,12 @@ export function ReferralScreen() {
             {load.data.redemption && load.data.reward === 'in_progress' ? (
               <>
                 {offerLines(load.data.redemption, new Date()).map((line) => <MetaText key={line}>{line}</MetaText>)}
-                {load.data.redemption.state === 'reserved' && canRedeemHere ? (
+                {load.data.redemption.state === 'reserved' && canRedeemHere && new Date(load.data.redemption.expires_at).getTime() > Date.now() ? (
                   <Button label={busy === 'store' ? 'Opening the store…' : `Continue in ${STORE_NAME[load.data.redemption.platform]}`} disabled={busy !== null}
                     onPress={() => void continueInStore(load.data.redemption!)} />
                 ) : null}
               </>
             ) : null}
-            {load.data.reward === 'redeemed' ? <MetaText>Your latest reward was redeemed. The next one needs another qualified friend.</MetaText> : null}
             {load.data.reward === 'available' && load.data.campaign === 'blocked' ? (
               <MetaText>Rewards cannot be redeemed in your store yet. Your qualified friends still count.</MetaText>
             ) : null}
@@ -164,7 +164,7 @@ export function ReferralScreen() {
             ) : null}
             {load.data.reward === 'available' && load.data.campaign === 'open' && canRedeemHere ? (
               <>
-                <MetaText>Choose the monthly plan for your reward. You will see the exact store price before you pay.</MetaText>
+                <MetaText>Choose the monthly plan for your reward. You will see the exact store price before you pay. Tapping a plan holds that offer for a limited time.</MetaText>
                 {(['pro_monthly', 'pro_plus_monthly'] as const).map((key) => (
                   <Button key={key} kind="secondary" label={`Use reward on ${PRODUCT_NAME[key]}`} disabled={busy !== null} onPress={() => void reserve(key)} />
                 ))}

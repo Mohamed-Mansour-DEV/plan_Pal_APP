@@ -43,7 +43,7 @@ export default function SettingsScreen() {
       </Surface>
       <Surface>
         <SectionTitle>Invite friends</SectionTitle>
-        <BodyText>Share your invite code. When a friend subscribes and keeps their plan, you earn a discount on a monthly plan.</BodyText>
+        <BodyText>Share your invite code and see who has joined. Rewards are shown on the invite screen.</BodyText>
         <Button label="Invite friends" kind="secondary" onPress={() => router.push('/referrals')} />
       </Surface>
       <Surface>
