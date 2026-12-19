@@ -40,7 +40,8 @@ describe('DC-055 store offer plan (proposal only)', () => {
 
   it('matches the CSV on disk, and every referral row is blocked or a control', () => {
     const csv = buildOfferMatrix(plan);
-    expect(readFileSync(outputPath, 'utf8')).toBe(csv);
+    // A Windows checkout may turn LF into CRLF; the content, not the line ending, is what must match.
+    expect(readFileSync(outputPath, 'utf8').replaceAll('\r\n', '\n')).toBe(csv);
     const rows = csv.trim().split('\n').slice(1);
     expect(rows).toHaveLength(192);
     const statuses = new Set(rows.map(row => row.split(',').at(-1)));

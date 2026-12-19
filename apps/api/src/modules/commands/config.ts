@@ -1,10 +1,11 @@
 import { ConfigurationError } from '../../config.js';
+import { entitlementsEnabled } from '../entitlements/config.js';
 
 /**
  * DC-021 server setting. Typed and spoken AI commands are a paid capability
  * (Section 21: paid wallet only, no free subsidy) and stay OFF unless enabled.
- * Until entitlements (DC-056/058) and AI consent (DC-041) exist, only owners in
- * COMMANDS_ALLOWED_OWNERS (funded test accounts) may use them.
+ * Owners in COMMANDS_ALLOWED_OWNERS (funded test accounts) may use them, and so may owners whose verified
+ * store subscription grants AI (DC-056, ENTITLEMENTS_ENABLED=true; then the list may be empty). AI consent (DC-041) still applies.
  */
 export type CommandsConfig = Readonly<{ apiKey: string; model: string; allowedOwners: ReadonlySet<string> }>;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -19,7 +20,7 @@ export function commandsConfig(env: Readonly<Record<string, string | undefined>>
   if (!apiKey) errors.push('OPENAI_API_KEY');
   if (!model || !/^[A-Za-z0-9._:-]{1,100}$/.test(model)) errors.push('OPENAI_MODEL_ID');
   const owners = (env.COMMANDS_ALLOWED_OWNERS ?? '').split(',').map((item) => item.trim()).filter(Boolean);
-  if (owners.length === 0 || owners.some((owner) => !uuid.test(owner))) errors.push('COMMANDS_ALLOWED_OWNERS');
+  if ((owners.length === 0 && !entitlementsEnabled(env)) || owners.some((owner) => !uuid.test(owner))) errors.push('COMMANDS_ALLOWED_OWNERS');
   if (errors.length) throw new ConfigurationError(errors); // names only, never values
   return Object.freeze({ apiKey, model, allowedOwners: new Set(owners.map((owner) => owner.toLowerCase())) });
 }

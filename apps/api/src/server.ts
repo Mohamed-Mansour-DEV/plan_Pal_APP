@@ -18,6 +18,14 @@ import { readOwnerLimits } from './security/limits.js';
 import { stdoutAccessLog } from './security/access-log.js';
 import { readClientPolicy } from './modules/compat/policy.js';
 import { readUsageLimits, UsageGovernor } from './modules/usage/governor.js';
+import { PlanMeter, readPlanPolicy } from './modules/usage/plan.js';
+import { assertTestAdapterAllowed, entitlementsEnabled, readProductMap } from './modules/entitlements/config.js';
+import { EntitlementService } from './modules/entitlements/service.js';
+import { confirmRedemptionFromStoreEvent, ReferralRedemption } from './modules/referral/redemption.js';
+import { ReferralLedger } from './modules/referral/ledger.js';
+import { readShareUrlBase, ReferralStatusReader } from './modules/referral/status.js';
+import { TestStoreAdapter } from './modules/entitlements/test-adapter.js';
+import type { StoreAdapter } from './modules/entitlements/adapter.js';
 
 async function main() {
   configureLogging({ service: 'api' });
@@ -34,8 +42,29 @@ async function main() {
   const accessLog = (process.env.API_ACCESS_LOG ?? '').trim().toLowerCase();
   if (!['', 'on', 'off'].includes(accessLog)) throw new ConfigurationError(['API_ACCESS_LOG']);
   const database = new PostgresDatabase(config.databaseUrl, readDatabasePoolConfig(process.env));
-  const usage = new UsageGovernor(database, readUsageLimits(process.env)); // DC-048: quotas shared through PostgreSQL by every replica
-  const app = createApp({ database, clientPolicy,
+  // DC-048: quotas shared through PostgreSQL by every replica. DC-058: plus the account's plan allowance or bought units.
+  const usage = new UsageGovernor(database, readUsageLimits(process.env), { plan: new PlanMeter(database, readPlanPolicy(process.env)) });
+  // DC-056: verified subscriptions. Off unless ENTITLEMENTS_ENABLED=true. No real Apple or Google adapter ships yet
+  // (needs owner store credentials), so only the signed TEST adapter can be switched on, and only in local or test environments.
+  const adapters: StoreAdapter[] = [];
+  const testSecret = process.env.STORE_TEST_ADAPTER_SECRET?.trim();
+  if (testSecret) {
+    if (!entitlementsEnabled(process.env)) throw new ConfigurationError(['STORE_TEST_ADAPTER_SECRET']);
+    assertTestAdapterAllowed(process.env); // only PLANPAL_ENV=local or test; staging and production refuse
+    adapters.push(new TestStoreAdapter('apple', testSecret), new TestStoreAdapter('google', testSecret));
+  }
+  const entitlements = new EntitlementService(database, { adapters, products: readProductMap(process.env), onOfferRedeemed: confirmRedemptionFromStoreEvent });
+  const paid = entitlementsEnabled(process.env) ? entitlements : undefined; // feature gates use it only when enabled
+  // DC-061: referral routes only with REFERRALS_ENABLED=true. No store offer signer ships (owner key), so an Apple
+  // promotional offer answers 503 until one is configured; Google offers need no server signature.
+  const referralsFlag = (process.env.REFERRALS_ENABLED ?? '').trim().toLowerCase();
+  if (!['', 'true', 'false'].includes(referralsFlag)) throw new ConfigurationError(['REFERRALS_ENABLED']);
+  const referrals = referralsFlag === 'true' ? (() => {
+    const ledger = new ReferralLedger(database);
+    const redemption = new ReferralRedemption(database);
+    return { ledger, redemption, status: new ReferralStatusReader(database, ledger, redemption, readShareUrlBase(process.env)) };
+  })() : undefined;
+  const app = createApp({ database, clientPolicy, entitlements, ...(referrals ? { referrals } : {}),
     trustedProxies: readTrustedProxies(process.env),
     ...(accessLog === 'off' ? {} : { accessLog: stdoutAccessLog }), // DC-029: allow-listed fields only
     ...(verifier ? { identity: verifier } : {}),
@@ -48,13 +77,13 @@ async function main() {
     allowedOrigins: readAllowedOrigins(process.env.ALLOWED_ORIGINS),
     ...(voice ? { transcription: {
       provider: createOpenAITranscriber(new OpenAI({ apiKey: voice.apiKey, maxRetries: 0, fetch: observedFetch('transcription') })),
-      model: voice.model, allowedOwners: voice.allowedOwners, limits: limits.transcription, usage,
+      model: voice.model, allowedOwners: voice.allowedOwners, limits: limits.transcription, usage, ...(paid ? { entitlements: paid } : {}),
     } } : {}),
     ...(classification ? { classification } : {}),
     ...(commands ? { commands: {
       provider: createOpenAIInterpreter(new OpenAI({ apiKey: commands.apiKey, maxRetries: 0, fetch: observedFetch('commands') })),
       model: commands.model, allowedOwners: commands.allowedOwners,
-      perMinute: limits.commands.perMinute, perDay: limits.commands.perDay, usage,
+      perMinute: limits.commands.perMinute, perDay: limits.commands.perDay, usage, ...(paid ? { entitlements: paid } : {}),
     } } : {}),
   });
   const stop = () => { void app.close().catch(() => { process.exitCode = 1; }); };

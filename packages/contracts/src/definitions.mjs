@@ -95,6 +95,49 @@ export const schemas = {
   ErrorEnvelope: object({ error: object({ code: values('UNAUTHENTICATED', 'NOT_FOUND', 'VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'QUOTA_EXHAUSTED', 'CONSENT_REQUIRED', 'PROVIDER_UNAVAILABLE', 'INTERNAL_ERROR'), message: str(1000, 1), fieldErrors: array(ref('FieldError')), requestId: str(200, 1), reset_at: utc }, ['code', 'message', 'requestId']) }),
   Consent: object({ owner_id: uuid, version, ai_sharing: bool, document_version: str(100, 1), granted_at: nullable(utc), revoked_at: nullable(utc) }),
   ConsentPatch: object({ ...expected, ai_sharing: bool, document_version: str(100, 1) }),
+  // DC-056: verified subscription entitlements. The server decides these from authenticated store state; a client cannot set them.
+  PurchaseProof: object({ platform: values('apple', 'google'), token: str(16384, 1) }),
+  RestoreRequest: object({ proofs: { ...array(ref('PurchaseProof'), 10), minItems: 1 } }),
+  Entitlements: object({
+    tier: values('free', 'pro', 'pro_plus'),
+    entitlements: array(values('ai', 'voice', 'ad_free'), 3, true),
+    state: values('none', 'pending', 'active', 'grace', 'canceled', 'refunded', 'expired'),
+    access_until: nullable(utc), auto_renew: bool, store: nullable(values('apple', 'google')),
+    account_binding_token: uuid, deletion_notice: nullable(str(500, 1)), checked_at: utc,
+  }),
+  // DC-061: referral experience. Counts, reward state and offer terms come from the server's ledgers (DC-059, DC-060); the client sends no counts or prices.
+  ReferralStatusQuery: object({ platform: values('apple', 'google'), territory: { type: 'string', pattern: '^[A-Z]{2,3}$' } }, []),
+  ReferralStatus: object({
+    code: { type: 'string', pattern: '^[A-HJKMNP-Z2-9]{10}$' },
+    share_url: nullable({ ...str(500, 1), format: 'uri', pattern: '^https://' }),
+    friends: object({ joined: integer(0), waiting: integer(0), qualified: integer(0), under_review: integer(0) }),
+    rewards_redeemed: integer(0),
+    discount_percent: integer(0, 30),
+    next_discount_percent: nullable(integer(1, 30)),
+    qualification_days: integer(1, 365),
+    reward: values('none', 'available', 'in_progress', 'redeemed'),
+    campaign: values('open', 'blocked', 'unknown'),
+    redemption: nullable(ref('ReferralRedemption')),
+    used_code: bool,
+  }),
+  ReferralCodeEntry: object({ code: str(40, 1) }),
+  ReferralCodeAccepted: object({ accepted: { const: true } }),
+  ReferralRedeemRequest: object({
+    platform: values('apple', 'google'), product_key: values('pro_monthly', 'pro_plus_monthly'),
+    territory: { type: 'string', pattern: '^[A-Z]{2,3}$' }, idempotency_key: { ...str(100, 8), pattern: '^[A-Za-z0-9._:-]+$' },
+  }),
+  ReferralRedemption: object({
+    id: uuid, state: values('reserved', 'consumed', 'failed', 'released'),
+    platform: values('apple', 'google'), product_key: values('pro_monthly', 'pro_plus_monthly'),
+    earned_percent: integer(1, 30), effective_percent: integer(1, 100),
+    regular_price_minor: integer(1), offer_price_minor: integer(0), currency: { type: 'string', pattern: '^[A-Z]{3}$' },
+    duration: values('P1M'), expires_at: utc, store_product_id: str(150, 1), offer_ref: str(200, 1),
+  }),
+  ReferralOffer: object({
+    outcome: values('reserved', 'replayed', 'in_progress', 'already_redeemed'),
+    redemption: ref('ReferralRedemption'),
+    authorization: nullable(object({ key_id: str(200, 1), signature: str(4096, 1), issued_at: utc })),
+  }),
   JobReference: object({ job_id: uuid, status_url: { type: 'string', pattern: '^/api/v1/jobs/[0-9a-fA-F-]{36}$' } }),
   Job: object({ ...ownedVersioned, kind: values('classification', 'transcription', 'planning'), state: values('queued', 'running', 'succeeded', 'failed', 'cancelled'), source_version: version, context_version: version, attempt: integer(0), max_attempts: integer(1), result: nullable(ref('JobResult')), error: nullable(ref('ErrorEnvelope')), ...timestamps }),
   JobResult: { oneOf: [result('classification', ref('Classification')), result('transcription', ref('Transcription')), result('planning', ref('PlanProposal'))] },
@@ -141,6 +184,10 @@ schemas.Task.allOf = [
 ];
 schemas.Consent.allOf = [
   { if: { properties: { ai_sharing: { const: true } } }, then: { properties: { granted_at: utc, revoked_at: { type: 'null' } } } },
+];
+schemas.Entitlements.allOf = [
+  { if: { properties: { tier: { const: 'free' } } }, then: { properties: { entitlements: { maxItems: 0 }, access_until: { type: 'null' }, auto_renew: { const: false } }, },
+    else: { properties: { entitlements: { minItems: 1 }, access_until: utc, state: values('active', 'grace', 'canceled') } } },
 ];
 schemas.DeletionReceipt.allOf = [
   { if: { properties: { state: { const: 'completed' } } }, then: { properties: { completed_at: utc } }, else: { properties: { completed_at: { type: 'null' } } } },
@@ -189,6 +236,12 @@ op('get', '/jobs/{id}', 'getJob', null, 'Job');
 op('delete', '/jobs/{id}', 'cancelJob', null, 'Job', 200);
 op('get', '/consents', 'getConsent', null, 'Consent');
 op('patch', '/consents', 'patchConsent', 'ConsentPatch', 'Consent');
+op('get', '/entitlements', 'getEntitlements', null, 'Entitlements');
+op('post', '/entitlements/verify', 'verifyPurchase', 'PurchaseProof', 'Entitlements');
+op('post', '/entitlements/restore', 'restorePurchases', 'RestoreRequest', 'Entitlements');
+op('get', '/referrals', 'getReferralStatus', 'ReferralStatusQuery', 'ReferralStatus', 200, { input: 'query' });
+op('post', '/referrals/code', 'enterReferralCode', 'ReferralCodeEntry', 'ReferralCodeAccepted');
+op('post', '/referrals/redemptions', 'redeemReferralReward', 'ReferralRedeemRequest', 'ReferralOffer', 200, { idempotent: true });
 op('post', '/account/deletion', 'requestAccountDeletion', 'DeletionRequest', 'DeletionReceipt', 202, { idempotent: true });
 op('post', '/account/deletion-requests', 'requestPublicDeletion', 'PublicDeletionRequest', 'PublicDeletionAcknowledgment', 202, { public: true });
 op('post', '/account/deletion-requests/verify', 'verifyPublicDeletion', 'PublicDeletionVerify', 'DeletionReceipt', 202, { public: true, idempotent: true });

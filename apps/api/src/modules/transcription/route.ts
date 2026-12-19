@@ -26,6 +26,8 @@ import type { TranscriptionProvider } from './provider.js';
 import { checkWav, MAX_UPLOAD_BYTES, WAV_MESSAGES } from './wav.js';
 import { LIMITS, OwnerThrottle, withBoundedRetry, type OwnerLimits } from '../../security/limits.js';
 import { admit, type UsageGovernor } from '../usage/governor.js';
+import { mayUsePaidFeature } from '../entitlements/gate.js';
+import type { EntitlementGate } from '../entitlements/service.js';
 import { requireAiConsent, REVOKED_DURING_REQUEST, type ConsentGate } from '../consent/consent.js';
 
 export const PROVIDER_TIMEOUT_MS = 20_000; // Section 12: 20-second server timeout
@@ -35,6 +37,8 @@ export interface TranscriptionOptions {
   provider: TranscriptionProvider;
   model: string;
   allowedOwners: ReadonlySet<string>;
+  /** DC-056: verified subscriptions that also unlock voice (the allow-list still applies). */
+  entitlements?: EntitlementGate;
   timeoutMs?: number;
   /** DC-029 per-owner limits; defaults to LIMITS.transcriptionsPerMinute / PerDay. */
   limits?: OwnerLimits;
@@ -63,10 +67,10 @@ export function registerTranscription(app: FastifyInstance, options: Transcripti
       done(new DomainError(422, 'VALIDATION_ERROR', 'Send the recording as multipart/form-data with one "audio" file.'), undefined);
     });
 
-    const eligibleOwner = (ownerId: string) => {
+    const eligibleOwner = async (ownerId: string) => {
       const owner = ownerId.toLowerCase();
       if (!options) throw unavailable('Voice transcription is not available right now. You can add tasks by typing.');
-      if (!options.allowedOwners.has(owner)) throw new DomainError(429, 'QUOTA_EXHAUSTED', 'Voice capture is part of paid plans. You can add tasks by typing for free.');
+      if (!await mayUsePaidFeature(options.allowedOwners, options.entitlements, owner, 'voice', options.usage?.plan)) throw new DomainError(429, 'QUOTA_EXHAUSTED', 'Voice capture is part of paid plans. You can add tasks by typing for free.');
       return owner;
     };
 
@@ -75,13 +79,13 @@ export function registerTranscription(app: FastifyInstance, options: Transcripti
       // or the owner is not funded, the upload is refused without buffering any audio.
       // DC-041: without AI-sharing consent nothing is read, so no recording ever reaches the provider.
       preParsing: async (request) => {
-        const owner = eligibleOwner(requireIdentity(request).ownerId);
+        const owner = await eligibleOwner(requireIdentity(request).ownerId);
         await requireAiConsent(consent, owner, VOICE_CONSENT_MESSAGE);
       },
     }, async (request, reply) => {
       const form = request.body instanceof AudioForm ? request.body : null;
       try {
-        const owner = eligibleOwner(requireIdentity(request).ownerId);
+        const owner = await eligibleOwner(requireIdentity(request).ownerId);
         if (!options) throw unavailable('Voice transcription is not available right now.');
         if (!form?.audio) throw new DomainError(422, 'VALIDATION_ERROR', 'Attach one recording in the "audio" field.');
         const check = checkWav(form.audio.bytes());
@@ -99,14 +103,16 @@ export function registerTranscription(app: FastifyInstance, options: Transcripti
         try {
           const audio = form.audio;
           // DC-048: shared reservation (audio seconds measured from the bytes), made right before the only provider request.
-          const ticket = await admit(options.usage, reply, { owner, feature: 'voice', model: options.model, audioSeconds: check.seconds }, 'voice capture');
+          const ticket = await admit(options.usage, reply, { owner, feature: 'voice', model: options.model, audioSeconds: check.seconds, funded: options.allowedOwners.has(owner) }, 'voice capture');
           // One attempt only (LIMITS.transcriptionMaxAttempts = 1), so the check above is the one just before the only provider request.
-          let outcome: Awaited<ReturnType<typeof options.provider.transcribe>>;
+          let outcome: Awaited<ReturnType<typeof options.provider.transcribe>> | undefined;
           try {
             outcome = await withBoundedRetry((timeoutMs) => options.provider.transcribe({ audio: audio.bytes(), model: options.model, timeoutMs }),
               { timeoutMs: options.timeoutMs ?? PROVIDER_TIMEOUT_MS, maxAttempts: LIMITS.transcriptionMaxAttempts });
           } finally {
-            if (ticket) await options.usage?.settle(ticket, null); // settled once, also when the provider call throws
+            // Settled once, also when the provider call throws. DC-058: a failed call gives the voice seconds back.
+            const delivered = outcome !== undefined && outcome.kind !== 'timeout' && outcome.kind !== 'error';
+            if (ticket) await options.usage?.settle(ticket, null, delivered);
           }
           if (outcome.kind === 'timeout') throw unavailable('Transcription took too long. Nothing was saved. Try again or type the task.');
           if (outcome.kind === 'error') throw unavailable('Transcription is unavailable right now. Nothing was saved. Try again or type the task.');

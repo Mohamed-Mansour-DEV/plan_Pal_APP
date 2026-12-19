@@ -501,8 +501,8 @@
     "reviewer": "B",
     "estimateHours": 24
    },
-   "repository": "not started",
-   "branch": null,
+   "repository": "partial — k6 workload and NOT CERTIFIED report; target load runs blocked",
+   "branch": "c-dc-049",
    "tip": null,
    "prs": []
   },
@@ -598,11 +598,18 @@
    "prs": []
   },
   "DC-058": {
-   "jira": null,
-   "repository": "not in Jira",
-   "branch": null,
+   "jira": {
+    "key": "SCRUM-93",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "C (handed over by B)",
+    "reviewer": "A",
+    "estimateHours": 14
+   },
+   "repository": "open (PR #83) — plan-aware metering built and tested on PostgreSQL (plan periods, wallets, release on failure, route-level release and wallet-gate tests); migration 013 after DC-060's 012; paid allowances are ASSUMED starting values",
+   "branch": "c-dc-058",
    "tip": null,
-   "prs": []
+   "prs": [83]
   },
   "DC-059": {
    "jira": null,
@@ -613,15 +620,22 @@
   },
   "DC-060": {
    "jira": null,
-   "repository": "not in Jira",
-   "branch": null,
+   "repository": "partial: reservation ledger, verified-offer gate and reconciliation rules built and tested; no store offer or sandbox redemption, campaigns blocked",
+   "branch": "c-dc-060",
    "tip": null,
    "prs": []
   },
   "DC-061": {
-   "jira": null,
-   "repository": "not in Jira",
-   "branch": null,
+   "jira": {
+    "key": "SCRUM-96",
+    "status": "To Do",
+    "statusCategory": "To Do",
+    "owner": "A (built by C with A's agreement)",
+    "reviewer": "A or B",
+    "estimateHours": 12
+   },
+   "repository": "open — referral screen and API (status, typed code, offer preview, redeem) built and tested; stacked on DC-060 (#84); no store library or sandbox run",
+   "branch": "c-dc-061",
    "tip": null,
    "prs": []
   },
@@ -634,8 +648,8 @@
   },
   "DC-063": {
    "jira": null,
-   "repository": "not in Jira",
-   "branch": null,
+   "repository": "partial: revenue import, reconciliation and contribution report built and tested on fixtures; no real store, ad network or bill data imported",
+   "branch": "c-dc-063",
    "tip": null,
    "prs": []
   },
