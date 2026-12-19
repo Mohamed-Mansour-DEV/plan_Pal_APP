@@ -144,7 +144,9 @@ export class PlanMeter {
       periodEnd = (await client.query<{ end: Date }>(`SELECT ${PERIOD_END} AS end`)).rows[0]!.end;
     }
     if (request.spendWallet) {
-      // The wallet that runs out first is spent first. Row lock, then a conditional update: never below zero.
+      // SPEND ORDER (DC-067, pinned by tests/wallet-db): 1. the plan allowance, 2. bought units, from the wallet that expires soonest
+      // (no expiry last), then the oldest purchase, then id. A reservation comes whole from one wallet. Row lock, then a conditional
+      // update: never below zero. Background work never reaches this branch (spendWallet is false for it).
       const { rows } = await client.query<{ id: string }>(`
         UPDATE usage_wallets w SET consumed = w.consumed + $3::bigint
         WHERE w.id = (
@@ -208,20 +210,23 @@ export class PlanMeter {
 
   /** Grants a verified purchase of units. Idempotent by purchase: a repeat grants nothing more. */
   async grantWallet(grant: WalletGrant): Promise<{ outcome: 'granted' | 'duplicate'; walletId: string }> {
+    return this.#tx((client) => this.grantWalletIn(client, grant));
+  }
+
+  /** The same grant inside the caller's transaction (DC-067 records the purchase in the same commit). */
+  async grantWalletIn(client: Client, grant: WalletGrant): Promise<{ outcome: 'granted' | 'duplicate'; walletId: string }> {
     if (!Number.isSafeInteger(grant.units) || grant.units < 1) throw new Error('A wallet grant needs a positive whole number of units.');
     const owner = grant.owner.toLowerCase();
     const digest = walletDigest(grant.platform, grant.purchaseRef);
-    return this.#tx(async (client) => {
-      await client.query(ENSURE_PROFILE, [owner]);
-      const inserted = await client.query<{ id: string }>(`
-        INSERT INTO usage_wallets(owner_id, source_digest, unit, granted, expires_at) VALUES ($1, $2, $3, $4, $5)
-        ON CONFLICT (source_digest) DO NOTHING RETURNING id`, [owner, digest, grant.unit, grant.units, grant.expiresAt ?? null]);
-      if (inserted.rows[0]) return { outcome: 'granted', walletId: inserted.rows[0].id };
-      const existing = await client.query<{ id: string; owner_id: string }>('SELECT id, owner_id FROM usage_wallets WHERE source_digest = $1', [digest]);
-      // One purchase belongs to one account and never moves (same rule as DC-056 subscriptions).
-      if (existing.rows[0]!.owner_id !== owner) throw new DomainError(422, 'VALIDATION_ERROR', 'This purchase could not be verified for this account.');
-      return { outcome: 'duplicate', walletId: existing.rows[0]!.id };
-    });
+    await client.query(ENSURE_PROFILE, [owner]);
+    const inserted = await client.query<{ id: string }>(`
+      INSERT INTO usage_wallets(owner_id, source_digest, unit, granted, expires_at) VALUES ($1, $2, $3, $4, $5)
+      ON CONFLICT (source_digest) DO NOTHING RETURNING id`, [owner, digest, grant.unit, grant.units, grant.expiresAt ?? null]);
+    if (inserted.rows[0]) return { outcome: 'granted', walletId: inserted.rows[0].id };
+    const existing = await client.query<{ id: string; owner_id: string }>('SELECT id, owner_id FROM usage_wallets WHERE source_digest = $1', [digest]);
+    // One purchase belongs to one account and never moves (same rule as DC-056 subscriptions).
+    if (existing.rows[0]!.owner_id !== owner) throw new DomainError(422, 'VALIDATION_ERROR', 'This purchase could not be verified for this account.');
+    return { outcome: 'duplicate', walletId: existing.rows[0]!.id };
   }
 
   /**
@@ -229,18 +234,20 @@ export class PlanMeter {
    * was incurred and is not reversed). Idempotent; an unknown purchase changes nothing.
    */
   async refundWallet(platform: WalletGrant['platform'], purchaseRef: string): Promise<WalletRefund> {
-    const digest = walletDigest(platform, purchaseRef);
-    return this.#tx(async (client) => {
-      const { rows } = await client.query<{ state: string; consumed: string; revoked: string; granted: string }>(
-        'SELECT state, consumed::text, revoked::text, granted::text FROM usage_wallets WHERE source_digest = $1 FOR UPDATE', [digest]);
-      const row = rows[0];
-      if (!row) return { outcome: 'unknown', revoked: 0, consumed: 0 };
-      if (row.state === 'refunded') return { outcome: 'duplicate', revoked: Number(row.revoked), consumed: Number(row.consumed) };
-      const updated = await client.query<{ revoked: string; consumed: string }>(`
-        UPDATE usage_wallets SET revoked = granted - consumed, state = 'refunded', refunded_at = now()
-        WHERE source_digest = $1 RETURNING revoked::text, consumed::text`, [digest]);
-      return { outcome: 'refunded', revoked: Number(updated.rows[0]!.revoked), consumed: Number(updated.rows[0]!.consumed) };
-    });
+    return this.#tx((client) => this.refundWalletIn(client, walletDigest(platform, purchaseRef)));
+  }
+
+  /** The same refund inside the caller's transaction, by the purchase digest. */
+  async refundWalletIn(client: Client, digest: string): Promise<WalletRefund> {
+    const { rows } = await client.query<{ state: string; consumed: string; revoked: string; granted: string }>(
+      'SELECT state, consumed::text, revoked::text, granted::text FROM usage_wallets WHERE source_digest = $1 FOR UPDATE', [digest]);
+    const row = rows[0];
+    if (!row) return { outcome: 'unknown', revoked: 0, consumed: 0 };
+    if (row.state === 'refunded') return { outcome: 'duplicate', revoked: Number(row.revoked), consumed: Number(row.consumed) };
+    const updated = await client.query<{ revoked: string; consumed: string }>(`
+      UPDATE usage_wallets SET revoked = granted - consumed, state = 'refunded', refunded_at = now()
+      WHERE source_digest = $1 RETURNING revoked::text, consumed::text`, [digest]);
+    return { outcome: 'refunded', revoked: Number(updated.rows[0]!.revoked), consumed: Number(updated.rows[0]!.consumed) };
   }
 
   /** What the account has this period: for support and for a later "usage" screen. Numbers only. */
