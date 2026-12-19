@@ -132,6 +132,37 @@ every price, ceiling and bound is an ASSUMED starting value (owner decisions bel
 
 Not run: `test:e2e` (browser), mobile checks, `test:planner-race:db`. No web or mobile code changed. `docs/evidence/dc002/database.json` was restored after the DB runs.
 
+## Review fixes (reviewer C)
+
+1. **Default ceilings now cover the plans they meter.** Before: at the worst-case estimate the classification worker books (it
+   settles without a provider usage report), a Pro subscriber was refused after 177 of 300 jobs and Pro Plus after 533 of 1,000
+   (`owner_money_month`); one day with all defaults stopped at 88 (`owner_money_day`). Now Pro is 9,000,000 / 1,700,000 tokens,
+   Pro Plus 30,000,000 / 5,700,000, and the owner day 5,500,000 (derivations in `budget-policy.ts` and the runbook).
+   `tests/budget-db/defaults.test.mjs` recomputes the worst case from the shipped plan, usage and price defaults and fails if a
+   ceiling is below it, and runs all 300 (Pro) and 1,000 (Pro Plus) jobs end to end: the next one is refused by the plan, not
+   the budget. With every default, a day is stopped by the DC-048 token count (111 classifications), not by money.
+2. **Month counters per payer class.** `budget_period_owner` has a `payer` column in its key (`all` for day rows, the class for
+   month rows; a CHECK ties them). Before: one shared month row, checked against the current payer's ceiling, so plan use spent
+   the wallet ceiling (a Pro user who bought 100 units could use 29). Now all 100 are usable (test). `verifyLedger`, the owner
+   move keys and the text-column test follow the new column.
+3. **CI runs `test:budget:db`** (it was not in `ci.yml`).
+4. **A crashed command or voice request no longer locks the person out.** New `reconcile.foregroundReservedMaxAgeSeconds`
+   (120, at least 60). When the one in-flight slot is the only obstacle, `reserve` closes that person's foreground reservations
+   older than that (worst-case cost kept, units released) and tries once more. Before, the person got 429 until the reconcile job
+   ran, or until midnight UTC without it. Other people's rows and background rows are left to the job (tests).
+5. **Finished request and quota windows are purged.** `purgeExpired` deletes `budget_rate_owner`, `usage_quota_owner` and
+   `usage_quota_global` windows 24 hours after they end, in bounded batches, using new `window_start` indexes (migration 017).
+   The DC-048 tables had the same gap.
+
+Also: the manifest entry no longer says the branch is unpushed. Migration 017 changed in place (not on `main`): a local database
+that applied the earlier version needs to be recreated. Not changed: reconcile still adds closed cost to the current spend-spike
+window (a large backlog could trip provider protection), and the wallet ceiling still waits for pack sizes (DC-067).
+
+Checks for these fixes (PostgreSQL 16 on 127.0.0.1, Node 22 with `--engine-strict=false`): `lint`, `typecheck`, `build`,
+`contracts:check`, `compat:check`, `security:scan` (0), `npm test` (958 passed, 3 skipped), `test:budget:db` (67, twice),
+`test:usage:db` (67), `test:scale:db` (24), `test:deletion:db` (19), `test:jobs:db` (31), `test:commands:db` (17),
+`test:entitlements:db` (55), `test:redemption:db` (65), `test:security:db` (5), `test:contracts:db` (39), `test:integration` (319).
+
 ## Limits and assumptions
 
 * All prices (`pricing.ts`) and every ceiling are ASSUMED. Money figures are assumptions, not invoices.

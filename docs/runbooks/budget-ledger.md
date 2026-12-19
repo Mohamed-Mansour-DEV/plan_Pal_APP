@@ -22,7 +22,7 @@ If any one refuses, the transaction rolls back to a savepoint and nothing is use
 | 4 | DC-058 plan allowance or wallet | `plan_usage`, `usage_wallets` | `free_plan`, `plan_allowance`, `wallet_empty` |
 | 5 | Request windows (minute, day) per route | `budget_rate_owner` | `owner_rate_minute`, `owner_rate_day` |
 | 6 | Money per owner per day, one foreground operation in flight | `budget_period_owner` (day) | `owner_money_day`, `owner_open_operations` |
-| 7 | Money and tokens per owner per month, by payer | `budget_period_owner` (month) | `owner_money_month`, `owner_tokens_month` |
+| 7 | Money and tokens per owner per month, by payer: one month row per payer class (`payer`), so each class's ceiling counts only what that class paid for | `budget_period_owner` (month) | `owner_money_month`, `owner_tokens_month` |
 | 8 | Provider-wide money per day, operations in flight | `budget_period_global` (day) | `global_money_day`, `global_open_operations` |
 
 Each counter step is one conditional upsert (`reserved + spent + n <= ceiling`). Concurrent requests on any number of
@@ -89,11 +89,11 @@ Defaults live in `budget-policy.ts` (`DEFAULT_BUDGET_POLICY`). Money is micro-US
 | `request.command.maxInputTokens` / `maxOutputTokens` | 3,000 / 800 | Section 20.2 proposes 3,000 / 500. The commands route already asks for 800, so 800 is the start. **Owner decision.** |
 | `request.classification.maxInputTokens` / `maxOutputTokens` | 3,000 / 1,500 | The worker's own estimate. |
 | `request.voice.maxAudioSeconds` | 30 | Section 20.2: 30 s per recording. |
-| `owner.moneyMicrosPerDay` | 2,000,000 (2.00 USD) | Any payer, per owner per UTC day. |
+| `owner.moneyMicrosPerDay` | 5,500,000 (5.50 USD) | Any payer, per owner per UTC day (the day row, `payer` = `all`). Above anything the DC-048 daily counts allow: 500,000 tokens all priced as output plus 1,800 audio seconds = 5,180,000. |
 | `owner.openOperations` | 1 | Foreground paid operations in flight per owner (Section 20.2). |
-| `owner.perClass.pro` | 4,000,000 USD-micros / 1,200,000 tokens per month | Pro subscription. |
-| `owner.perClass.pro_plus` | 12,000,000 / 4,000,000 per month | Pro Plus subscription. |
-| `owner.perClass.wallet` | 4,000,000 / 1,200,000 per month | Bought units (DC-067 will supply the product). |
+| `owner.perClass.pro` | 9,000,000 USD-micros / 1,700,000 tokens per month | Pro subscription. Covers the whole allowance at the worst case: 300 jobs x 22,500 + 3,600 s x 100 = 7,110,000; 300 x 4,500 = 1,350,000 tokens. |
+| `owner.perClass.pro_plus` | 30,000,000 / 5,700,000 per month | Pro Plus subscription. 1,000 x 22,500 + 10,800 x 100 = 23,580,000; 4,500,000 tokens. |
+| `owner.perClass.wallet` | 4,000,000 / 1,200,000 per month | Bought units (DC-067 will supply the product). Counted on its own row, so plan use never spends it. Size it against the largest pack once packs are decided. |
 | `owner.perClass.funded` | 6,000,000 / 2,000,000 per month | Funded test accounts (allow-list). |
 | `owner.rate.command` | 10 per minute, 500 per day | Follows `COMMANDS_PER_MINUTE` / `COMMANDS_PER_DAY`. |
 | `owner.rate.voice` | 6 per minute, 300 per day | Follows `TRANSCRIPTIONS_PER_MINUTE` / `TRANSCRIPTIONS_PER_DAY`. |
@@ -101,6 +101,7 @@ Defaults live in `budget-policy.ts` (`DEFAULT_BUDGET_POLICY`). Money is micro-US
 | `global.openOperations` | 200 | Provider calls in flight, all replicas. |
 | `alertPercent` | 80 | A reservation that leaves a ceiling this full raises `BudgetNearCeiling`. |
 | `reconcile.reservedMaxAgeSeconds` | 900 | An open reservation older than this is a crash leftover (a provider call is capped at 20 s). |
+| `reconcile.foregroundReservedMaxAgeSeconds` | 120 (at least 60) | The same for command and voice requests, which hold the person's one in-flight slot. `reserve` itself closes that person's stale foreground rows when the slot is the only obstacle, so a crash does not lock them out until the job runs. |
 | `reconcile.unknownHoldSeconds` | 3,600 | A timed-out call keeps its money reserved at least this long. |
 
 Free accounts have no class: they are refused by the DC-058 plan step (`free_plan`) before any money is reserved. The
@@ -146,8 +147,10 @@ text. It is safe to run on several hosts at once and to repeat. For each open re
 
 To close one operation with the provider's own usage report: `UsageGovernor.reconcile({ operationId, actual })`.
 
-If the job stops, owners may be blocked by a leaked operation slot (`owner_open_operations`) and the money of crashed requests
-stays reserved. The `budget-stale-reservations` alarm fires after 15 minutes.
+A slot leaked by a crashed command or voice request heals without the job: once the request is older than
+`foregroundReservedMaxAgeSeconds`, that person's next request closes it (at the worst-case estimate, cost kept) and goes ahead.
+If the job stops, the money of crashed and timed-out requests stays reserved and background (classification) reservations stay
+open. The `budget-stale-reservations` alarm fires after 15 minutes. Nothing in this repository schedules the job: deploy must.
 
 ## Metrics and alarms
 
@@ -189,7 +192,8 @@ call a provider. A Free account is refused by the plan step before money is rese
 ## Known limits
 
 * Request windows are fixed windows, not rolling ones, so a burst can touch two windows. The in-memory rolling limit of DC-029
-  stays as the first line.
+  stays as the first line. `npm run jobs:retention` deletes finished windows (here and in the DC-048 `usage_quota_*` tables)
+  24 hours after they end, in bounded batches.
 * The money ceilings use assumed prices. A real price book (`pricing.ts`, a new dated entry) changes estimates and spend, not the structure.
 * A client that retries after its own timeout sends a new request: it is a new operation, charged to the ceilings, and the customer
   is charged only if it delivers. A client-supplied idempotency key on the paid HTTP routes is a contract change and is not part of

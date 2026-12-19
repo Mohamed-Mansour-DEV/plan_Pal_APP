@@ -64,15 +64,17 @@ export async function verifyLedger(database: DatabaseDependency): Promise<{ mism
   return database.transaction(async (client) => {
     const owner = await client.query<{ kind: string }>(`
       WITH expected AS (
-        SELECT r.owner_id, k.kind, CASE k.kind WHEN 'day' THEN r.day_start ELSE r.month_start END AS period_start,
+        SELECT r.owner_id, k.kind, CASE k.kind WHEN 'day' THEN 'all' ELSE r.class END AS payer,
+          CASE k.kind WHEN 'day' THEN r.day_start ELSE r.month_start END AS period_start,
           COALESCE(sum(r.est_micros) FILTER (WHERE r.state IN ('reserved','unknown')), 0) AS reserved_micros,
           COALESCE(sum(s.micros), 0) AS spent_micros,
           COALESCE(sum(r.est_input_tokens + r.est_output_tokens) FILTER (WHERE r.state IN ('reserved','unknown')), 0) AS reserved_tokens,
           COALESCE(sum(s.tokens), 0) AS spent_tokens
         FROM budget_reservation r CROSS JOIN (VALUES ('day'), ('month')) AS k(kind) LEFT JOIN budget_spend s ON s.operation_id = r.operation_id
         WHERE r.class IS NOT NULL
-        GROUP BY 1, 2, 3)
-      SELECT e.kind FROM expected e FULL JOIN budget_period_owner p ON p.owner_id = e.owner_id AND p.kind = e.kind AND p.period_start = e.period_start
+        GROUP BY 1, 2, 3, 4)
+      SELECT COALESCE(e.kind, p.kind) AS kind FROM expected e FULL JOIN budget_period_owner p
+        ON p.owner_id = e.owner_id AND p.kind = e.kind AND p.payer = e.payer AND p.period_start = e.period_start
       WHERE COALESCE(p.reserved_micros, 0) <> COALESCE(e.reserved_micros, 0) OR COALESCE(p.spent_micros, 0) <> COALESCE(e.spent_micros, 0)
         OR COALESCE(p.reserved_tokens, 0) <> COALESCE(e.reserved_tokens, 0) OR COALESCE(p.spent_tokens, 0) <> COALESCE(e.spent_tokens, 0)`);
     const global = await client.query<{ period_start: Date }>(`

@@ -1,5 +1,5 @@
 -- DC-065: one authoritative budget ledger for every paid provider request.
--- Expand-only: new tables and functions, nothing existing is altered. DC-048 counters (008) and DC-058
+-- Expand-only: new tables and functions, nothing existing is altered (two indexes are added to the DC-048 window tables). DC-048 counters (008) and DC-058
 -- plan counters (013) keep working; the ledger adds the money and token ceilings, concurrency, request
 -- windows and the operation-level reserve / commit / reconcile trail beside them, in the same transaction.
 -- Nothing here stores text, audio, titles or any other content: numbers, labels and ids only.
@@ -38,12 +38,15 @@ CREATE TABLE budget_policy (
   recorded_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Per-owner money, token and concurrency counters, one row per owner, period kind and period.
+-- Per-owner money, token and concurrency counters, one row per owner, period kind, payer and period.
 -- money is in micro-USD from the DC-048 price book (ASSUMED prices). reserved = worst case of open
 -- reservations; spent = incurred cost of closed ones (a failed call keeps its cost here).
+-- Day rows count every payer together (payer 'all'). Month rows are kept per payer class, so each class's monthly
+-- ceiling bounds only what that class paid for: plan use cannot spend the ceiling of units the person bought.
 CREATE TABLE budget_period_owner (
   owner_id uuid NOT NULL REFERENCES user_profiles(owner_id) ON DELETE CASCADE,
   kind text NOT NULL CHECK (kind IN ('day','month')),
+  payer text NOT NULL CHECK (payer IN ('all','pro','pro_plus','wallet','funded')),
   period_start timestamptz NOT NULL,
   period_end timestamptz NOT NULL CHECK (period_end > period_start),
   reserved_micros bigint NOT NULL DEFAULT 0 CHECK (reserved_micros >= 0),
@@ -52,7 +55,8 @@ CREATE TABLE budget_period_owner (
   spent_tokens bigint NOT NULL DEFAULT 0 CHECK (spent_tokens >= 0),
   -- foreground operations in flight (day rows only); reaped by reconcile after a crash.
   open_operations integer NOT NULL DEFAULT 0 CHECK (open_operations >= 0),
-  PRIMARY KEY (owner_id, kind, period_start)
+  CHECK ((kind = 'day') = (payer = 'all')),
+  PRIMARY KEY (owner_id, kind, payer, period_start)
 );
 
 -- The same for the whole system (global provider budget). No owner column.
@@ -76,6 +80,11 @@ CREATE TABLE budget_rate_owner (
   used bigint NOT NULL CHECK (used >= 0),
   PRIMARY KEY (owner_id, bucket, window_seconds, window_start)
 );
+-- Finished windows are deleted by the retention job (purgeExpired), which reads them by start time. The same index is
+-- added to the DC-048 window tables, whose finished windows the same job now deletes too.
+CREATE INDEX budget_rate_owner_window ON budget_rate_owner(window_start);
+CREATE INDEX usage_quota_owner_window ON usage_quota_owner(window_start);
+CREATE INDEX usage_quota_global_window ON usage_quota_global(window_start);
 
 -- One row per reservation; operation_id is the idempotency key. State moves forward only:
 --   reserved -> committed   the provider answered; cost reported or estimated

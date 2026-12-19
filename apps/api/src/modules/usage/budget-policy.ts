@@ -43,13 +43,28 @@ export type BudgetPolicy = Readonly<{
   reconcile: Readonly<{
     /** An open 'reserved' row older than this is a crash leftover and is reconciled. */
     reservedMaxAgeSeconds: number;
+    /**
+     * The same for foreground requests (command, voice), whose provider call is capped at 20 s. They hold the person's one
+     * in-flight slot, so a crash leftover is closed this soon, also by `reserve` itself when that slot is the only obstacle.
+     */
+    foregroundReservedMaxAgeSeconds: number;
     /** A timeout ('unknown') keeps its money reserved for at least this long. */
     unknownHoldSeconds: number;
     batch: number;
   }>;
 }>;
 
-/** ASSUMED starting values. NOT approved. Sized so the existing paid allowances fit under them with room. */
+/**
+ * ASSUMED starting values. NOT approved. Sized so a money or token ceiling never refuses use that the plan or the DC-048
+ * daily counts already allow, even when every call is booked at the worst case its request bounds permit (the classification
+ * worker settles without a provider usage report, so its estimate IS the booked spend). At the assumed price book:
+ *   worst ai_job  = classification bound, 3,000 in x 2.5 + 1,500 out x 10 = 22,500 micro-USD and 4,500 tokens
+ *   audio second  = 100 micro-USD
+ *   Pro           = 300 jobs + 3,600 s    =  7,110,000 micro-USD, 1,350,000 tokens  -> ceiling  9,000,000 / 1,700,000
+ *   Pro Plus      = 1,000 jobs + 10,800 s = 23,580,000 micro-USD, 4,500,000 tokens  -> ceiling 30,000,000 / 5,700,000
+ *   one UTC day   = DC-048 500,000 tokens, all priced as output (10) + 1,800 s = 5,180,000             -> ceiling 5,500,000
+ * tests/budget-db/defaults.test.mjs recomputes these from the plan, usage and price defaults and fails if a ceiling falls below.
+ */
 export const DEFAULT_BUDGET_POLICY: BudgetPolicy = Object.freeze({
   // Section 20.2 proposes 3,000 input / 500 output tokens / 30 s. The commands route already asks for up to 800 output tokens and
   // classification reserves 1,500 (CLASSIFICATION_TOKEN_ESTIMATE), so those are the starting bounds; the owner decides on 500.
@@ -59,11 +74,12 @@ export const DEFAULT_BUDGET_POLICY: BudgetPolicy = Object.freeze({
     classification: Object.freeze({ maxInputTokens: 3_000, maxOutputTokens: 1_500, maxAudioSeconds: 0 }),
   }),
   owner: Object.freeze({
-    moneyMicrosPerDay: 2_000_000, // 2.00 USD a day per owner (assumed prices)
+    moneyMicrosPerDay: 5_500_000, // 5.50 USD a day per owner (assumed prices): above anything the DC-048 daily counts allow
     openOperations: 1,
     perClass: Object.freeze({
-      pro: Object.freeze({ moneyMicrosPerMonth: 4_000_000, tokensPerMonth: 1_200_000 }),
-      pro_plus: Object.freeze({ moneyMicrosPerMonth: 12_000_000, tokensPerMonth: 4_000_000 }),
+      pro: Object.freeze({ moneyMicrosPerMonth: 9_000_000, tokensPerMonth: 1_700_000 }),
+      pro_plus: Object.freeze({ moneyMicrosPerMonth: 30_000_000, tokensPerMonth: 5_700_000 }),
+      // Bought units: their own counter (month rows are per payer), so plan use never spends this. Pack sizes are not decided yet.
       wallet: Object.freeze({ moneyMicrosPerMonth: 4_000_000, tokensPerMonth: 1_200_000 }),
       funded: Object.freeze({ moneyMicrosPerMonth: 6_000_000, tokensPerMonth: 2_000_000 }),
     }),
@@ -74,7 +90,7 @@ export const DEFAULT_BUDGET_POLICY: BudgetPolicy = Object.freeze({
   }),
   global: Object.freeze({ moneyMicrosPerDay: 1_500_000_000, openOperations: 200 }), // above the DC-048 spend alert (1,000 USD/day)
   alertPercent: 80,
-  reconcile: Object.freeze({ reservedMaxAgeSeconds: 900, unknownHoldSeconds: 3_600, batch: 200 }),
+  reconcile: Object.freeze({ reservedMaxAgeSeconds: 900, foregroundReservedMaxAgeSeconds: 120, unknownHoldSeconds: 3_600, batch: 200 }),
 });
 
 export class PolicyError extends Error {
@@ -109,6 +125,8 @@ export function mergePolicy(base: BudgetPolicy, doc: unknown): BudgetPolicy {
     if (merged.request[feature].maxInputTokens < 1 || merged.request[feature].maxOutputTokens < 1) problems.push(`policy.request.${feature}`);
   }
   if (merged.owner.openOperations < 1 || merged.global.openOperations < 1) problems.push('policy.openOperations');
+  // Below a minute a slow but live foreground request (20 s per provider attempt) could be closed under it.
+  if (merged.reconcile.foregroundReservedMaxAgeSeconds < 60) problems.push('policy.reconcile.foregroundReservedMaxAgeSeconds');
   for (const bucket of RATE_BUCKETS) {
     const { perMinute, perDay } = merged.owner.rate[bucket];
     if (perMinute < 1 || perDay < perMinute) problems.push(`policy.owner.rate.${bucket}`);

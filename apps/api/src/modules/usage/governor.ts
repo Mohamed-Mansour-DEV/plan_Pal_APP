@@ -161,6 +161,19 @@ export class UsageGovernor {
    * Call `settle` with the ticket after the call. Throws only for infrastructure faults.
    */
   async reserve(request: Reservation): Promise<Reserved> {
+    let result = await this.#reserveOnce(request);
+    // DC-065: the one foreground slot is held by a request that a crash or a kill left open. Requests that old cannot still be
+    // running (a provider call is capped at 20 s), so close them now, keeping their worst-case cost, and try once more. The
+    // person is not locked out until the scheduled reconcile, or until midnight UTC if that job is not running.
+    if (!result.ok && result.refusal.reason === 'owner_open_operations' && this.options.ledger) {
+      const healed = await this.reconcile({ owner: request.owner.toLowerCase(), staleForegroundOnly: true });
+      if (healed.reconciled > 0) result = await this.#reserveOnce(request);
+    }
+    if (this.options.ledger) this.#emitReserve(result, request.feature);
+    return result;
+  }
+
+  async #reserveOnce(request: Reservation): Promise<Reserved> {
     if (!this.database.transaction) throw new DomainError(503, 'PROVIDER_UNAVAILABLE', 'Data service is unavailable.');
     const ticket: Ticket = {
       owner: request.owner.toLowerCase(), feature: request.feature, model: request.model,
@@ -249,7 +262,6 @@ export class UsageGovernor {
       return { result: { ok: true, ticket: { ...ticket, plan: planHold, ledger: hold } } };
     });
     if (outcome.tripped) await this.trip('call_spike');
-    if (ledger) this.#emitReserve(outcome.result, request.feature);
     return outcome.result;
   }
 
@@ -365,24 +377,34 @@ export class UsageGovernor {
 
   /**
    * DC-065 reconcile: closes reservations a crash or a timeout left open. A 'reserved' row older than the policy's
-   * reservedMaxAgeSeconds (default 900 s; a provider call is capped at 20 s) and an 'unknown' row older than
+   * reservedMaxAgeSeconds (default 900 s), a foreground (command, voice) 'reserved' row older than
+   * foregroundReservedMaxAgeSeconds (default 120 s; a provider call is capped at 20 s) and an 'unknown' row older than
    * unknownHoldSeconds (default 3600 s) are closed at the reserved worst-case estimate (basis 'estimated'): the
    * provider may have charged, so the cost is kept, and the customer's units are released. With `operationId` (and the
-   * provider's own `actual` usage, when known) exactly that operation is closed. Safe to run concurrently and repeatedly.
+   * provider's own `actual` usage, when known) exactly that operation is closed. With `owner` and `staleForegroundOnly`
+   * only that person's stale foreground rows are closed (what `reserve` does when their one slot is taken).
+   * Safe to run concurrently and repeatedly.
    */
-  async reconcile(options: { operationId?: string; actual?: ActualUsage | null; limit?: number } = {}): Promise<ReconcileResult> {
+  async reconcile(options: { operationId?: string; actual?: ActualUsage | null; limit?: number; owner?: string; staleForegroundOnly?: boolean } = {}): Promise<ReconcileResult> {
     const { ledger } = this.options;
     if (!ledger || !this.database.transaction) return { examined: 0, reconciled: 0, microsSpent: 0 };
     const candidates = await this.database.transaction(async (client) => {
       const { policy } = await ledger.policy(client);
       const limit = Math.min(Math.max(1, options.limit ?? policy.reconcile.batch), 10_000);
-      const { rows } = await client.query<{ operation_id: string }>(options.operationId
-        ? `SELECT operation_id FROM budget_reservation WHERE operation_id = $1 AND state IN ('reserved','unknown')`
-        : `SELECT operation_id FROM budget_reservation
-           WHERE (state = 'reserved' AND created_at <= now() - make_interval(secs => $1::int))
-              OR (state = 'unknown' AND unknown_at <= now() - make_interval(secs => $2::int))
-           ORDER BY created_at LIMIT $3`,
-      options.operationId ? [options.operationId] : [policy.reconcile.reservedMaxAgeSeconds, policy.reconcile.unknownHoldSeconds, limit]);
+      if (options.operationId) {
+        const { rows } = await client.query<{ operation_id: string }>(
+          `SELECT operation_id FROM budget_reservation WHERE operation_id = $1 AND state IN ('reserved','unknown')`, [options.operationId]);
+        return rows.map((row) => row.operation_id);
+      }
+      const { rows } = await client.query<{ operation_id: string }>(`
+        SELECT operation_id FROM budget_reservation
+        WHERE ($5::uuid IS NULL OR owner_id = $5::uuid)
+          AND ((state = 'reserved' AND feature IN ('command','voice') AND created_at <= now() - make_interval(secs => $4::int))
+            OR (NOT $6::boolean AND state = 'reserved' AND created_at <= now() - make_interval(secs => $1::int))
+            OR (NOT $6::boolean AND state = 'unknown' AND unknown_at <= now() - make_interval(secs => $2::int)))
+        ORDER BY created_at LIMIT $3`,
+      [policy.reconcile.reservedMaxAgeSeconds, policy.reconcile.unknownHoldSeconds, limit, policy.reconcile.foregroundReservedMaxAgeSeconds,
+        options.owner ?? null, options.staleForegroundOnly ?? false]);
       return rows.map((row) => row.operation_id);
     });
     let reconciled = 0, microsSpent = 0;

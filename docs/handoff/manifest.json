@@ -662,7 +662,7 @@
   },
   "DC-065": {
    "jira": null,
-   "repository": "local branch, not pushed: budget ledger built and tested on PostgreSQL (money, token, concurrency and request-window ceilings, idempotent reserve/commit/reconcile); migration 017; all prices and ceilings are ASSUMED",
+   "repository": "pushed, pull request open (reviewer C): budget ledger built and tested on PostgreSQL (money, token, concurrency and request-window ceilings, idempotent reserve/commit/reconcile); migration 017; all prices and ceilings are ASSUMED",
    "branch": "arda-dc-065",
    "tip": null,
    "prs": []

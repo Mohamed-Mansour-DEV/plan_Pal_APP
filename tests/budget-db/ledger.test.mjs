@@ -426,7 +426,7 @@ describe('storage', () => {
     const columns = await env.sql(`SELECT table_name, column_name FROM information_schema.columns WHERE table_name IN ('budget_spend','budget_reservation','budget_period_owner','budget_period_global','budget_rate_owner')
       AND data_type IN ('text','character varying') ORDER BY 1, 2`);
     expect(columns.map((c) => `${c.table_name}.${c.column_name}`)).toEqual([
-      'budget_period_global.kind', 'budget_period_owner.kind', 'budget_rate_owner.bucket', 'budget_reservation.class', 'budget_reservation.feature',
+      'budget_period_global.kind', 'budget_period_owner.kind', 'budget_period_owner.payer', 'budget_rate_owner.bucket', 'budget_reservation.class', 'budget_reservation.feature',
       'budget_reservation.model', 'budget_reservation.price_version', 'budget_reservation.provider', 'budget_reservation.state',
       'budget_spend.basis', 'budget_spend.outcome', 'budget_spend.price_version',
     ]); // labels only; each one has a CHECK on its shape

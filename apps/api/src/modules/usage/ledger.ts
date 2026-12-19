@@ -179,37 +179,38 @@ export class BudgetLedger {
     const slot = foreground ? 1 : 0;
     const dayCeiling = policy.owner.moneyMicrosPerDay;
     const day = await client.query<{ total: string }>(`
-      INSERT INTO budget_period_owner AS p(owner_id, kind, period_start, period_end, reserved_micros, reserved_tokens, open_operations)
-      SELECT $1, 'day', budget_period_start('day'), budget_period_end('day'), $2::bigint, $3::bigint, $4::int
+      INSERT INTO budget_period_owner AS p(owner_id, kind, payer, period_start, period_end, reserved_micros, reserved_tokens, open_operations)
+      SELECT $1, 'day', 'all', budget_period_start('day'), budget_period_end('day'), $2::bigint, $3::bigint, $4::int
       WHERE $2::bigint <= $5::bigint AND $4::int <= $6::int
-      ON CONFLICT (owner_id, kind, period_start) DO UPDATE SET reserved_micros = p.reserved_micros + EXCLUDED.reserved_micros,
+      ON CONFLICT (owner_id, kind, payer, period_start) DO UPDATE SET reserved_micros = p.reserved_micros + EXCLUDED.reserved_micros,
         reserved_tokens = p.reserved_tokens + EXCLUDED.reserved_tokens, open_operations = p.open_operations + EXCLUDED.open_operations
       WHERE p.reserved_micros + p.spent_micros + EXCLUDED.reserved_micros <= $5::bigint
         AND p.open_operations + EXCLUDED.open_operations <= $6::int
       RETURNING (p.reserved_micros + p.spent_micros)::text AS total`, [owner, estMicros, tokens, slot, dayCeiling, policy.owner.openOperations]);
     if (day.rowCount !== 1) {
       const current = (await client.query<{ open: number }>(
-        `SELECT open_operations AS open FROM budget_period_owner WHERE owner_id = $1 AND kind = 'day' AND period_start = budget_period_start('day')`, [owner])).rows[0];
+        `SELECT open_operations AS open FROM budget_period_owner WHERE owner_id = $1 AND kind = 'day' AND payer = 'all' AND period_start = budget_period_start('day')`, [owner])).rows[0];
       if (slot && (current?.open ?? 0) + slot > policy.owner.openOperations) return refuse('owner_open_operations', { retryAfterSeconds: IN_FLIGHT_RETRY_SECONDS });
       return refuse('owner_money_day', { resetAt: started.dayEnd });
     }
     nearCheck('owner_money_day', Number(day.rows[0]!.total), dayCeiling);
 
-    // 3. Owner month row: money and tokens, by who pays.
+    // 3. Owner month row of this payer class: money and tokens. Each class has its own row, so one class's use never
+    //    spends another class's ceiling (plan use does not eat into units the person bought).
     const perClass = policy.owner.perClass[request.class];
     const month = await client.query<{ money: string; tokens: string }>(`
-      INSERT INTO budget_period_owner AS p(owner_id, kind, period_start, period_end, reserved_micros, reserved_tokens)
-      SELECT $1, 'month', budget_period_start('month'), budget_period_end('month'), $2::bigint, $3::bigint
+      INSERT INTO budget_period_owner AS p(owner_id, kind, payer, period_start, period_end, reserved_micros, reserved_tokens)
+      SELECT $1, 'month', $6, budget_period_start('month'), budget_period_end('month'), $2::bigint, $3::bigint
       WHERE $2::bigint <= $4::bigint AND $3::bigint <= $5::bigint
-      ON CONFLICT (owner_id, kind, period_start) DO UPDATE SET reserved_micros = p.reserved_micros + EXCLUDED.reserved_micros,
+      ON CONFLICT (owner_id, kind, payer, period_start) DO UPDATE SET reserved_micros = p.reserved_micros + EXCLUDED.reserved_micros,
         reserved_tokens = p.reserved_tokens + EXCLUDED.reserved_tokens
       WHERE p.reserved_micros + p.spent_micros + EXCLUDED.reserved_micros <= $4::bigint
         AND p.reserved_tokens + p.spent_tokens + EXCLUDED.reserved_tokens <= $5::bigint
       RETURNING (p.reserved_micros + p.spent_micros)::text AS money, (p.reserved_tokens + p.spent_tokens)::text AS tokens`,
-    [owner, estMicros, tokens, perClass.moneyMicrosPerMonth, perClass.tokensPerMonth]);
+    [owner, estMicros, tokens, perClass.moneyMicrosPerMonth, perClass.tokensPerMonth, request.class]);
     if (month.rowCount !== 1) {
       const current = (await client.query<{ tokens: string }>(
-        `SELECT (reserved_tokens + spent_tokens)::text AS tokens FROM budget_period_owner WHERE owner_id = $1 AND kind = 'month' AND period_start = budget_period_start('month')`, [owner])).rows[0];
+        `SELECT (reserved_tokens + spent_tokens)::text AS tokens FROM budget_period_owner WHERE owner_id = $1 AND kind = 'month' AND payer = $2 AND period_start = budget_period_start('month')`, [owner, request.class])).rows[0];
       const tokenBound = Number(current?.tokens ?? 0) + tokens > perClass.tokensPerMonth;
       return refuse(tokenBound ? 'owner_tokens_month' : 'owner_money_month', { resetAt: started.monthEnd });
     }
@@ -248,14 +249,14 @@ export class BudgetLedger {
 
   async #counters(client: Client, row: ReservationRow, delta: { reservedMicros: number; spentMicros: number; reservedTokens: number; spentTokens: number; slots: number }) {
     const owner = FOREGROUND.has(row.feature) && row.holds_slot ? delta.slots : 0;
-    const owned = (kind: 'day' | 'month', start: Date, slots: number) => client.query(`
+    const owned = (kind: 'day' | 'month', payer: string, start: Date, slots: number) => client.query(`
       UPDATE budget_period_owner SET reserved_micros = GREATEST(0, reserved_micros + $4::bigint), spent_micros = spent_micros + $5::bigint,
         reserved_tokens = GREATEST(0, reserved_tokens + $6::bigint), spent_tokens = spent_tokens + $7::bigint,
         open_operations = GREATEST(0, open_operations + $8::int)
-      WHERE owner_id = $1 AND kind = $2 AND period_start = $3`,
-    [row.owner_id, kind, start, delta.reservedMicros, delta.spentMicros, delta.reservedTokens, delta.spentTokens, slots]);
-    await owned('day', row.day_start, owner);
-    await owned('month', row.month_start, 0);
+      WHERE owner_id = $1 AND kind = $2 AND period_start = $3 AND payer = $9`,
+    [row.owner_id, kind, start, delta.reservedMicros, delta.spentMicros, delta.reservedTokens, delta.spentTokens, slots, payer]);
+    await owned('day', 'all', row.day_start, owner);
+    if (row.class) await owned('month', row.class, row.month_start, 0);
     await client.query(`
       UPDATE budget_period_global SET reserved_micros = GREATEST(0, reserved_micros + $2::bigint), spent_micros = spent_micros + $3::bigint,
         open_operations = GREATEST(0, open_operations + $4::int)
