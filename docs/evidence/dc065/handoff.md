@@ -4,7 +4,7 @@
 Ticket: DC-065. Owner B, reviewer C. Estimate 28 h.
 Single final outcome: every paid AI request is admitted or rejected by one authoritative budget ledger.
 Base: origin/main eb59f9d (DC-048 governor, DC-058 plan meter, DC-056 entitlements, DC-063 revenue, migration 014).
-Branch: arda-dc-065 (local; not pushed, no pull request).
+Branch: arda-dc-065 (pull request open, reviewer C).
 Migration: db/migrations/017_dc065_budget_ledger.sql (new tables and functions only).
   015 (DC-069, PR #87) and 016 (DC-070, PR #88) are taken by open pull requests. If merge order changes, rename the file and
   update the list in scripts/contracts/test-db.mjs. Nothing else refers to the number.
