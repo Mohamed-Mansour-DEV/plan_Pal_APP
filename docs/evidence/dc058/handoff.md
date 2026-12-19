@@ -103,7 +103,7 @@ Arda's review (CHANGES_REQUESTED at 0320ccc) found three blocking gaps. All thre
 1. **Migration clash with DC-060.**
    * `main` got `012_dc060_referral_redemption.sql` (#84), so this migration is renamed to `013_dc058_plan_metering.sql` (content unchanged).
    * `scripts/contracts/test-db.mjs` expects 012 (DC-060), then 013.
-   * PR #87 also uses 013: whichever of #83 and #87 merges second moves to 014.
+   * DC-063 (#89, merged) took 014, so the order in main is 012 (DC-060), 013 (DC-058), 014 (DC-063); main merged in again at aa84639. PR #87 also uses 013 and must move to the next free number (015).
 2. **Release at the route level.** `tests/usage-db/plan-routes.test.mjs` sends real requests to:
    * `/commands/interpret`, when the provider times out, returns an error or throws;
    * the voice route, when the provider times out or returns an error;
