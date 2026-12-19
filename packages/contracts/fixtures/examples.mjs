@@ -6,6 +6,7 @@ export const ids = {
   window: '50000000-0000-4000-8000-000000000001', block: '60000000-0000-4000-8000-000000000001',
   plan: '70000000-0000-4000-8000-000000000001', placement: '71000000-0000-4000-8000-000000000001',
   command: '80000000-0000-4000-8000-000000000001', job: '90000000-0000-4000-8000-000000000001',
+  template: 'a0000000-0000-4000-8000-000000000001',
 };
 const t = '2026-11-02T08:00:00Z';
 export const interval = { start_at: '2026-11-03T09:00:00Z', end_at: '2026-11-03T09:30:00Z' };
@@ -21,6 +22,12 @@ export const draft = { id: ids.command, owner_id: ids.owner, intent: 'create_tas
 export const receipt = { receipt_id: ids.job, state: 'requested', requested_at: t, completed_at: null };
 export const error = { error: { code: 'VALIDATION_ERROR', message: 'Invalid field.', requestId: 'synthetic-request-1', fieldErrors: [{ field: 'title', message: 'Required.' }] } };
 export const job = { id: ids.job, owner_id: ids.owner, version: 1, kind: 'classification', state: 'queued', source_version: 2, context_version: 1, attempt: 0, max_attempts: 3, result: null, error: null, created_at: t, updated_at: t };
+// DC-072: one synthetic template pack, task and import.
+export const templateSummary = { id: ids.template, slug: 'exam-two-weeks', version: 1, title: 'Exam in two weeks', summary: 'Fourteen days from the syllabus to the exam.', category: 'exam',
+  access: 'free', locked: false, task_count: 1, list_name: 'Exam preparation', last_imported_at: null };
+export const templateTask = { key: 'syllabus', title: 'List every topic on the syllabus', notes: '', duration_minutes: 45, due: { day: 0, time: '18:00' } };
+export const templateImport = { id: ids.job, template_id: ids.template, slug: 'exam-two-weeks', version: 1, title: 'Exam in two weeks', start_date: '2026-11-02',
+  list_id: ids.list, list_created: true, task_ids: [ids.task], created_at: t, undone_at: null };
 export const responseExamples = {
   UserProfile: profile, Task: task, TaskPage: { items: [task], nextCursor: null },
   TaskDetail: { task, classification, block: null }, Classification: classified,
@@ -38,6 +45,14 @@ export const responseExamples = {
   ReferralCodeAccepted: { accepted: true },
   ReferralRedemption: { id: ids.owner, state: 'reserved', platform: 'apple', product_key: 'pro_monthly', earned_percent: 12, effective_percent: 12, regular_price_minor: 1499, offer_price_minor: 1319, currency: 'EUR', duration: 'P1M', expires_at: '2026-12-02T09:00:00Z', store_product_id: 'planpal.pro.monthly', offer_ref: 'fixture-offer-12' },
   ReferralOffer: { outcome: 'reserved', redemption: { id: ids.owner, state: 'reserved', platform: 'apple', product_key: 'pro_monthly', earned_percent: 12, effective_percent: 12, regular_price_minor: 1499, offer_price_minor: 1319, currency: 'EUR', duration: 'P1M', expires_at: '2026-12-02T09:00:00Z', store_product_id: 'planpal.pro.monthly', offer_ref: 'fixture-offer-12' }, authorization: null },
+  TemplateCatalog: { items: [templateSummary] },
+  TemplateDetail: { id: ids.template, slug: 'exam-two-weeks', version: 1, title: 'Exam in two weeks', summary: 'Fourteen days from the syllabus to the exam.', category: 'exam',
+    access: 'free', locked: false, list_name: 'Exam preparation', tasks: [templateTask], versions: [{ version: 1, published: '2026-12-19', changes: 'First version.' }] },
+  TemplatePreview: { template_id: ids.template, version: 1, title: 'Exam in two weeks', start_date: '2026-11-02', timezone: 'Europe/Istanbul', list_name: 'Exam preparation', locked: false,
+    tasks: [{ key: 'syllabus', title: 'List every topic on the syllabus', notes: '', duration_minutes: 45, due_at: '2026-11-02T15:00:00.000Z' }] },
+  TemplateImport: templateImport,
+  TemplateImportPage: { items: [templateImport] },
+  TemplateUndo: { import: { ...templateImport, undone_at: '2026-11-02T08:01:00Z' }, removed: 1, kept: 0 },
 };
 export const requestExamples = {
   ProfilePatch: { expected_version: 1, timezone: 'Europe/Istanbul' },
@@ -63,6 +78,8 @@ export const requestExamples = {
   ReferralStatusQuery: { platform: 'apple', territory: 'DE' },
   ReferralCodeEntry: { code: 'ABCD-EFGH-23' },
   ReferralRedeemRequest: { platform: 'apple', product_key: 'pro_monthly', territory: 'DE', idempotency_key: 'fixture-redeem-0001' },
+  TemplatePreviewRequest: { version: 1, start_date: '2026-11-02' },
+  TemplateImportRequest: { template_id: ids.template, version: 1, start_date: '2026-11-02', list_id: null, repeat: false, idempotency_key: 'fixture-template-0001' },
   DeletionRequest: { reauthentication_token: 'synthetic-never-valid-token', idempotency_key: 'fixture-deletion-1' },
   PublicDeletionRequest: { email: 'synthetic@example.invalid' },
   PublicDeletionVerify: { verification_token: 'synthetic-never-valid-token', idempotency_key: 'fixture-public-deletion-1' },

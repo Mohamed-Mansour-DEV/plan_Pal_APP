@@ -53,6 +53,7 @@ export const OWNER_TABLES: readonly TableSpec[] = [
   { table: 'plan_usage', keys: ['owner_id', 'unit', 'period_start'] }, // DC-058: the owner's plan counters
   { table: 'usage_wallets', keys: ['id'] }, // DC-058: bought units (uuid ids, so ledger references survive a move)
   { table: 'plan_usage_ledger', keys: ['operation_id'] }, // DC-058: after usage_wallets (it references them)
+  { table: 'template_imports', keys: ['id'] }, // DC-072: after task_lists (it references them); task ids are uuids, so they survive a move
 ];
 
 /** Tables with an owner_id that are intentionally NOT moved with the owner, and why. */

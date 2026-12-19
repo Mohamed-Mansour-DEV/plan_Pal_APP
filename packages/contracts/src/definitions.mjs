@@ -92,7 +92,7 @@ export const schemas = {
   CommandResult: { oneOf: [result('task', ref('Task')), result('block', ref('ScheduleBlock')), result('plan', ref('PlanProposal')), object({ kind: { const: 'unscheduled' }, task_id: uuid })] },
   ExecutionRecord: object({ owner_id: uuid, idempotency_key: ref('IdempotencyKey'), payload_hash: { type: 'string', pattern: '^[a-f0-9]{64}$' }, result: { oneOf: [ref('AppliedPlan'), ref('CommandResult'), ref('DeletionReceipt'), ref('Task')] }, created_at: utc }),
   FieldError: object({ field: str(300, 1), message: str(500, 1) }),
-  ErrorEnvelope: object({ error: object({ code: values('UNAUTHENTICATED', 'NOT_FOUND', 'VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'QUOTA_EXHAUSTED', 'CONSENT_REQUIRED', 'PROVIDER_UNAVAILABLE', 'INTERNAL_ERROR'), message: str(1000, 1), fieldErrors: array(ref('FieldError')), requestId: str(200, 1), reset_at: utc }, ['code', 'message', 'requestId']) }),
+  ErrorEnvelope: object({ error: object({ code: values('UNAUTHENTICATED', 'NOT_FOUND', 'VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'QUOTA_EXHAUSTED', 'CONSENT_REQUIRED', 'PROVIDER_UNAVAILABLE', 'INTERNAL_ERROR', 'TEMPLATE_ALREADY_IMPORTED'), message: str(1000, 1), fieldErrors: array(ref('FieldError')), requestId: str(200, 1), reset_at: utc }, ['code', 'message', 'requestId']) }),
   Consent: object({ owner_id: uuid, version, ai_sharing: bool, document_version: str(100, 1), granted_at: nullable(utc), revoked_at: nullable(utc) }),
   ConsentPatch: object({ ...expected, ai_sharing: bool, document_version: str(100, 1) }),
   // DC-056: verified subscription entitlements. The server decides these from authenticated store state; a client cannot set them.
@@ -138,6 +138,36 @@ export const schemas = {
     redemption: ref('ReferralRedemption'),
     authorization: nullable(object({ key_id: str(200, 1), signature: str(4096, 1), issued_at: utc })),
   }),
+  // DC-072: curated template packs. A pack is declarative data from the reviewed catalog; importing creates ordinary editable tasks.
+  TemplateCategory: values('study', 'exam', 'work'),
+  LocalDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+  TemplateDue: object({ day: integer(0, 90), time: { type: 'string', pattern: '^(?:[01]\\d|2[0-3]):[0-5]\\d$' } }),
+  TemplateTask: object({ key: str(40, 1), title, notes: str(500), duration_minutes: nullable(integer(15, 480)), due: nullable(ref('TemplateDue')) }),
+  TemplateSummary: object({
+    id: uuid, slug: str(40, 1), version: integer(1, 999), title: str(80, 1), summary: str(300, 1), category: ref('TemplateCategory'),
+    access: values('free', 'paid'), locked: bool, task_count: integer(1, 30), list_name: str(60, 1), last_imported_at: nullable(utc),
+  }),
+  TemplateCatalog: object({ items: array(ref('TemplateSummary'), 200) }),
+  TemplateVersionInfo: object({ version: integer(1, 999), published: ref('LocalDate'), changes: str(300, 1) }),
+  TemplateDetail: object({
+    id: uuid, slug: str(40, 1), version: integer(1, 999), title: str(80, 1), summary: str(300, 1), category: ref('TemplateCategory'),
+    access: values('free', 'paid'), locked: bool, list_name: str(60, 1), tasks: array(ref('TemplateTask'), 30), versions: array(ref('TemplateVersionInfo'), 999),
+  }),
+  TemplatePreviewRequest: object({ version: integer(1, 999), start_date: ref('LocalDate') }),
+  PlannedTemplateTask: object({ key: str(40, 1), title, notes: str(500), duration_minutes: nullable(integer(15, 480)), due_at: nullable(utc) }),
+  TemplatePreview: object({
+    template_id: uuid, version: integer(1, 999), title: str(80, 1), start_date: ref('LocalDate'), timezone: str(100, 1), list_name: str(60, 1),
+    locked: bool, tasks: array(ref('PlannedTemplateTask'), 30),
+  }),
+  TemplateImportRequest: object({
+    template_id: uuid, version: integer(1, 999), start_date: ref('LocalDate'), list_id: nullable(uuid), repeat: bool, idempotency_key: ref('IdempotencyKey'),
+  }, ['template_id', 'version', 'start_date', 'idempotency_key']),
+  TemplateImport: object({
+    id: uuid, template_id: uuid, slug: str(40, 1), version: integer(1, 999), title: str(80, 1), start_date: ref('LocalDate'),
+    list_id: nullable(uuid), list_created: bool, task_ids: array(uuid, 30), created_at: utc, undone_at: nullable(utc),
+  }),
+  TemplateImportPage: object({ items: array(ref('TemplateImport'), 50) }),
+  TemplateUndo: object({ import: ref('TemplateImport'), removed: integer(0, 30), kept: integer(0, 30) }),
   JobReference: object({ job_id: uuid, status_url: { type: 'string', pattern: '^/api/v1/jobs/[0-9a-fA-F-]{36}$' } }),
   Job: object({ ...ownedVersioned, kind: values('classification', 'transcription', 'planning'), state: values('queued', 'running', 'succeeded', 'failed', 'cancelled'), source_version: version, context_version: version, attempt: integer(0), max_attempts: integer(1), result: nullable(ref('JobResult')), error: nullable(ref('ErrorEnvelope')), ...timestamps }),
   JobResult: { oneOf: [result('classification', ref('Classification')), result('transcription', ref('Transcription')), result('planning', ref('PlanProposal'))] },
@@ -198,7 +228,7 @@ schemas.PlanCreate.dependentRequired = { from: ['to'], to: ['from'] };
 export const operations = [];
 export const statusErrorCodes = {
   401: ['UNAUTHENTICATED'], 404: ['NOT_FOUND'],
-  409: ['VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED'],
+  409: ['VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'TEMPLATE_ALREADY_IMPORTED'],
   422: ['VALIDATION_ERROR', 'CONSENT_REQUIRED'], 429: ['RATE_LIMITED', 'QUOTA_EXHAUSTED'],
   500: ['INTERNAL_ERROR'], 503: ['PROVIDER_UNAVAILABLE'],
 };
@@ -239,6 +269,12 @@ op('patch', '/consents', 'patchConsent', 'ConsentPatch', 'Consent');
 op('get', '/entitlements', 'getEntitlements', null, 'Entitlements');
 op('post', '/entitlements/verify', 'verifyPurchase', 'PurchaseProof', 'Entitlements');
 op('post', '/entitlements/restore', 'restorePurchases', 'RestoreRequest', 'Entitlements');
+op('get', '/templates', 'listTemplates', null, 'TemplateCatalog');
+op('get', '/templates/{id}', 'getTemplate', null, 'TemplateDetail');
+op('post', '/templates/{id}/preview', 'previewTemplate', 'TemplatePreviewRequest', 'TemplatePreview');
+op('get', '/template-imports', 'listTemplateImports', null, 'TemplateImportPage');
+op('post', '/template-imports', 'importTemplate', 'TemplateImportRequest', 'TemplateImport', 201, { idempotent: true });
+op('post', '/template-imports/{id}/undo', 'undoTemplateImport', null, 'TemplateUndo');
 op('get', '/referrals', 'getReferralStatus', 'ReferralStatusQuery', 'ReferralStatus', 200, { input: 'query' });
 op('post', '/referrals/code', 'enterReferralCode', 'ReferralCodeEntry', 'ReferralCodeAccepted');
 op('post', '/referrals/redemptions', 'redeemReferralReward', 'ReferralRedeemRequest', 'ReferralOffer', 200, { idempotent: true });
