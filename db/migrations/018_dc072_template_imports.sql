@@ -1,7 +1,7 @@
 -- DC-072: template imports. The catalog itself is reviewed data in config/templates (with its own content lock),
 -- not database rows; this table records what each person imported, so a retry replays and a repeat is a choice.
--- Numbered 017: 015 and 016 are taken by DC-069 and DC-070 (PRs #87 and #88, not merged yet). The runner applies
--- files in name order and skips the ones already applied, so the gap is harmless.
+-- Numbered 018: 015 is DC-069, 016 is DC-070 (PR #88) and 017 is DC-065 (PR #90). The runner applies files in
+-- name order and skips the ones already applied, so a gap left by a PR that is not merged yet is harmless.
 --
 -- No task content is stored here: only ids, the pack version and its content hash. Erasing the account removes the rows.
 

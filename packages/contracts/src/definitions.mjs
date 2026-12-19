@@ -92,8 +92,7 @@ export const schemas = {
   CommandResult: { oneOf: [result('task', ref('Task')), result('block', ref('ScheduleBlock')), result('plan', ref('PlanProposal')), object({ kind: { const: 'unscheduled' }, task_id: uuid })] },
   ExecutionRecord: object({ owner_id: uuid, idempotency_key: ref('IdempotencyKey'), payload_hash: { type: 'string', pattern: '^[a-f0-9]{64}$' }, result: { oneOf: [ref('AppliedPlan'), ref('CommandResult'), ref('DeletionReceipt'), ref('Task')] }, created_at: utc }),
   FieldError: object({ field: str(300, 1), message: str(500, 1) }),
-  ErrorEnvelope: object({ error: object({ code: values('UNAUTHENTICATED', 'NOT_FOUND', 'VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'QUOTA_EXHAUSTED', 'CONSENT_REQUIRED', 'PROVIDER_UNAVAILABLE', 'INTERNAL_ERROR', 'TEMPLATE_ALREADY_IMPORTED'), message: str(1000, 1), fieldErrors: array(ref('FieldError')), requestId: str(200, 1), reset_at: utc }, ['code', 'message', 'requestId']) }),
-  ErrorEnvelope: object({ error: object({ code: values('UNAUTHENTICATED', 'NOT_FOUND', 'VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'QUOTA_EXHAUSTED', 'CONSENT_REQUIRED', 'PROVIDER_UNAVAILABLE', 'INTERNAL_ERROR', 'FORBIDDEN', 'SEAT_LIMIT_REACHED', 'LAST_OWNER_REQUIRED', 'ALREADY_MEMBER'), message: str(1000, 1), fieldErrors: array(ref('FieldError')), requestId: str(200, 1), reset_at: utc }, ['code', 'message', 'requestId']) }),
+  ErrorEnvelope: object({ error: object({ code: values('UNAUTHENTICATED', 'NOT_FOUND', 'VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'QUOTA_EXHAUSTED', 'CONSENT_REQUIRED', 'PROVIDER_UNAVAILABLE', 'INTERNAL_ERROR', 'FORBIDDEN', 'SEAT_LIMIT_REACHED', 'LAST_OWNER_REQUIRED', 'ALREADY_MEMBER', 'TEMPLATE_ALREADY_IMPORTED'), message: str(1000, 1), fieldErrors: array(ref('FieldError')), requestId: str(200, 1), reset_at: utc }, ['code', 'message', 'requestId']) }),
   Consent: object({ owner_id: uuid, version, ai_sharing: bool, document_version: str(100, 1), granted_at: nullable(utc), revoked_at: nullable(utc) }),
   ConsentPatch: object({ ...expected, ai_sharing: bool, document_version: str(100, 1) }),
   // DC-056: verified subscription entitlements. The server decides these from authenticated store state; a client cannot set them.
@@ -244,10 +243,8 @@ schemas.PlanCreate.dependentRequired = { from: ['to'], to: ['from'] };
 // Concrete route names and JSON fields are a reviewable DC-002 design, not claims of deployed endpoints.
 export const operations = [];
 export const statusErrorCodes = {
-  401: ['UNAUTHENTICATED'], 404: ['NOT_FOUND'],
-  409: ['VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'TEMPLATE_ALREADY_IMPORTED'],
   401: ['UNAUTHENTICATED'], 403: ['FORBIDDEN'], 404: ['NOT_FOUND'],
-  409: ['VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'SEAT_LIMIT_REACHED', 'LAST_OWNER_REQUIRED', 'ALREADY_MEMBER'],
+  409: ['VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'SEAT_LIMIT_REACHED', 'LAST_OWNER_REQUIRED', 'ALREADY_MEMBER', 'TEMPLATE_ALREADY_IMPORTED'],
   422: ['VALIDATION_ERROR', 'CONSENT_REQUIRED'], 429: ['RATE_LIMITED', 'QUOTA_EXHAUSTED'],
   500: ['INTERNAL_ERROR'], 503: ['PROVIDER_UNAVAILABLE'],
 };

@@ -45,8 +45,7 @@ function isClientBodyError(error: unknown, code: unknown) {
 let shippedCatalog: Catalog | undefined;
 export const defaultCatalog = () => (shippedCatalog ??= loadCatalog());
 
-export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[]; clientPolicy?: ClientPolicy; entitlements?: EntitlementService; referrals?: ReferralOptions; templates?: TemplateOptions } = {}) {
-export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[]; clientPolicy?: ClientPolicy; entitlements?: EntitlementService; referrals?: ReferralOptions; organizations?: OrganizationService } = {}) {
+export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[]; clientPolicy?: ClientPolicy; entitlements?: EntitlementService; referrals?: ReferralOptions; organizations?: OrganizationService; templates?: TemplateOptions } = {}) {
   const database = dependencies.database ?? unavailableDatabase;
   // DC-041: AI-sharing consent read from the database before every provider transmission.
   const consent = dependencies.consent ?? databaseConsentGate(database);

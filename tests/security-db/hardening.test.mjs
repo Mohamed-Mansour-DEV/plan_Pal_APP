@@ -132,16 +132,14 @@ describe('DC-029 resource IDs: a foreign ID is indistinguishable from a missing 
     // templates/{id} case is an unknown pack id (same 404 for everyone).
     const startDate = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
     const imported = await ok(app, a, 'POST', '/template-imports', 201, { template_id: 'cf123701-6b8f-4905-b9ca-57c74e5f6fd6', version: 1, start_date: startDate, idempotency_key: randomUUID() });
-    const ids = { tasks: task.id, availability: window.id, schedule: block.id, plans: plan.id, commands: draft.id, lists: randomUUID(), jobs: randomUUID(),
-      templates: randomUUID(), 'template-imports': imported.id };
     const organization = await ok(app, a, 'POST', '/organizations', 201, { name: 'A private organization' }); // DC-069
-    const ids = { organizations: organization.id, tasks: task.id, availability: window.id, schedule: block.id, plans: plan.id, commands: draft.id, lists: randomUUID(), jobs: randomUUID() };
+    const ids = { organizations: organization.id, tasks: task.id, availability: window.id, schedule: block.id, plans: plan.id, commands: draft.id, lists: randomUUID(), jobs: randomUUID(),
+      templates: randomUUID(), 'template-imports': imported.id };
     const before = await ownedRows(a);
 
     const routes = operations.filter((op) => op.path.includes('{id}'));
     expect(routes.length).toBeGreaterThanOrEqual(15);
-    const body = { expected_version: 1, title: 'x', quadrant: 'Q2', idempotency_key: randomUUID(), selected_placement_ids: [], edited_payload: { title: 'x' }, start_at: at('05', '10:00'), end_at: at('05', '10:30'), expected_task_version: 1, expected_schedule_version: 1, answers: [], version: 1, start_date: startDate };
-    const body = { expected_version: 1, title: 'x', quadrant: 'Q2', idempotency_key: randomUUID(), selected_placement_ids: [], edited_payload: { title: 'x' }, start_at: at('05', '10:00'), end_at: at('05', '10:30'), expected_task_version: 1, expected_schedule_version: 1, answers: [], role: 'member', seat_limit: 3, new_owner_id: randomUUID() };
+    const body = { expected_version: 1, title: 'x', quadrant: 'Q2', idempotency_key: randomUUID(), selected_placement_ids: [], edited_payload: { title: 'x' }, start_at: at('05', '10:00'), end_at: at('05', '10:30'), expected_task_version: 1, expected_schedule_version: 1, answers: [], version: 1, start_date: startDate, role: 'member', seat_limit: 3, new_owner_id: randomUUID() };
     const shape = (response) => ({ status: response.statusCode, code: response.json?.().error?.code ?? null });
     let checked = 0;
     for (const op of routes) {

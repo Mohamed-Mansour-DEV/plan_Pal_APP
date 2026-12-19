@@ -2821,6 +2821,8 @@ paths:
                     last_imported_at: null
         '401':
           $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
         '404':
           $ref: '#/components/responses/Error404'
         '409':
@@ -2886,6 +2888,8 @@ paths:
                     changes: First version.
         '401':
           $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
         '404':
           $ref: '#/components/responses/Error404'
         '409':
@@ -2952,6 +2956,8 @@ paths:
                     due_at: '2026-11-02T15:00:00.000Z'
         '401':
           $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
         '404':
           $ref: '#/components/responses/Error404'
         '409':
@@ -3002,6 +3008,8 @@ paths:
                     undone_at: null
         '401':
           $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
         '404':
           $ref: '#/components/responses/Error404'
         '409':
@@ -3063,6 +3071,8 @@ paths:
                 undone_at: null
         '401':
           $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
         '404':
           $ref: '#/components/responses/Error404'
         '409':
@@ -3127,6 +3137,8 @@ paths:
                 kept: 0
         '401':
           $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
         '404':
           $ref: '#/components/responses/Error404'
         '409':
@@ -5387,11 +5399,11 @@ components:
                 - CONSENT_REQUIRED
                 - PROVIDER_UNAVAILABLE
                 - INTERNAL_ERROR
-                - TEMPLATE_ALREADY_IMPORTED
                 - FORBIDDEN
                 - SEAT_LIMIT_REACHED
                 - LAST_OWNER_REQUIRED
                 - ALREADY_MEMBER
+                - TEMPLATE_ALREADY_IMPORTED
             message:
               type: string
               minLength: 1
@@ -6782,10 +6794,10 @@ components:
                           - STALE_PROPOSAL
                           - EXPIRED_PROPOSAL
                           - IDEMPOTENCY_KEY_REUSED
-                          - TEMPLATE_ALREADY_IMPORTED
                           - SEAT_LIMIT_REACHED
                           - LAST_OWNER_REQUIRED
                           - ALREADY_MEMBER
+                          - TEMPLATE_ALREADY_IMPORTED
     Error422:
       description: Invalid application input; normalize framework schema errors into the same envelope.
       content:

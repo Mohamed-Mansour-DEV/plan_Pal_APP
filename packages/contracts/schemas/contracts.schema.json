@@ -2824,11 +2824,11 @@
                 "CONSENT_REQUIRED",
                 "PROVIDER_UNAVAILABLE",
                 "INTERNAL_ERROR",
-                "TEMPLATE_ALREADY_IMPORTED"
                 "FORBIDDEN",
                 "SEAT_LIMIT_REACHED",
                 "LAST_OWNER_REQUIRED",
-                "ALREADY_MEMBER"
+                "ALREADY_MEMBER",
+                "TEMPLATE_ALREADY_IMPORTED"
               ]
             },
             "message": {

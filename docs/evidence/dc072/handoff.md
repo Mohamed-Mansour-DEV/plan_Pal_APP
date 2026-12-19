@@ -3,7 +3,7 @@
 ```text
 Ticket: DC-072 / SCRUM-108. Owner A, reviewer C. Estimate 24 h. Depends on DC-012 (tasks) and DC-013 (matrix).
 Base: main at eb59f9d (19 December 2026). Branch: ahmet-dc-072.
-Migration: db/migrations/017_dc072_template_imports.sql (one new table). 015 and 016 are left for the open PRs #87 (DC-069) and #88 (DC-070).
+Migration: db/migrations/018_dc072_template_imports.sql (one new table). 015 is DC-069 (merged); 016 and 017 are left for the open PRs #88 (DC-070) and #90 (DC-065).
 ```
 
 ## What was built
@@ -86,7 +86,7 @@ New schemas: `Template*`, `PlannedTemplateTask`, `LocalDate`. New error code: `T
 | `apps/api/src/data/owner-migration.ts` | `template_imports` added to `OWNER_TABLES` (shared file, additive) |
 | `config/templates/**` | three packs, four published versions, `catalog.lock.json` |
 | `scripts/templates/catalog.mjs`, `package.json` | `templates:check`, `templates:lock`, `test:templates:db` |
-| `db/migrations/017_dc072_template_imports.sql` | new table |
+| `db/migrations/018_dc072_template_imports.sql` | new table |
 | `packages/contracts/**`, `docs/architecture/api.yaml`, `docs/architecture/endpoint-inventory.md` | contract additions and regenerated output |
 | `scripts/contracts/test-db.mjs`, `tests/deletion-db/schema-classification.test.mjs` | the new migration and table registered (shared files, additive) |
 | `tests/security-db/hardening.test.mjs` | DC-029 id test: fixtures for the two new `{id}` routes; a bodiless POST is sent without a body (shared file, additive) |
@@ -139,3 +139,18 @@ Mutation checks (`logs/mutations.log`); each mutation was caught by the named su
 * Not run: the CI `verify` job on the PR (it runs on push), the staging images, and a real Supabase project (e2e uses the repo's signed-token stand-in).
 * The catalog is in memory; changing it needs a deploy.
 * Undo is offered for 8 seconds in the UI; the API allows it later as well, and it only ever removes untouched tasks.
+
+## Review fixes (round 1)
+
+Review by Group C on PR #91 (comment 7874132310). The reviewer merged main (DC-069) into the branch as f4b10ee; this round fixes that merge and the migration number.
+
+- Migration renamed `017_dc072_template_imports.sql` → `018_dc072_template_imports.sql` (017 is DC-065, PR #90; 016 is DC-070, PR #88). Header comment updated.
+- Merge leftovers fixed, keeping both sides:
+  - `apps/api/src/app.ts`: one `createApp(...)` signature carrying `organizations` and `templates`.
+  - `packages/contracts/src/definitions.mjs`: one `ErrorEnvelope` and one `statusErrorCodes` 401/403/404/409 set (DC-069 codes + `TEMPLATE_ALREADY_IMPORTED`).
+  - `packages/contracts/tests/contracts.test.mjs`: one required-routes line (no repeated routes).
+  - `tests/security-db/hardening.test.mjs`: one `ids` map (organization + template ids) and one request `body`.
+  - `scripts/contracts/test-db.mjs`: one ordered migration list (…014, 015, 018).
+- `api.yaml` and `contracts.schema.json` regenerated with `npm run contracts:build`, not edited by hand.
+- Results: `logs/review-round-1.log` (contracts:build/check, templates:check, build, typecheck, lint, npm test 982 passed / 3 skipped, test:contracts 74, contracts DB 39 checks, templates DB 14, security DB 5, organizations DB 40).
+- When #88 (016) and #90 (017) merge, the `test-db.mjs` list needs their entries added in order before 018.
