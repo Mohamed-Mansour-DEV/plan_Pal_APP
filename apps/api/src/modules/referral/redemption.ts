@@ -138,8 +138,10 @@ export async function subscriberStateFor(client: Client, owner: string): Promise
  */
 export async function confirmRedemptionFromStoreEvent(client: Client, owner: string, event: StoreEvent): Promise<void> {
   if (!event.redemption) return;
-  // The reservation id comes from the store's own record of the purchase, but is still only a uuid candidate: anything else matches nothing.
-  if (!/^[0-9a-f-]{36}$/i.test(event.redemption.id)) return;
+  // The reservation id comes from the store's own record of the purchase (on Google it is the account identifier the app chose), so it is
+  // only a uuid candidate. It must be a real uuid: a value that merely looks like one would fail the uuid cast, abort this transaction and
+  // keep the subscription's lifecycle event from being applied.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(event.redemption.id)) return;
   await client.query('SELECT referral_redeem_confirm($1, $2, $3, $4, $5)', [event.redemption.id, owner, `${event.platform}:${event.eventId}`, event.redemption.offerRef, event.subscriptionRef]);
 }
 
