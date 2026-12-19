@@ -2960,6 +2960,183 @@
       ],
       "additionalProperties": false
     },
+    "PurchaseProof": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "enum": [
+            "apple",
+            "google"
+          ]
+        },
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        }
+      },
+      "required": [
+        "platform",
+        "token"
+      ],
+      "additionalProperties": false
+    },
+    "RestoreRequest": {
+      "type": "object",
+      "properties": {
+        "proofs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PurchaseProof"
+          },
+          "maxItems": 10,
+          "minItems": 1
+        }
+      },
+      "required": [
+        "proofs"
+      ],
+      "additionalProperties": false
+    },
+    "Entitlements": {
+      "type": "object",
+      "properties": {
+        "tier": {
+          "enum": [
+            "free",
+            "pro",
+            "pro_plus"
+          ]
+        },
+        "entitlements": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "ai",
+              "voice",
+              "ad_free"
+            ]
+          },
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "state": {
+          "enum": [
+            "none",
+            "pending",
+            "active",
+            "grace",
+            "canceled",
+            "refunded",
+            "expired"
+          ]
+        },
+        "access_until": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "auto_renew": {
+          "type": "boolean"
+        },
+        "store": {
+          "anyOf": [
+            {
+              "enum": [
+                "apple",
+                "google"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "account_binding_token": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "deletion_notice": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checked_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+        }
+      },
+      "required": [
+        "tier",
+        "entitlements",
+        "state",
+        "access_until",
+        "auto_renew",
+        "store",
+        "account_binding_token",
+        "deletion_notice",
+        "checked_at"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "tier": {
+                "const": "free"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "entitlements": {
+                "maxItems": 0
+              },
+              "access_until": {
+                "type": "null"
+              },
+              "auto_renew": {
+                "const": false
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "entitlements": {
+                "minItems": 1
+              },
+              "access_until": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+              },
+              "state": {
+                "enum": [
+                  "active",
+                  "grace",
+                  "canceled"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
     "JobReference": {
       "type": "object",
       "properties": {

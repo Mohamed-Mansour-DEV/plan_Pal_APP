@@ -40,6 +40,12 @@ const MAP = {
   jobs: { kind: 'erase', userColumns: ['owner_id'] },
   usage_events: { kind: 'erase', userColumns: ['owner_id'] }, // DC-048: metering rows, numbers and labels only
   usage_quota_owner: { kind: 'erase', userColumns: ['owner_id'] }, // DC-048: the owner's quota counters
+  store_account_bindings: { kind: 'erase', userColumns: ['owner_id'] }, // DC-056: opaque purchase binding token
+  store_subscriptions: { kind: 'erase', userColumns: ['owner_id'] }, // DC-056: store subscription ids and lifecycle state, no receipts
+  store_events: {
+    kind: 'retain', userColumns: [], why: 'DC-056 ledger that deduplicates and orders store notifications, so a late or replayed message cannot revive an erased account. Store ids, labels, times and a SHA-256 only: no owner id, receipt, token or payload.',
+    columns: ['auto_renew', 'event_id', 'event_time', 'event_type', 'grace_end', 'mapped_state', 'outcome', 'payload_sha256', 'period_end', 'platform', 'product_id', 'received_at', 'subscription_ref'],
+  },
   account_deletion_receipts: {
     kind: 'retain', userColumns: ['owner_id'], why: 'The receipt proves the request. owner_id is set to NULL on completion.',
     columns: ['channel', 'completed_at', 'idempotency_key', 'owner_id', 'receipt_id', 'requested_at', 'state', 'updated_at'],
@@ -147,6 +153,7 @@ describe('DC-040 every table that can hold a person is classified', () => {
   it('has no sharing, collaboration, membership or push-token table (shared-plan decision)', async () => {
     // DC-040 decision: the schema has no plan sharing. If one is added, decide what erasure
     // does to items the person shared or contributed, extend MAP, and replace this test.
-    expect((await tables()).filter(table => SHARING_TABLE.test(table))).toEqual([]);
+    // DC-056 adds store_subscriptions: a billing record bound to one account, not a sharing or push mechanism (classified in MAP).
+    expect((await tables()).filter(table => SHARING_TABLE.test(table) && table !== 'store_subscriptions')).toEqual([]);
   });
 });

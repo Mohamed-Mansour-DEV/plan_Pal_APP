@@ -26,6 +26,8 @@ import type { TranscriptionProvider } from './provider.js';
 import { checkWav, MAX_UPLOAD_BYTES, WAV_MESSAGES } from './wav.js';
 import { LIMITS, OwnerThrottle, withBoundedRetry, type OwnerLimits } from '../../security/limits.js';
 import { admit, type UsageGovernor } from '../usage/governor.js';
+import { mayUsePaidFeature } from '../entitlements/gate.js';
+import type { EntitlementGate } from '../entitlements/service.js';
 import { requireAiConsent, REVOKED_DURING_REQUEST, type ConsentGate } from '../consent/consent.js';
 
 export const PROVIDER_TIMEOUT_MS = 20_000; // Section 12: 20-second server timeout
@@ -35,6 +37,8 @@ export interface TranscriptionOptions {
   provider: TranscriptionProvider;
   model: string;
   allowedOwners: ReadonlySet<string>;
+  /** DC-056: verified subscriptions that also unlock voice (the allow-list still applies). */
+  entitlements?: EntitlementGate;
   timeoutMs?: number;
   /** DC-029 per-owner limits; defaults to LIMITS.transcriptionsPerMinute / PerDay. */
   limits?: OwnerLimits;
@@ -63,10 +67,10 @@ export function registerTranscription(app: FastifyInstance, options: Transcripti
       done(new DomainError(422, 'VALIDATION_ERROR', 'Send the recording as multipart/form-data with one "audio" file.'), undefined);
     });
 
-    const eligibleOwner = (ownerId: string) => {
+    const eligibleOwner = async (ownerId: string) => {
       const owner = ownerId.toLowerCase();
       if (!options) throw unavailable('Voice transcription is not available right now. You can add tasks by typing.');
-      if (!options.allowedOwners.has(owner)) throw new DomainError(429, 'QUOTA_EXHAUSTED', 'Voice capture is part of paid plans. You can add tasks by typing for free.');
+      if (!await mayUsePaidFeature(options.allowedOwners, options.entitlements, owner, 'voice')) throw new DomainError(429, 'QUOTA_EXHAUSTED', 'Voice capture is part of paid plans. You can add tasks by typing for free.');
       return owner;
     };
 
@@ -75,13 +79,13 @@ export function registerTranscription(app: FastifyInstance, options: Transcripti
       // or the owner is not funded, the upload is refused without buffering any audio.
       // DC-041: without AI-sharing consent nothing is read, so no recording ever reaches the provider.
       preParsing: async (request) => {
-        const owner = eligibleOwner(requireIdentity(request).ownerId);
+        const owner = await eligibleOwner(requireIdentity(request).ownerId);
         await requireAiConsent(consent, owner, VOICE_CONSENT_MESSAGE);
       },
     }, async (request, reply) => {
       const form = request.body instanceof AudioForm ? request.body : null;
       try {
-        const owner = eligibleOwner(requireIdentity(request).ownerId);
+        const owner = await eligibleOwner(requireIdentity(request).ownerId);
         if (!options) throw unavailable('Voice transcription is not available right now.');
         if (!form?.audio) throw new DomainError(422, 'VALIDATION_ERROR', 'Attach one recording in the "audio" field.');
         const check = checkWav(form.audio.bytes());

@@ -35,6 +35,9 @@ All paths are relative to `/api/v1`. Generated from the contract definitions. Ex
 | DELETE | /jobs/{id} | No body / empty query | 200 Job | Section 18 |
 | GET | /consents | No body / empty query | 200 Consent | Section 18 |
 | PATCH | /consents | ConsentPatch | 200 Consent | Section 18 |
+| GET | /entitlements | No body / empty query | 200 Entitlements | Section 8 |
+| POST | /entitlements/verify | PurchaseProof | 200 Entitlements | Section 8 |
+| POST | /entitlements/restore | RestoreRequest | 200 Entitlements | Section 8 |
 | POST | /account/deletion | DeletionRequest | 202 DeletionReceipt | Section 18 |
 | POST | /account/deletion-requests | PublicDeletionRequest | 202 PublicDeletionAcknowledgment | Section 18 |
 | POST | /account/deletion-requests/verify | PublicDeletionVerify | 202 DeletionReceipt | Section 18 |
