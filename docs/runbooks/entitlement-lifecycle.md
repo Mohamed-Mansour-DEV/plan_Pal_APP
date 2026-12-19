@@ -18,8 +18,9 @@ With `ENTITLEMENTS_ENABLED=true`, startup logs `entitlement_catalog_gap` (platfo
 - Window `k` runs from `anchor + k months` to `anchor + (k+1) months` (UTC, counted from the anchor, so an anchor on the 31st gives the 28th or 29th in February and the 31st again in March).
 - A monthly plan has one window per paid period. An annual plan has twelve, so the allowance replenishes every month of the year.
 - `entitlement_grants` has one row per subscription per window. The primary key makes the grant exactly once, whatever the number of workers, replicas or replayed callbacks. Only the window that is current by the database clock is ever granted: no backlog.
-- Metering (`PlanMeter.take`) grants lazily at first use, so a paying person never waits for a worker. The worker keeps the table complete: `npm run jobs:entitlements:grants` (idempotent, any schedule, any number of copies; hourly is enough).
-- A subscription without an anchor (a row written before DC-066) is metered in the DC-058 calendar month and gets no grant rows.
+- Metering (`PlanMeter.take`) grants lazily at first use, so a paying person never waits for a worker. The worker keeps the table complete: `npm run jobs:entitlements:grants` (idempotent, any schedule, any number of copies; hourly is enough). **Nothing schedules this job today.** The lazy grant at first use covers metering, so no one is blocked; running a scheduler is a deploy task.
+- A subscription without an anchor (a row written before DC-066) is metered in the DC-058 calendar month and gets no grant rows. If an event later gives it an anchor, the running calendar-month counter keeps counting until it ends.
+- The monthly counter belongs to the owner. `plan_usage` has one running row per owner and unit; a new or different `subscription_ref` (a Google re-buy has a new purchase token), a store switch, a refund and re-buy, an upgrade or a downgrade inside that window keep the same used count. A new row opens only when no running row exists. The new subscription's own `entitlement_grants` row is still written once.
 
 ## Plan transitions (authoritative, store-driven)
 Written to `entitlement_transitions`, one row per store event: `start`, `renewal`, `upgrade`, `downgrade`, `cancel`, `resume`, `grace`, `recover`, `hold`, `refund`, `expire`.
@@ -32,7 +33,7 @@ Written to `entitlement_transitions`, one row per store event: `start`, `renewal
 Pro and Pro Plus both hold `ad_free`. `mayRequestAds` (API, `lifecycle.ts`) and `mayRequestAds` (mobile, `subscription/model.ts`) are the single rule: only a verified Free view may ask for an ad; an unknown entitlement asks for none. **No ad SDK or ad placement exists in this repository**; this ticket supplies the gate any future placement must call.
 
 ## Known limits (open owner decisions are listed in docs/evidence/dc066/handoff.md)
-- Two live store subscriptions on one account (for example Apple Pro and Google Pro Plus) are not additive: the higher tier is used, with a stable tie-break. If the chosen subscription changes, the window changes and the used count starts fresh for that window.
+- Two live store subscriptions on one account (for example Apple Pro and Google Pro Plus) are not additive: the higher tier is used, with a stable tie-break. If the chosen subscription changes, the running metering window and its used count stay; the new subscription's own window starts only after the running one ends.
 - The DC-065 money and token ceilings are per UTC calendar month, while allowance windows follow the anniversary. A window that straddles two calendar months can meet a ceiling earlier than its allowance. The ceiling is the safe direction (cost stays bounded).
 - Paywall prices are the store's own localized text. The USD reference prices live only in `config/store-offer-plan.v1.json`.
 

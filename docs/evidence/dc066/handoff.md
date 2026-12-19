@@ -3,8 +3,9 @@
 ```text
 Ticket: DC-066. Owner B, reviewer C.
 Single final outcome: Free, Pro and Pro Plus states resolve to verified effective permissions and correct monthly allowances.
-Base: main f736bd4 (DC-055/056/057/058/065 and DC-069/070 merged). Branch: arda-dc-066. Local commits only; nothing pushed, no PR, no comments.
-Migration: db/migrations/019_dc066_entitlement_lifecycle.sql (expand-only; 018 is left to PR #91).
+Base: main f736bd4 (DC-055/056/057/058/065 and DC-069/070 merged). Branch: arda-dc-066. Pushed; PR #94.
+Migration: db/migrations/019_dc066_entitlement_lifecycle.sql (expand-only). Migration numbers: 017 is DC-065, 018 is DC-072 (PR #91, not in main yet) and 019 is this ticket. 019 is not applied anywhere yet.
+Metering (review fix): the monthly counter belongs to the owner, not to a subscription. `PlanMeter` keeps using the owner's `plan_usage` row whose period is still running and opens a new window only when none is running, so a new purchase token, a store switch or an anchor set late (a pre-DC-066 row) does not reset the used count. Opening is serialized per owner and unit with an advisory lock. `entitlement_grants` keeps its exactly-once key per subscription and window.
 Operations notes: docs/runbooks/entitlement-lifecycle.md
 ```
 
@@ -99,7 +100,7 @@ Design decisions, each deliberate:
 6. **`STORE_PRODUCTS` default period is monthly.** An annual product listed without `/annual` would be treated as monthly (anchor one month, not one year, before the period end). The startup warning only covers missing products. Decide whether a missing period should refuse startup.
 
 ## Operations
-See `docs/runbooks/entitlement-lifecycle.md`. In short: set `STORE_PRODUCTS` with `/annual` where it applies; schedule `npm run jobs:entitlements:grants` (hourly is enough; lazy granting covers any gap); rollback needs no data change (nullable columns, new tables only read by this version).
+See `docs/runbooks/entitlement-lifecycle.md`. In short: set `STORE_PRODUCTS` with `/annual` where it applies; nothing schedules `npm run jobs:entitlements:grants` yet: the lazy grant at first use covers metering, and adding a scheduler (hourly is enough) is a deploy task; rollback needs no data change (nullable columns, new tables only read by this version).
 
 ## Files
 Source: `apps/api/src/modules/entitlements/{grants,lifecycle,config,service}.ts`, `modules/usage/plan.ts`, `jobs/entitlement-grants.ts`, `jobs/entitlement-reconcile.ts`, `server.ts`, `data/owner-migration.ts`. Contract: `packages/contracts` (definitions, fixture, generated schema) and `docs/architecture/api.yaml`. Mobile: `features/subscription/{model,PlanView}`. Tests: `tests/lifecycle-db`, `tests/foundation/entitlement-lifecycle.test.ts`, mobile model and screen tests, `tests/deletion-db/schema-classification.test.mjs`, `scripts/contracts/test-db.mjs`. CI: `.github/workflows/ci.yml`.

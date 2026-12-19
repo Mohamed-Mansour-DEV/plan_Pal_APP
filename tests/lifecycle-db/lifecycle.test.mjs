@@ -29,8 +29,12 @@ const grants = (ref = 'orig-1') => env.sql('SELECT window_index, tier, billing_p
 const transitions = async (ref = 'orig-1') => (await env.sql('SELECT kind, from_tier, to_tier FROM entitlement_transitions WHERE subscription_ref = $1 ORDER BY occurred_at, recorded_at', [ref]));
 const kinds = async (ref) => (await transitions(ref)).map((row) => row.kind);
 /** Moves the subscription's anchor back, which models time passing: `months` whole months and `days` days into the window. */
-const ageAnchor = (ref, months, days = 0) => env.sql(
-  `UPDATE store_subscriptions SET anchor_at = now() - make_interval(months => $2, days => $3) WHERE subscription_ref = $1`, [ref, months, days]);
+const ageAnchor = async (ref, months, days = 0) => {
+  await env.sql(`UPDATE store_subscriptions SET anchor_at = now() - make_interval(months => $2, days => $3) WHERE subscription_ref = $1`, [ref, months, days]);
+  // Time passing also ends the owner's running metering window (the window belongs to the owner, not the anchor).
+  await env.sql(`UPDATE plan_usage SET period_end = now() - interval '1 second' WHERE period_end > now()
+    AND owner_id = (SELECT owner_id FROM store_subscriptions WHERE subscription_ref = $1)`, [ref]);
+};
 const used = async (owner, unit = 'ai_job') => Number((await env.sql('SELECT coalesce(sum(used), 0)::int AS used FROM plan_usage WHERE owner_id = $1 AND unit = $2', [owner, unit]))[0].used);
 const allowed = (results) => results.filter((result) => result.ok).length;
 
@@ -253,6 +257,89 @@ describe('transitions: renewal, upgrade, downgrade, grace, refund, replay', () =
     expect(await note('EXPIRED', Date.now() - 2 * HOUR)).toBe('stale');
     expect((await svc.read(owner)).tier).toBe('pro');
     expect(await kinds('orig-1')).toEqual(['start', 'renewal']);
+  });
+});
+
+describe('one metering window per owner, whatever the subscription id', () => {
+  const rows = (owner) => env.sql('SELECT period_start, period_end, used::int AS used FROM plan_usage WHERE owner_id = $1 AND unit = $2 ORDER BY period_start', [owner, 'ai_job']);
+  it('a new purchase token inside a running window keeps the used count: Pro 3/3, revoke, buy again with a new ref, still refused', async () => {
+    const owner = newOwner();
+    await buy(owner, { platform: 'google', ref: 'tok-1', ago: 5 * HOUR });
+    await ageAnchor('tok-1', 0, 4);
+    expect(allowed(await Promise.all(Array.from({ length: 5 }, (_, i) => env.take(i % 2, owner))))).toBe(3);
+    expect(await note('SUBSCRIPTION_REVOKED', Date.now() - 4 * HOUR, { ref: 'tok-1' }, svc, 'google')).toBe('applied');
+    expect(await env.take(0, owner)).toMatchObject({ ok: false, refusal: { reason: 'free_plan' } });
+    await buy(owner, { platform: 'google', ref: 'tok-2', ago: HOUR }); // a Google re-buy has a new purchase token, so a new anchor
+    expect(await sub('tok-2')).toMatchObject({ tier: 'pro', state: 'active' });
+    expect(await env.take(1, owner)).toMatchObject({ ok: false, refusal: { reason: 'plan_allowance' } });
+    expect(await used(owner)).toBe(3);
+    expect(await rows(owner)).toHaveLength(1);
+    expect(await grants('tok-2')).toHaveLength(1); // the new subscription's own grant row is still written exactly once
+  });
+  it('once the running window has ended, the new subscription opens its own window with a fresh allowance', async () => {
+    const owner = newOwner();
+    await buy(owner, { ref: 'tok-1', ago: 5 * HOUR });
+    await ageAnchor('tok-1', 0, 4);
+    for (let i = 0; i < 3; i += 1) expect((await env.take(0, owner)).ok).toBe(true);
+    await note('REFUND', Date.now() - 4 * HOUR, { ref: 'tok-1' });
+    await buy(owner, { ref: 'tok-2', ago: HOUR });
+    expect(await env.take(0, owner)).toMatchObject({ ok: false });
+    await env.sql(`UPDATE plan_usage SET period_end = now() - interval '1 second' WHERE owner_id = $1`, [owner]); // the clock passes the end
+    expect(allowed(await Promise.all(Array.from({ length: 5 }, (_, i) => env.take(i % 2, owner))))).toBe(3);
+    expect(await rows(owner)).toHaveLength(2);
+  });
+  it('upgrade to Pro Plus on a different subscription mid-window: the larger allowance applies, the used count stays', async () => {
+    const owner = newOwner();
+    await buy(owner, { ref: 'tok-1', ago: 5 * HOUR });
+    await ageAnchor('tok-1', 0, 4);
+    for (let i = 0; i < 3; i += 1) expect((await env.take(0, owner)).ok).toBe(true);
+    expect(await env.take(0, owner)).toMatchObject({ ok: false });
+    await buy(owner, { platform: 'google', ref: 'tok-9', product: 'planpal.pro-plus.monthly', ago: HOUR }); // other store, other anchor
+    expect(allowed(await Promise.all(Array.from({ length: 6 }, (_, i) => env.take(i % 2, owner))))).toBe(3); // 6 in total minus 3 used
+    expect(await used(owner)).toBe(6);
+    expect(await rows(owner)).toHaveLength(1);
+    expect((await svc.read(owner)).tier).toBe('pro_plus');
+  });
+  it('the summary reads the same running window, so a new subscription does not show a reset counter', async () => {
+    const owner = newOwner();
+    await buy(owner, { platform: 'google', ref: 'tok-1', ago: 5 * HOUR });
+    await ageAnchor('tok-1', 0, 4);
+    for (let i = 0; i < 2; i += 1) await env.take(0, owner);
+    await note('SUBSCRIPTION_REVOKED', Date.now() - 4 * HOUR, { ref: 'tok-1' }, svc, 'google');
+    await buy(owner, { platform: 'google', ref: 'tok-2', ago: HOUR });
+    const view = await env.meters[0].summary(owner);
+    expect(view.units.ai_job).toMatchObject({ allowance: 3, used: 2 });
+  });
+  it('a subscriber without an anchor keeps the used count when an auto-renew-off event gives the row an anchor', async () => {
+    const owner = newOwner();
+    await buy(owner, { ago: 5 * HOUR });
+    await env.sql(`UPDATE store_subscriptions SET anchor_at = NULL, billing_period = NULL WHERE subscription_ref = 'orig-1'`); // a pre-DC-066 row
+    for (let i = 0; i < 3; i += 1) expect((await env.take(0, owner)).ok).toBe(true);
+    expect(await env.take(0, owner)).toMatchObject({ ok: false, refusal: { reason: 'plan_allowance' } });
+    expect(await note('DID_CHANGE_RENEWAL_STATUS:AUTO_RENEW_DISABLED', Date.now() - HOUR, { periodEnd: iso(Date.now() + 25 * DAY) })).toBe('applied');
+    expect((await sub()).anchor_at).not.toBeNull(); // the event gave the row an anchor
+    expect(await env.take(1, owner)).toMatchObject({ ok: false, refusal: { reason: 'plan_allowance' } });
+    expect(await used(owner)).toBe(3);
+    expect(await rows(owner)).toHaveLength(1);
+  });
+  it('concurrent first uses open exactly one window row, on both replicas', async () => {
+    const owner = newOwner();
+    await buy(owner, { product: 'planpal.pro-plus.annual', days: 360, ago: HOUR });
+    await ageAnchor('orig-1', 5, 3);
+    const results = await Promise.all(Array.from({ length: 24 }, (_, i) => env.take(i % 2, owner)));
+    expect(allowed(results)).toBe(6);
+    expect(await rows(owner)).toHaveLength(1);
+    expect(await used(owner)).toBe(6);
+  });
+  it('concurrent first uses across two different subscriptions of one owner still open one window', async () => {
+    const owner = newOwner();
+    await buy(owner, { platform: 'google', ref: 'tok-1', ago: 5 * HOUR });
+    await buy(owner, { platform: 'apple', ref: 'orig-2', ago: 4 * HOUR, days: 20 });
+    await env.sql(`UPDATE store_subscriptions SET anchor_at = now() - interval '3 days' WHERE subscription_ref = 'tok-1'`);
+    await env.sql(`UPDATE store_subscriptions SET anchor_at = now() - interval '9 days' WHERE subscription_ref = 'orig-2'`);
+    const results = await Promise.all(Array.from({ length: 16 }, (_, i) => env.take(i % 2, owner)));
+    expect(allowed(results)).toBe(3);
+    expect(await rows(owner)).toHaveLength(1);
   });
 });
 

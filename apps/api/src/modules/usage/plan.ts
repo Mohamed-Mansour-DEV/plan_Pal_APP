@@ -10,9 +10,10 @@
  *               3. funded   a funded test account on the existing allow-list (DC-029/DC-048 daily limits only)
  *             A Free account with none of these is refused before any provider call.
  *
- * Periods are by the database clock, so every replica agrees on the reset. DC-066: a subscription with an anchor is
- * metered in its own monthly anniversary window (entitlements/grants.ts), which for an annual plan means a fresh
- * allowance every month of the year, granted exactly once. A subscription without an anchor (written before DC-066)
+ * Periods are by the database clock, so every replica agrees on the reset. DC-066: the counter belongs to the owner. While the
+ * owner's plan_usage row for a unit is still running, every subscription (new ref, other store, upgrade) meters in it; when
+ * none is running, a subscription with an anchor opens its monthly anniversary window (entitlements/grants.ts), which for an
+ * annual plan means a fresh allowance every month of the year, granted exactly once. A subscription without an anchor (written before DC-066)
  * keeps the DC-058 calendar month in UTC. The limit is
  * read from the account's plan at each reservation: an upgrade gives the larger allowance at once, a downgrade the
  * smaller one, and what was already used this period stays counted. Ending a subscription removes no data.
@@ -91,6 +92,33 @@ export type PlanTake = { ok: true; hold: PlanHold } | { ok: false; refusal: Plan
 const PERIOD = `date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
 const PERIOD_END = `(date_trunc('month', now() AT TIME ZONE 'UTC') + interval '1 month') AT TIME ZONE 'UTC'`;
 
+type MeterWindow = { start: Date; end: Date };
+
+/**
+ * The owner's metering window for one unit: the `plan_usage` row whose period is still running by the database clock.
+ * The window belongs to the OWNER, not to a subscription: a new or different subscription_ref (a Google re-buy gets a
+ * new purchase token, an Apple/Google switch has a different anchor) inside a running window keeps the same counter and
+ * gets no new allowance. A new window opens only when no running one exists, from the current subscription's anniversary
+ * window (or the DC-058 calendar month without an anchor). Opening is serialized per owner and unit with a transaction
+ * advisory lock, so concurrent first uses, on any replica, create exactly one row.
+ */
+async function meteringWindow(client: Client, owner: string, unit: PlanUnit, open: PlanWindow | null, create: boolean): Promise<MeterWindow | null> {
+  const running = async () => (await client.query<{ start: Date; end: Date }>(`
+    SELECT period_start AS start, period_end AS end FROM plan_usage
+    WHERE owner_id = $1 AND unit = $2 AND period_end > now() ORDER BY period_start LIMIT 1`, [owner, unit])).rows[0] ?? null;
+  const found = await running();
+  if (found || !create) return found;
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`plan_usage:${owner}:${unit}`]);
+  const again = await running(); // another transaction may have opened it while this one waited for the lock
+  if (again) return again;
+  const { rows } = await client.query<{ start: Date; end: Date }>(`
+    INSERT INTO plan_usage(owner_id, unit, period_start, period_end, used)
+    VALUES ($1, $2, coalesce($3::timestamptz, ${PERIOD}), coalesce($4::timestamptz, ${PERIOD_END}), 0)
+    ON CONFLICT (owner_id, unit, period_start) DO NOTHING RETURNING period_start AS start, period_end AS end`,
+  [owner, unit, open?.windowStart ?? null, open?.windowEnd ?? null]);
+  return rows[0] ?? (await running());
+}
+
 /** The account's best plan right now (database clock), or null for Free. Same rule as DC-056's view. */
 export async function currentTier(client: Client, owner: string): Promise<Tier | null> {
   const { rows } = await client.query<{ tier: Tier }>(`
@@ -136,17 +164,16 @@ export class PlanMeter {
     let periodEnd: Date | null = null;
     if (tier) {
       const allowance = this.policy[tier][unit];
+      const meter = (await meteringWindow(client, owner, unit, window, true))!;
       const { rows } = await client.query<{ period_start: Date; period_end: Date }>(`
-        INSERT INTO plan_usage AS p(owner_id, unit, period_start, period_end, used)
-        SELECT $1, $2, coalesce($5::timestamptz, ${PERIOD}), coalesce($6::timestamptz, ${PERIOD_END}), $3::bigint WHERE $3::bigint <= $4::bigint
-        ON CONFLICT (owner_id, unit, period_start) DO UPDATE SET used = p.used + EXCLUDED.used
-        WHERE p.used + EXCLUDED.used <= $4::bigint
-        RETURNING period_start, period_end`, [owner, unit, quantity, allowance, window?.windowStart ?? null, window?.windowEnd ?? null]);
+        UPDATE plan_usage SET used = used + $3::bigint
+        WHERE owner_id = $1 AND unit = $2 AND period_start = $5 AND used + $3::bigint <= $4::bigint
+        RETURNING period_start, period_end`, [owner, unit, quantity, allowance, meter.start]);
       if (rows[0]) {
         await this.#ledger(client, request, owner, unit, quantity, 'plan', tier, null, rows[0].period_start);
         return { ok: true, hold: { operationId: request.operationId, unit, quantity, source: 'plan', tier, walletId: null, periodEnd: rows[0].period_end } };
       }
-      periodEnd = window?.windowEnd ?? (await client.query<{ end: Date }>(`SELECT ${PERIOD_END} AS end`)).rows[0]!.end;
+      periodEnd = meter.end;
     }
     if (request.spendWallet) {
       // The wallet that runs out first is spent first. Row lock, then a conditional update: never below zero.
@@ -254,10 +281,18 @@ export class PlanMeter {
     return this.#tx(async (client) => {
       const window = await ensureCurrentWindow(client, owner);
       const tier = window?.tier ?? null;
-      const period = window?.windowStart && window.windowEnd ? { start: window.windowStart, end: window.windowEnd }
-        : (await client.query<{ start: Date; end: Date }>(`SELECT ${PERIOD} AS start, ${PERIOD_END} AS end`)).rows[0]!;
-      const used = await client.query<{ unit: PlanUnit; used: string }>(
-        'SELECT unit, used::text FROM plan_usage WHERE owner_id = $1 AND period_start = $2', [owner, period.start]);
+      // The running window per unit (DC-066), else the window a first use would open. The two units open together.
+      const calendar = (await client.query<{ start: Date; end: Date }>(`SELECT ${PERIOD} AS start, ${PERIOD_END} AS end`)).rows[0]!;
+      const fresh: MeterWindow = window?.windowStart && window.windowEnd ? { start: window.windowStart, end: window.windowEnd } : calendar;
+      const running = tier ? await Promise.all(PLAN_UNITS.map((unit) => meteringWindow(client, owner, unit, window, false))) : PLAN_UNITS.map(() => null);
+      const byUnit = new Map(PLAN_UNITS.map((unit, i) => [unit, running[i] ?? (tier ? fresh : calendar)]));
+      const period = byUnit.get('ai_job')!;
+      const used = { rows: [] as { unit: PlanUnit; used: string }[] };
+      for (const unit of PLAN_UNITS) {
+        const row = (await client.query<{ used: string }>('SELECT used::text FROM plan_usage WHERE owner_id = $1 AND unit = $2 AND period_start = $3',
+          [owner, unit, byUnit.get(unit)!.start])).rows[0];
+        if (row) used.rows.push({ unit, used: row.used });
+      }
       const wallet = await client.query<{ unit: PlanUnit; left: string }>(`
         SELECT unit, sum(granted - consumed - revoked)::text AS left FROM usage_wallets
         WHERE owner_id = $1 AND state = 'active' AND (expires_at IS NULL OR expires_at > now()) GROUP BY unit`, [owner]);
