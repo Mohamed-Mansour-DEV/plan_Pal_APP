@@ -82,6 +82,10 @@ const PURGE = {
   budgetRateWindows: windowPurge('budget_rate_owner'),
   usageQuotaOwnerWindows: windowPurge('usage_quota_owner'),
   usageQuotaGlobalWindows: windowPurge('usage_quota_global'),
+  // DC-069: invitations of every state (pending, accepted, revoked) are removed once they are past expiry plus the grace period.
+  organizationInvitations: `
+    DELETE FROM organization_invitations WHERE id IN (
+      SELECT id FROM organization_invitations WHERE expires_at < $1::timestamptz ORDER BY expires_at, id LIMIT $2 FOR UPDATE SKIP LOCKED)`,
 } as const;
 
 function windowPurge(table: 'budget_rate_owner' | 'usage_quota_owner' | 'usage_quota_global') {
@@ -93,7 +97,7 @@ function windowPurge(table: 'budget_rate_owner' | 'usage_quota_owner' | 'usage_q
 
 export type PurgeResult = Record<keyof typeof PURGE, MaintenanceResult>;
 
-/** Deletes expired transient rows: proposals and drafts after expiry plus grace, execution records after retain_until, finished quota and request windows after their end plus grace. */
+/** Deletes expired transient rows: proposals, drafts and organization invitations after expiry plus grace, execution records after retain_until, finished quota and request windows after their end plus grace. */
 export async function purgeExpired(db: DatabaseDependency, now: Date, policy: RetentionPolicy = PROPOSED_RETENTION, limits: BatchLimits = DEFAULT_LIMITS): Promise<PurgeResult> {
   if (!Number.isFinite(policy.expiredGraceHours) || policy.expiredGraceHours < 0) throw new RangeError('expiredGraceHours must be >= 0.');
   const graceCutoff = new Date(now.getTime() - policy.expiredGraceHours * 3_600_000).toISOString();
@@ -104,6 +108,7 @@ export async function purgeExpired(db: DatabaseDependency, now: Date, policy: Re
     budgetRateWindows: await drain(db, limits, PURGE.budgetRateWindows, [graceCutoff], 'deleted'),
     usageQuotaOwnerWindows: await drain(db, limits, PURGE.usageQuotaOwnerWindows, [graceCutoff], 'deleted'),
     usageQuotaGlobalWindows: await drain(db, limits, PURGE.usageQuotaGlobalWindows, [graceCutoff], 'deleted'),
+    organizationInvitations: await drain(db, limits, PURGE.organizationInvitations, [graceCutoff], 'deleted'),
   };
 }
 
