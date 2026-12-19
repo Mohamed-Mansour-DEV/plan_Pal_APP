@@ -25,8 +25,8 @@ export type RateBucket = 'command' | 'voice';
 export const RATE_BUCKETS: readonly RateBucket[] = ['command', 'voice'];
 
 export type BudgetPolicy = Readonly<{
-  /** Per-request bounds (Section 20.2). Larger requests are rejected, never truncated. */
-  request: Readonly<{ maxInputTokens: number; maxOutputTokens: number; maxAudioSeconds: number }>;
+  /** Per-request bounds by feature (Section 20.2). Larger requests are rejected, never truncated. */
+  request: Readonly<Record<'command' | 'voice' | 'classification', Readonly<{ maxInputTokens: number; maxOutputTokens: number; maxAudioSeconds: number }>>>;
   owner: Readonly<{
     /** Money one owner may reserve or spend per UTC day, any payer. */
     moneyMicrosPerDay: number;
@@ -51,7 +51,13 @@ export type BudgetPolicy = Readonly<{
 
 /** ASSUMED starting values. NOT approved. Sized so the existing paid allowances fit under them with room. */
 export const DEFAULT_BUDGET_POLICY: BudgetPolicy = Object.freeze({
-  request: Object.freeze({ maxInputTokens: 3_000, maxOutputTokens: 800, maxAudioSeconds: LIMITS.audioSeconds }),
+  // Section 20.2 proposes 3,000 input / 500 output tokens / 30 s. The commands route already asks for up to 800 output tokens and
+  // classification reserves 1,500 (CLASSIFICATION_TOKEN_ESTIMATE), so those are the starting bounds; the owner decides on 500.
+  request: Object.freeze({
+    command: Object.freeze({ maxInputTokens: 3_000, maxOutputTokens: 800, maxAudioSeconds: 0 }),
+    voice: Object.freeze({ maxInputTokens: 3_000, maxOutputTokens: 800, maxAudioSeconds: LIMITS.audioSeconds }),
+    classification: Object.freeze({ maxInputTokens: 3_000, maxOutputTokens: 1_500, maxAudioSeconds: 0 }),
+  }),
   owner: Object.freeze({
     moneyMicrosPerDay: 2_000_000, // 2.00 USD a day per owner (assumed prices)
     openOperations: 1,
@@ -99,7 +105,9 @@ export function mergePolicy(base: BudgetPolicy, doc: unknown): BudgetPolicy {
   if (errors.length) throw new PolicyError(errors);
   const problems: string[] = [];
   if (merged.alertPercent < 1 || merged.alertPercent > 100) problems.push('policy.alertPercent');
-  if (merged.request.maxInputTokens < 1 || merged.request.maxOutputTokens < 1) problems.push('policy.request');
+  for (const feature of ['command', 'voice', 'classification'] as const) {
+    if (merged.request[feature].maxInputTokens < 1 || merged.request[feature].maxOutputTokens < 1) problems.push(`policy.request.${feature}`);
+  }
   if (merged.owner.openOperations < 1 || merged.global.openOperations < 1) problems.push('policy.openOperations');
   for (const bucket of RATE_BUCKETS) {
     const { perMinute, perDay } = merged.owner.rate[bucket];

@@ -126,7 +126,8 @@ export class BudgetLedger {
     }
     const { policy, version } = resolved;
     const { estimate } = request;
-    if (estimate.inputTokens > policy.request.maxInputTokens || estimate.outputTokens > policy.request.maxOutputTokens || estimate.audioSeconds > policy.request.maxAudioSeconds) {
+    const bound = policy.request[request.feature as keyof BudgetPolicy['request']];
+    if (!bound || estimate.inputTokens > bound.maxInputTokens || estimate.outputTokens > bound.maxOutputTokens || estimate.audioSeconds > bound.maxAudioSeconds) {
       return refuse('request_too_large');
     }
     const period = (await client.query<{ now: Date; day_end: Date; month_end: Date }>(
