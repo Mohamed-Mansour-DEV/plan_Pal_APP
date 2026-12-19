@@ -32,7 +32,7 @@ import { createHash } from 'node:crypto';
 import { ConfigurationError } from '../../config.js';
 import type { DatabaseDependency } from '../../database.js';
 import { DomainError, ENSURE_PROFILE, type Client } from '../domain/http.js';
-import { ensureCurrentWindow } from '../entitlements/grants.js';
+import { ensureCurrentWindow, type PlanWindow } from '../entitlements/grants.js';
 import type { Capability, Tier } from '../entitlements/lifecycle.js';
 import type { UsageFeature } from './governor.js';
 

@@ -60,9 +60,9 @@ Design decisions, each deliberate:
 | `npm run test:compat` / `compat:check` | 27 passed / "Compatibility check passed" |
 | `npm run contracts:check` / `test:contracts` | exit 0 / 77 passed |
 | `npm run security:scan` | exit 0 |
-| `npm test` | 61 files passed, 1 skipped; 1014 tests passed, 3 skipped, 8 todo |
+| `npm test` | 61 files passed, 1 skipped; 1012 tests passed, 3 skipped, 8 todo |
 | `npm run test:mobile` | 64 suites, 533 passed, 3 skipped; release script tests 21 passed |
-| DB `test:lifecycle:db` (new) | 23 passed |
+| DB `test:lifecycle:db` (new) | 30 passed (7 added in the review fix) |
 | DB `test:entitlements:db` | 55 passed |
 | DB `test:usage:db` | 67 passed |
 | DB `test:budget:db` | 68 passed on the 2nd and 3rd run. **The 1st run had 1 failure** ("spend invariant under chaos": `timeout exceeded when trying to connect`, a pool connect timeout on a cold container); not reproduced in two reruns. Reported, not hidden. |
