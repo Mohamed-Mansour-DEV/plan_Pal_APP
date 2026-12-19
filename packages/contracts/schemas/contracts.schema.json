@@ -3322,6 +3322,17 @@
             }
           ]
         },
+        "created_by": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "created_at": {
           "type": "string",
           "format": "date-time",
@@ -3337,6 +3348,7 @@
         "id",
         "role",
         "label",
+        "created_by",
         "created_at",
         "expires_at"
       ],

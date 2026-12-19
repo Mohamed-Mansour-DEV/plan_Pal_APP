@@ -233,6 +233,7 @@ describe('last owner', () => {
   it('keeps one owner when two owners leave at the same moment', async () => {
     const owner = person(); const org = await makeOrg(owner);
     const second = await join(org, owner, 'member');
+    await join(org, owner, 'member'); // someone stays, so neither owner is the last person (who may leave and close it)
     await call(app, owner, 'PATCH', `/organizations/${org.id}/members/${second}`, { role: 'owner' });
     const results = await Promise.all([call(app, owner, 'DELETE', `/organizations/${org.id}/members/${owner}`), call(app2, second, 'DELETE', `/organizations/${org.id}/members/${second}`)]);
     expect(results.map((r) => r.status).sort()).toEqual([204, 409]);
@@ -251,6 +252,113 @@ describe('last owner', () => {
     const solo = person(); const soloOrg = await makeOrg(solo);
     await env.sql('DELETE FROM user_profiles WHERE owner_id = $1', [solo]);
     expect(await env.sql('SELECT 1 FROM organizations WHERE id = $1', [soloOrg.id])).toHaveLength(0);
+  });
+});
+
+describe('the last person in an organization', () => {
+  it('may leave as its owner, which deletes the organization and its invitations', async () => {
+    const owner = person(); const org = await makeOrg(owner);
+    await invite(owner, org);
+    const r = await call(app, owner, 'DELETE', `/organizations/${org.id}/members/${owner}`);
+    expect(r.status).toBe(204);
+    expect((await call(app, owner, 'GET', `/organizations/${org.id}`)).status).toBe(404);
+    expect(await env.sql('SELECT 1 FROM organizations WHERE id = $1', [org.id])).toHaveLength(0);
+    expect(await env.sql('SELECT 1 FROM organization_invitations WHERE org_id = $1', [org.id])).toHaveLength(0);
+  });
+  it('frees a place under the ownership cap', async () => {
+    const owner = person();
+    const orgs = []; for (let i = 0; i < 5; i += 1) orgs.push(await makeOrg(owner, 'Mine ' + i));
+    expect((await call(app, owner, 'POST', '/organizations', { name: 'Sixth' })).status).toBe(422);
+    expect((await call(app, owner, 'DELETE', `/organizations/${orgs[0].id}/members/${owner}`)).status).toBe(204);
+    expect((await call(app2, owner, 'POST', '/organizations', { name: 'Sixth' })).status).toBe(201); // other replica: the create throttle is 6 a minute
+  });
+  it('still cannot leave as the last owner while anyone else remains', async () => {
+    const owner = person(); const org = await makeOrg(owner);
+    await join(org, owner, 'member');
+    const r = await call(app, owner, 'DELETE', `/organizations/${org.id}/members/${owner}`);
+    expect(r.status).toBe(409); expect(r.body.error.code).toBe('LAST_OWNER_REQUIRED');
+  });
+  it('either keeps the organization for a join in flight or refuses the join, never both', async () => {
+    for (let round = 0; round < 5; round += 1) {
+      const owner = person(); const org = await makeOrg(owner);
+      const { token } = await invite(owner, org);
+      const joiner = person();
+      const [left, joined] = await Promise.all([
+        call(app, owner, 'DELETE', `/organizations/${org.id}/members/${owner}`),
+        call(app2, joiner, 'POST', '/organization-invitations/accept', { token }),
+      ]);
+      const exists = (await env.sql('SELECT 1 FROM organizations WHERE id = $1', [org.id])).length === 1;
+      if (left.status === 204) { expect(joined.status).toBe(404); expect(exists).toBe(false); }
+      else { expect(left.status).toBe(409); expect(joined.status).toBe(200); expect(exists).toBe(true); }
+    }
+  });
+});
+
+describe('invitations follow their creator', () => {
+  const pending = async (org) => (await env.sql("SELECT id, role, created_by FROM organization_invitations WHERE org_id = $1 AND state = 'pending' ORDER BY role", [org.id]));
+  it('shows who created each pending invitation', async () => {
+    const owner = person(); const org = await makeOrg(owner);
+    const admin = await join(org, owner, 'admin');
+    await invite(admin, org, 'member');
+    const list = await call(app, owner, 'GET', `/organizations/${org.id}/invitations`);
+    expect(list.status).toBe(200);
+    expect(list.body.items.map((item) => item.created_by)).toEqual([admin]);
+  });
+  it('revokes a removed admin\'s invitations, so a kept token cannot bring them back', async () => {
+    const owner = person(); const org = await makeOrg(owner);
+    const admin = await join(org, owner, 'admin');
+    const kept = await invite(admin, org, 'member');
+    await invite(admin, org, 'billing');
+    const ownersOwn = await invite(owner, org, 'member');
+    expect((await call(app, owner, 'DELETE', `/organizations/${org.id}/members/${admin}`)).status).toBe(204);
+    expect((await pending(org)).map((row) => row.id)).toEqual([ownersOwn.invitation.id]);
+    expect((await call(app, admin, 'POST', '/organization-invitations/accept', { token: kept.token })).status).toBe(404);
+  });
+  it('revokes the invitations of someone who leaves, or is demoted to a role that cannot invite', async () => {
+    const owner = person(); const org = await makeOrg(owner);
+    const leaver = await join(org, owner, 'admin'); const demoted = await join(org, owner, 'admin');
+    await invite(leaver, org, 'member'); await invite(demoted, org, 'member');
+    expect((await call(app, leaver, 'DELETE', `/organizations/${org.id}/members/${leaver}`)).status).toBe(204);
+    expect((await call(app, owner, 'PATCH', `/organizations/${org.id}/members/${demoted}`, { role: 'member' })).status).toBe(200);
+    expect(await pending(org)).toEqual([]);
+  });
+  it('on transfer, revokes only the admin invitations the former owner can no longer create', async () => {
+    const owner = person(); const org = await makeOrg(owner);
+    const heir = await join(org, owner, 'admin');
+    await invite(owner, org, 'admin'); const member = await invite(owner, org, 'member');
+    expect((await call(app, owner, 'POST', `/organizations/${org.id}/ownership-transfer`, { new_owner_id: heir })).status).toBe(200);
+    expect((await pending(org)).map((row) => row.id)).toEqual([member.invitation.id]);
+  });
+  it('leaves invitations alone on promotion', async () => {
+    const owner = person(); const org = await makeOrg(owner);
+    const admin = await join(org, owner, 'admin');
+    await invite(admin, org, 'member');
+    expect((await call(app, owner, 'PATCH', `/organizations/${org.id}/members/${admin}`, { role: 'owner' })).status).toBe(200);
+    expect(await pending(org)).toHaveLength(1);
+  });
+});
+
+describe('succession and the ownership cap', () => {
+  async function ownerOfFive() {
+    const heavy = person();
+    for (let i = 0; i < 5; i += 1) await makeOrg(heavy, 'Heavy ' + i);
+    return heavy;
+  }
+  it('passes over an heir who already owns five organizations when someone else is left', async () => {
+    const owner = person(); const org = await makeOrg(owner);
+    const heavy = await ownerOfFive();
+    await join(org, owner, 'admin', heavy);
+    const member = await join(org, owner, 'member');
+    await env.sql('DELETE FROM user_profiles WHERE owner_id = $1', [owner]);
+    const roles = Object.fromEntries((await env.sql('SELECT user_id, role FROM organization_members WHERE org_id = $1', [org.id])).map((row) => [row.user_id, row.role]));
+    expect(roles).toEqual({ [heavy]: 'admin', [member]: 'owner' });
+  });
+  it('still promotes that heir when nobody else is left, so the organization keeps an owner', async () => {
+    const owner = person(); const org = await makeOrg(owner);
+    const heavy = await ownerOfFive();
+    await join(org, owner, 'admin', heavy);
+    await env.sql('DELETE FROM user_profiles WHERE owner_id = $1', [owner]);
+    expect((await env.sql('SELECT role FROM organization_members WHERE org_id = $1 AND user_id = $2', [org.id, heavy]))[0].role).toBe('owner');
   });
 });
 

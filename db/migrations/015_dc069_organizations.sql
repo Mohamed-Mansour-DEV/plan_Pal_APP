@@ -89,16 +89,33 @@ END $$;
 CREATE TRIGGER last_owner_guard BEFORE UPDATE OF role OR DELETE ON organization_members FOR EACH ROW EXECUTE FUNCTION dc069_last_owner_guard();
 
 -- Succession after an account erasure removed the last owner: the longest-standing admin becomes owner, else the
--- longest-standing billing contact, else the longest-standing member. An organization left with nobody is deleted.
+-- longest-standing billing contact, else the longest-standing member. People who already own 5 organizations (the
+-- service's ownership cap) come after everyone else, so the cap is only exceeded when nobody else is left; the
+-- organization is never left without an owner. An organization left with nobody is deleted.
 CREATE FUNCTION dc069_succession() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE heir uuid;
 BEGIN
   IF OLD.role <> 'owner' OR NOT EXISTS (SELECT 1 FROM organizations WHERE id = OLD.org_id) THEN RETURN NULL; END IF;
   IF EXISTS (SELECT 1 FROM organization_members WHERE org_id = OLD.org_id AND role = 'owner') THEN RETURN NULL; END IF;
-  SELECT user_id INTO heir FROM organization_members WHERE org_id = OLD.org_id
-    ORDER BY CASE role WHEN 'admin' THEN 0 WHEN 'billing' THEN 1 ELSE 2 END, joined_at, user_id LIMIT 1;
+  SELECT m.user_id INTO heir FROM organization_members m WHERE m.org_id = OLD.org_id
+    ORDER BY (SELECT count(*) FROM organization_members o WHERE o.user_id = m.user_id AND o.role = 'owner') >= 5,
+             CASE m.role WHEN 'admin' THEN 0 WHEN 'billing' THEN 1 ELSE 2 END, m.joined_at, m.user_id LIMIT 1;
   IF heir IS NULL THEN DELETE FROM organizations WHERE id = OLD.org_id;
   ELSE UPDATE organization_members SET role = 'owner' WHERE org_id = OLD.org_id AND user_id = heir; END IF;
   RETURN NULL;
 END $$;
 CREATE TRIGGER succession AFTER DELETE ON organization_members FOR EACH ROW EXECUTE FUNCTION dc069_succession();
+
+-- Invitations follow their creator's standing. When a person leaves or is removed, their pending invitations in that
+-- organization are revoked; when their role changes, those their new role could not have created are revoked (an
+-- admin may invite billing and member only; billing and member invite nobody). This covers transfer (the old owner
+-- becomes admin), so a removed or demoted person cannot rejoin, or bring in an admin, with a token they kept.
+CREATE FUNCTION dc069_revoke_creator_invitations() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND (NEW.role = OLD.role OR NEW.role = 'owner') THEN RETURN NULL; END IF;
+  UPDATE organization_invitations SET state = 'revoked'
+   WHERE org_id = OLD.org_id AND created_by = OLD.user_id AND state = 'pending'
+     AND (TG_OP = 'DELETE' OR NEW.role IN ('billing','member') OR role = 'admin');
+  RETURN NULL;
+END $$;
+CREATE TRIGGER revoke_creator_invitations AFTER UPDATE OF role OR DELETE ON organization_members FOR EACH ROW EXECUTE FUNCTION dc069_revoke_creator_invitations();

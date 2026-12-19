@@ -45,6 +45,12 @@ describe('administration has no path to task content', () => {
     expect(route).toContain('requireIdentity(request).ownerId');
     expect(route).not.toMatch(/headers\[|query\.user|body\.owner/);
   });
+  it('uses the same ownership cap in the succession trigger as in the service', () => {
+    const service = sources.find(([file]) => file === 'service.ts')![1];
+    const cap = Number(/MAX_OWNED_ORGANIZATIONS = (\d+)/.exec(service)![1]);
+    const succession = /CREATE FUNCTION dc069_succession\(\)[\s\S]*?END \$\$;/.exec(readFileSync('db/migrations/015_dc069_organizations.sql', 'utf8'))![0];
+    expect(succession).toContain(`role = 'owner') >= ${cap},`);
+  });
   it('never stores or logs the invitation token', () => {
     const service = sources.find(([file]) => file === 'service.ts')![1];
     expect(service).toMatch(/hashToken\(token\)/);
