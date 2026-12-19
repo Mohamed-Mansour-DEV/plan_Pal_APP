@@ -65,6 +65,9 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   referral_redemptions: 'Reward ledger (DC-060): a reservation is tied to the credit ledger of DC-059 and to a store offer, so it stays with that ledger; owner moves do not carry it.',
   referral_redemption_events: 'Reward ledger (DC-060): the append-only log of the reservations above; owner moves do not carry it.',
   account_deletion_receipts: 'Control-plane record; owner_id is nullable by design (SET NULL on erasure) and receipts must stay in one global place.',
+  organizations: 'Control-plane table (DC-069): memberships and invitations link several people, so they live in the one global database and an owner move does not carry them; they have no owner_id.',
+  organization_members: 'Control-plane table (DC-069): memberships and invitations link several people, so they live in the one global database and an owner move does not carry them; they have no owner_id.',
+  organization_invitations: 'Control-plane table (DC-069): memberships and invitations link several people, so they live in the one global database and an owner move does not carry them; they have no owner_id.',
 };
 
 export class OwnerMoveError extends Error {
