@@ -2828,9 +2828,9 @@
                 "SEAT_LIMIT_REACHED",
                 "LAST_OWNER_REQUIRED",
                 "ALREADY_MEMBER",
-                "TEMPLATE_ALREADY_IMPORTED"
                 "CONTRACT_INACTIVE",
-                "CONTRACT_CONFLICT"
+                "CONTRACT_CONFLICT",
+                "TEMPLATE_ALREADY_IMPORTED"
               ]
             },
             "message": {
@@ -3768,61 +3768,6 @@
       ],
       "additionalProperties": false
     },
-    "TemplateCategory": {
-      "enum": [
-        "study",
-        "exam",
-        "work"
-      ]
-    },
-    "LocalDate": {
-      "type": "string",
-      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-    },
-    "TemplateDue": {
-      "type": "object",
-      "properties": {
-        "day": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 90
-        },
-        "time": {
-          "type": "string",
-          "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
-        }
-      },
-      "required": [
-        "day",
-        "time"
-      ],
-      "additionalProperties": false
-    },
-    "TemplateTask": {
-      "type": "object",
-      "properties": {
-        "key": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120,
-          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
-        },
-        "notes": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 500
-        },
-        "duration_minutes": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "minimum": 15,
-              "maximum": 480
     "ContractState": {
       "enum": [
         "none",
@@ -3913,10 +3858,6 @@
             }
           ]
         },
-        "due": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/TemplateDue"
         "days_to_grace_end": {
           "anyOf": [
             {
@@ -3928,67 +3869,6 @@
               "type": "null"
             }
           ]
-        }
-      },
-      "required": [
-        "key",
-        "title",
-        "notes",
-        "duration_minutes",
-        "due"
-      ],
-      "additionalProperties": false
-    },
-    "TemplateSummary": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "slug": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40
-        },
-        "version": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 999
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-        },
-        "summary": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 300
-        },
-        "category": {
-          "$ref": "#/$defs/TemplateCategory"
-        },
-        "access": {
-          "enum": [
-            "free",
-            "paid"
-          ]
-        },
-        "locked": {
-          "type": "boolean"
-        },
-        "task_count": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 30
-        },
-        "list_name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 60
-        },
-        "last_imported_at": {
         },
         "activated_at": {
           "anyOf": [
@@ -4092,20 +3972,6 @@
       },
       "required": [
         "id",
-        "slug",
-        "version",
-        "title",
-        "summary",
-        "category",
-        "access",
-        "locked",
-        "task_count",
-        "list_name",
-        "last_imported_at"
-      ],
-      "additionalProperties": false
-    },
-    "TemplateCatalog": {
         "reference",
         "note",
         "state",
@@ -4120,12 +3986,357 @@
         "items": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/TemplateSummary"
-          },
-          "maxItems": 200
             "$ref": "#/$defs/InvoiceClaim"
           },
           "maxItems": 100
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "FinanceInvoiceClaim": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "organization_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reference": {
+          "$ref": "#/$defs/InvoiceReference"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "claimed_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+        }
+      },
+      "required": [
+        "id",
+        "organization_id",
+        "reference",
+        "note",
+        "claimed_at"
+      ],
+      "additionalProperties": false
+    },
+    "FinanceInvoiceClaimPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FinanceInvoiceClaim"
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "ContractTerms": {
+      "type": "object",
+      "properties": {
+        "seat_quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "starts_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+        },
+        "ends_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+        },
+        "grace_days": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 90
+        }
+      },
+      "required": [
+        "seat_quantity",
+        "starts_at",
+        "ends_at",
+        "grace_days"
+      ],
+      "additionalProperties": false
+    },
+    "ContractDecision": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "enum": [
+            "verified",
+            "rejected"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "decision"
+      ],
+      "additionalProperties": false
+    },
+    "ContractSuspend": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "ContractAuditEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action": {
+          "enum": [
+            "terms_set",
+            "claim_decided",
+            "activated",
+            "suspended",
+            "reinstated"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "summary",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    "ContractAuditPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContractAuditEntry"
+          },
+          "maxItems": 200
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "TemplateCategory": {
+      "enum": [
+        "study",
+        "exam",
+        "work"
+      ]
+    },
+    "LocalDate": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "TemplateDue": {
+      "type": "object",
+      "properties": {
+        "day": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 90
+        },
+        "time": {
+          "type": "string",
+          "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+        }
+      },
+      "required": [
+        "day",
+        "time"
+      ],
+      "additionalProperties": false
+    },
+    "TemplateTask": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "duration_minutes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 15,
+              "maximum": 480
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "due": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TemplateDue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "key",
+        "title",
+        "notes",
+        "duration_minutes",
+        "due"
+      ],
+      "additionalProperties": false
+    },
+    "TemplateSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "category": {
+          "$ref": "#/$defs/TemplateCategory"
+        },
+        "access": {
+          "enum": [
+            "free",
+            "paid"
+          ]
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "task_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "list_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "last_imported_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "version",
+        "title",
+        "summary",
+        "category",
+        "access",
+        "locked",
+        "task_count",
+        "list_name",
+        "last_imported_at"
+      ],
+      "additionalProperties": false
+    },
+    "TemplateCatalog": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TemplateSummary"
+          },
+          "maxItems": 200
         }
       },
       "required": [
@@ -4158,7 +4369,6 @@
       "additionalProperties": false
     },
     "TemplateDetail": {
-    "FinanceInvoiceClaim": {
       "type": "object",
       "properties": {
         "id": {
@@ -4215,29 +4425,6 @@
             "$ref": "#/$defs/TemplateVersionInfo"
           },
           "maxItems": 999
-        "organization_id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "reference": {
-          "$ref": "#/$defs/InvoiceReference"
-        },
-        "note": {
-          "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "claimed_at": {
-          "type": "string",
-          "format": "date-time",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
         }
       },
       "required": [
@@ -4487,120 +4674,6 @@
               "type": "null"
             }
           ]
-        "organization_id",
-        "reference",
-        "note",
-        "claimed_at"
-      ],
-      "additionalProperties": false
-    },
-    "FinanceInvoiceClaimPage": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/FinanceInvoiceClaim"
-          },
-          "maxItems": 100
-        }
-      },
-      "required": [
-        "items"
-      ],
-      "additionalProperties": false
-    },
-    "ContractTerms": {
-      "type": "object",
-      "properties": {
-        "seat_quantity": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100
-        },
-        "starts_at": {
-          "type": "string",
-          "format": "date-time",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
-        },
-        "ends_at": {
-          "type": "string",
-          "format": "date-time",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
-        },
-        "grace_days": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 90
-        }
-      },
-      "required": [
-        "seat_quantity",
-        "starts_at",
-        "ends_at",
-        "grace_days"
-      ],
-      "additionalProperties": false
-    },
-    "ContractDecision": {
-      "type": "object",
-      "properties": {
-        "decision": {
-          "enum": [
-            "verified",
-            "rejected"
-          ]
-        },
-        "note": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        }
-      },
-      "required": [
-        "decision"
-      ],
-      "additionalProperties": false
-    },
-    "ContractSuspend": {
-      "type": "object",
-      "properties": {
-        "reason": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        }
-      },
-      "required": [
-        "reason"
-      ],
-      "additionalProperties": false
-    },
-    "ContractAuditEntry": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "action": {
-          "enum": [
-            "terms_set",
-            "claim_decided",
-            "activated",
-            "suspended",
-            "reinstated"
-          ]
-        },
-        "summary": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 300
-        },
-        "at": {
-          "type": "string",
-          "format": "date-time",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
         }
       },
       "required": [
@@ -4619,13 +4692,6 @@
       "additionalProperties": false
     },
     "TemplateImportPage": {
-        "action",
-        "summary",
-        "at"
-      ],
-      "additionalProperties": false
-    },
-    "ContractAuditPage": {
       "type": "object",
       "properties": {
         "items": {
@@ -4634,9 +4700,6 @@
             "$ref": "#/$defs/TemplateImport"
           },
           "maxItems": 50
-            "$ref": "#/$defs/ContractAuditEntry"
-          },
-          "maxItems": 200
         }
       },
       "required": [
