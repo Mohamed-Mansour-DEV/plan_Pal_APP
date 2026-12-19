@@ -53,6 +53,10 @@ export const OWNER_TABLES: readonly TableSpec[] = [
   { table: 'plan_usage', keys: ['owner_id', 'unit', 'period_start'] }, // DC-058: the owner's plan counters
   { table: 'usage_wallets', keys: ['id'] }, // DC-058: bought units (uuid ids, so ledger references survive a move)
   { table: 'plan_usage_ledger', keys: ['operation_id'] }, // DC-058: after usage_wallets (it references them)
+  { table: 'budget_period_owner', keys: ['owner_id', 'kind', 'period_start'] }, // DC-065: the owner's money, token and operation counters
+  { table: 'budget_rate_owner', keys: [] }, // DC-065: the owner's request windows
+  { table: 'budget_reservation', keys: ['operation_id'] }, // DC-065: one row per paid request (uuid ids survive a move)
+  { table: 'budget_spend', keys: [], volatile: ['id'] }, // DC-065: after budget_reservation (it references it); ids are shard-local
 ];
 
 /** Tables with an owner_id that are intentionally NOT moved with the owner, and why. */
