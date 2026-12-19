@@ -105,6 +105,18 @@ export const schemas = {
     access_until: nullable(utc), auto_renew: bool, store: nullable(values('apple', 'google')),
     account_binding_token: uuid, deletion_notice: nullable(str(500, 1)), checked_at: utc,
   }),
+  // DC-067: the top-up wallet. Counts and labels only: no store id, receipt, token or price appears in any wallet schema.
+  WalletUnit: values('ai_job', 'audio_second'),
+  WalletEntry: object({ kind: values('grant', 'debit', 'revoke'), unit: ref('WalletUnit'), units: integer(1, 1000000000), at: utc }),
+  WalletView: object({
+    balances: object({ ai_job: integer(0, 1000000000), audio_second: integer(0, 1000000000) }),
+    entries: array(ref('WalletEntry'), 50),
+  }),
+  WalletPurchaseResult: object({
+    outcome: values('granted', 'duplicate', 'pending', 'refunded'),
+    store_finish: values('done', 'on_device', 'retrying', 'not_needed'),
+    wallet: ref('WalletView'),
+  }),
   // DC-069: organizations. Every field here is administrative. Nothing in an organization schema carries or points to task content.
   OrganizationName: { ...str(80, 1), pattern: '^\\S(?:[\\s\\S]*\\S)?$' },
   OrganizationRole: values('owner', 'admin', 'billing', 'member'),
@@ -294,6 +306,8 @@ op('get', '/finance/organizations/{id}/contract-audit', 'listContractAudit', nul
 op('get', '/entitlements', 'getEntitlements', null, 'Entitlements');
 op('post', '/entitlements/verify', 'verifyPurchase', 'PurchaseProof', 'Entitlements');
 op('post', '/entitlements/restore', 'restorePurchases', 'RestoreRequest', 'Entitlements');
+op('get', '/wallet', 'getWallet', null, 'WalletView');
+op('post', '/wallet/purchases', 'submitTopUpPurchase', 'PurchaseProof', 'WalletPurchaseResult');
 op('get', '/referrals', 'getReferralStatus', 'ReferralStatusQuery', 'ReferralStatus', 200, { input: 'query' });
 op('post', '/referrals/code', 'enterReferralCode', 'ReferralCodeEntry', 'ReferralCodeAccepted');
 op('post', '/referrals/redemptions', 'redeemReferralReward', 'ReferralRedeemRequest', 'ReferralOffer', 200, { idempotent: true });
