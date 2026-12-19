@@ -97,6 +97,8 @@
     "test:entitlements:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.entitlements-db.config.ts",
     "test:organizations:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.organizations-db.config.ts",
     "jobs:entitlements:reconcile": "node --env-file-if-exists=.env --import tsx apps/api/src/jobs/entitlement-reconcile.ts",
+    "jobs:entitlements:grants": "node --env-file-if-exists=.env --import tsx apps/api/src/jobs/entitlement-grants.ts",
+    "test:lifecycle:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.lifecycle-db.config.ts",
     "jobs:budget:reconcile": "node --env-file-if-exists=.env --import tsx apps/api/src/jobs/budget-reconcile.ts",
     "test:budget:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.budget-db.config.ts",
     "jobs:retention": "node --env-file-if-exists=.env --import tsx apps/api/src/jobs/data-retention.ts"
