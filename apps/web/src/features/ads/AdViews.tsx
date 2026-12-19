@@ -3,6 +3,11 @@ import { Link } from 'react-router-dom';
 import { Modal } from '../../components/Modal';
 import { AdRequestBudget, AdSlotSession, PLACEMENTS, decideAds, isFreeSession, routeClick, shouldAskConsent, type AdAdapter, type AdsContext, type AdsChoice, type Creative, isPlacement } from './core';
 
+// One request budget for the whole page session (like native): remounting the slot cannot reset the 60 s gap or the 6/hour cap.
+let budget = new AdRequestBudget();
+/** Tests only: start a fresh budget. */
+export const resetAdsBudget = () => { budget = new AdRequestBudget(); };
+
 export const AD_INFO_TEXT = 'Your tasks, lists, notes, voice and typed commands are never used to choose or target an ad. Ads are chosen without them.';
 
 /** PRV-01: Accept and Reject have equal weight. It never blocks the app and is shown only where an ad could appear. */
@@ -45,7 +50,7 @@ export function AdSlotView({ context, onChoose, adapter }: { context: AdsContext
   useEffect(() => {
     if (!allowed) { setCreative(null); return; }
     // One session per time the ad becomes allowed: it counts its requests and can never request again once closed.
-    const session = new AdSlotSession(adapter, new AdRequestBudget());
+    const session = new AdSlotSession(adapter, budget);
     let live = true;
     void session.load({ show: true, personalized: false }).then(() => { if (live) setCreative(session.creative); });
     return () => { live = false; session.close(); };

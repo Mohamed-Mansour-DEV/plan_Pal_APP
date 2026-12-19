@@ -4,8 +4,9 @@ import type { ComponentType } from 'react';
  * DC-062: the part of `react-native-google-mobile-ads` that this app uses, and nothing else. There is deliberately no rewarded,
  * interstitial, app-open or native-ad member here: no rewarded format can be reached through this type.
  *
- * The package is NOT a dependency of this build (see docs/runbooks/advertising.md, "Owner activation"). `loadAdsSdk()` therefore
- * returns null, every slot collapses, and no ad SDK code is linked. When the owner installs it, nothing else has to change.
+ * The package is pinned (17.6.1) and configured by its Expo plugin in app.config.ts with Google's sample app ids unless the owner sets
+ * real ones. `loadAdsSdk()` returns null only where the native module cannot load (for example a web or test bundle); then every slot
+ * collapses. Nothing here initialises the SDK: that happens in prepareAds(), and only after the decision rules allowed an ad.
  */
 export type AdsSdk = Readonly<{
   mobileAds: () => { initialize(): Promise<unknown>; setRequestConfiguration(configuration: Readonly<{ tagForChildDirectedTreatment: boolean; tagForUnderAgeOfConsent: boolean; maxAdContentRating: string }>): Promise<void> };

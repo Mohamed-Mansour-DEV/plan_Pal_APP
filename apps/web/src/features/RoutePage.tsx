@@ -14,6 +14,7 @@ import { TaskDetailPage } from './tasks/TaskDetailPage';
 import { VoicePage } from './voice/VoicePage';
 import { HelpPage } from './help/HelpPage';
 import { AdsPrivacyPanel } from './ads/AdsPrivacyPanel';
+import { TemplatesGalleryEnd } from './templates/TemplatesGalleryEnd';
 
 const THEME_CHOICES: readonly { value: ThemePreference; label: string }[] = [
   { value: 'light', label: 'Light' },
@@ -108,6 +109,7 @@ export function RoutePage({ route }: { route: RouteDef }) {
               })}
             </EmptyState>
           )}
+          {route.id === 'templates' && <TemplatesGalleryEnd />}
         </>
       )}
     </div>

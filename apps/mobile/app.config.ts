@@ -141,10 +141,29 @@ export function releaseSettings(): { variant: ReleaseVariant; commit: string | n
   return { variant: variant as ReleaseVariant, commit };
 }
 
+/** Google's published sample AdMob app ids (not an account of ours). Used unless the owner sets real ones. */
+export const GOOGLE_SAMPLE_ADMOB_APP_IDS = Object.freeze({ android: 'ca-app-pub-3940256099942544~3347511713', ios: 'ca-app-pub-3940256099942544~1458002511' });
+
+/**
+ * DC-062: the AdMob app ids the SDK needs at start-up. Google's sample ids unless PLAN_PAL_ADS_ANDROID_APP_ID and PLAN_PAL_ADS_IOS_APP_ID
+ * are set; ads mode `production` refuses the sample ids. The SDK is linked in every build, but nothing initialises it or requests an
+ * ad unless the decision rules allow one (see src/features/ads/sdk.ts), and app measurement waits for that start.
+ */
+export function adMobAppIds() {
+  const android = optionalEnv('PLAN_PAL_ADS_ANDROID_APP_ID') ?? GOOGLE_SAMPLE_ADMOB_APP_IDS.android;
+  const ios = optionalEnv('PLAN_PAL_ADS_IOS_APP_ID') ?? GOOGLE_SAMPLE_ADMOB_APP_IDS.ios;
+  const appId = /^ca-app-pub-\d{16}~\d{10}$/;
+  if (!appId.test(android) || !appId.test(ios)) throw new Error('PLAN_PAL_ADS_ANDROID_APP_ID and PLAN_PAL_ADS_IOS_APP_ID must be AdMob app ids (ca-app-pub-…~…).');
+  if (optionalEnv('PLAN_PAL_ADS_MODE') === 'production' && (android === GOOGLE_SAMPLE_ADMOB_APP_IDS.android || ios === GOOGLE_SAMPLE_ADMOB_APP_IDS.ios)) {
+    throw new Error('PLAN_PAL_ADS_MODE=production needs real PLAN_PAL_ADS_ANDROID_APP_ID and PLAN_PAL_ADS_IOS_APP_ID (Google sample app ids are refused).');
+  }
+  return { android, ios };
+}
+
 /**
  * DC-062: advertising build settings, written to `extra.ads` only when set. Mode `off` (the default) requests no ads. Mode `test` uses
  * Google's sample ad units only and is refused for the production build profile. Mode `production` needs both real banner unit ids.
- * The SDK itself is not a dependency of this build; see docs/runbooks/advertising.md for the owner's activation steps.
+ * See docs/runbooks/advertising.md for the owner's activation steps.
  */
 function adsSettings() {
   const mode = optionalEnv('PLAN_PAL_ADS_MODE');
@@ -165,6 +184,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const release = releaseSettings();
   const easProjectId = optionalEnv('PLAN_PAL_EAS_PROJECT_ID');
   const adsExtra = adsSettings();
+  const adMob = adMobAppIds();
   const domain = linkDomain();
   const identity = identityExtra(domain);
   return {
@@ -224,6 +244,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           enableBackgroundPlayback: false,
         },
       ],
+      // DC-062: Google Mobile Ads (banner only). No App Tracking Transparency prompt: ads are non-personalized and no IDFA is requested.
+      ['react-native-google-mobile-ads', { androidAppId: adMob.android, iosAppId: adMob.ios, delayAppMeasurementInit: true }],
     ],
     experiments: { typedRoutes: false },
     extra: {

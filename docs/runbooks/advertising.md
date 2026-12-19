@@ -1,13 +1,13 @@
 # Advertising runbook (DC-062)
 
-Plan Pal's free plan may show **one labelled, non-rewarded banner**. Paid plans (any tier with the `ad_free` capability) never request an ad. This runbook is for the owner who switches ads on. Nothing here is switched on in the shipped build.
+Plan Pal's free plan may show **one labelled, non-rewarded banner**. Paid plans (any tier with the `ad_free` capability) never request an ad. This runbook is for the owner who switches ads on. Ads stay off in the shipped build (`PLAN_PAL_ADS_MODE` unset means off).
 
 ## What exists, and what does not
 
 | Built and tested | Not done (owner or later work) |
 |---|---|
-| One decision function used by web and native (`apps/web/src/features/ads/core.ts`) | The AdMob SDK is **not installed** (`react-native-google-mobile-ads` is not a dependency), so no native ad can load |
-| Free/paid gate, consent, audience, offline, placement and no-content checks, fail-closed | The **Templates gallery does not exist** in web or mobile, so `AdSlot` is mounted on **no screen**. No ad appears anywhere today |
+| One decision function used by web and native (`apps/web/src/features/ads/core.ts`) | The AdMob SDK is installed (17.6.1, Google's sample app ids) but **has never run on a device**: no test banner has loaded and no traffic was captured |
+| Free/paid gate, consent, audience, offline, placement and no-content checks, fail-closed | `AdSlot` is mounted as the last child of `/templates` (web and native), but **no template content exists**, so the gallery has zero cards and the slot stays collapsed. No ad appears anywhere today |
 | Request guard: no automatic refresh, 60 s minimum gap, 6 per hour, closed slot can never request again | No real ad unit, AdMob app id or `app-ads.txt` |
 | Native adapter code behind an SDK interface with no rewarded or interstitial member | No store sandbox or device test with real or test ads |
 | Web first-party sponsored adapter (no network, no script, no cookie) with one test creative | No production sponsor; **web ad-network eligibility not verified** (see below) |
@@ -40,9 +40,9 @@ Do these in order. Stop at any step you cannot answer.
 
 1. **Decide the audience.** If Plan Pal is, or may be, directed to children or mixed-audience, do not enable ads. Set `PLAN_PAL_ADS_AUDIENCE=general` only when you have decided the app is for a general audience and answered Google Play's Families and Apple's age-rating questions to match. This is a legal and policy decision for the owner, not a code default.
 2. **Create the AdMob app and two banner units** (Android, iOS). Keep the ids out of git; they are build-time environment values.
-3. **Install the SDK at a pinned version** in `apps/mobile`: `npm install --save-exact react-native-google-mobile-ads@17.6.1`. Check its peer range against the app's React Native version first (17.6.1 expects React Native 0.86 or newer; if the app is older, pick a matching release). Commit the lockfile.
-4. **Add the Expo plugin** in `app.config.ts` with the AdMob app ids (`androidAppId`, `iosAppId`), from environment values. Use Google's sample app ids for development builds.
-5. **Update the privacy declarations and the tests that pin them**, in the same pull request: `apps/mobile/src/__tests__/privacy-manifest.test.ts`, `tests/foundation` dependency pins, `docs/architecture/sdk-privacy-inventory.md`, and the store forms (see [advertising-privacy.md](../architecture/advertising-privacy.md)). Re-read the SDK's own privacy manifest and Google's data-disclosure page at the pinned version; do not rely on the list in this repo.
+3. **SDK: done.** `react-native-google-mobile-ads` is pinned at 17.6.1 (peer: React Native 0.86 or newer; the app is on 0.88.2). Its Expo plugin is set in `app.config.ts` with Google's sample app ids, `delayAppMeasurementInit: true` and no tracking prompt.
+4. **Your app ids.** Set `PLAN_PAL_ADS_ANDROID_APP_ID` and `PLAN_PAL_ADS_IOS_APP_ID` in the EAS environment. Production mode refuses Google's sample app ids.
+5. **Privacy declarations.** The repository side is updated (`privacy-manifest.test.ts`, `sdk-privacy-inventory.md`). Before submission, read the Google Mobile Ads and UMP privacy manifests in the built Xcode privacy report, check the merged Android manifest (the SDK adds `AD_ID` and `ACCESS_NETWORK_STATE`), and fill in the store forms (see [advertising-privacy.md](../architecture/advertising-privacy.md)).
 6. **Test mode first.** Build with `PLAN_PAL_ADS_MODE=test`. Only Google's sample banner id is ever used in test mode. `EAS_BUILD_PROFILE=production` refuses test mode. Verify on a device: free account shows the labelled test banner; a paid account shows nothing and a network capture shows no request to Google ad hosts.
 7. **Production mode.** Set `PLAN_PAL_ADS_MODE=production` with both real unit ids. Config refuses Google test ids in production. Never tap a production ad yourself; use test devices in AdMob.
 8. **`app-ads.txt`** on the developer website listed in both stores.
@@ -58,4 +58,4 @@ Web ad networks such as AdSense were **not** integrated. Whether a signed-in tas
 
 ## Evidence
 
-`docs/evidence/dc062/network-trace.json` counts ad requests per scenario (paid, free, loading, declined, unset, offline, off, no fill, error, upgrade). It comes from the same counter the slot uses; it is **not** a capture of real device traffic, because no SDK is installed. When the SDK is installed, repeat the capture in step 6 with a proxy and attach it.
+`docs/evidence/dc062/network-trace.json` counts ad requests per scenario (paid, free, loading, declined, unset, offline, off, no fill, error, upgrade). It comes from the same counter the slot uses; it is **not** a capture of real device traffic. A real trace needs a device build with the SDK and a templates gallery with cards: run step 6 with a proxy and attach it.

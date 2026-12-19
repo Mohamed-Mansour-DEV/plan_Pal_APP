@@ -261,13 +261,31 @@ describe('source guards', () => {
       expect(text, file).not.toMatch(/features\/(tasks|voice|command|planner|lists|notes)|useTasks|transcript/);
     }
   });
-  it('only the Templates gallery placement exists, and the slot is mounted on no editing, voice, planning, payment or core screen', () => {
+  it('the slot is mounted exactly once per platform, in the Templates gallery, and on no editing, voice, planning, payment or core screen', () => {
     const screens = [...sources(path.join(root, 'apps/web/src')), ...sources(path.join(root, 'apps/mobile/app')), ...sources(path.join(root, 'apps/mobile/src'))]
-      .filter((file) => !file.includes(`${path.sep}ads${path.sep}`));
-    for (const file of screens) {
-      const text = readFileSync(file, 'utf8');
-      if (/<AdSlot\b/.test(text)) expect(file, 'AdSlot may only be mounted in a templates gallery file').toMatch(/templates?/i);
+      .filter((file) => !file.includes(`${path.sep}ads${path.sep}`) && !file.includes(`${path.sep}__tests__${path.sep}`));
+    const mounted = screens.filter((file) => /<AdSlot\b/.test(readFileSync(file, 'utf8'))).map((file) => path.relative(root, file).split(path.sep).join('/')).sort();
+    expect(mounted).toEqual(['apps/mobile/src/features/templates/TemplatesScreen.tsx', 'apps/web/src/features/templates/TemplatesGalleryEnd.tsx']);
+    for (const file of mounted) expect(readFileSync(path.join(root, file), 'utf8')).toMatch(/<AdSlot placement="templates_gallery_end" contentCount=\{TEMPLATE_CARDS\.length\} \/>/);
+  });
+  it('the slot is the last child of the Templates page on web and native', () => {
+    const native = readFileSync(path.join(root, 'apps/mobile/src/features/templates/TemplatesScreen.tsx'), 'utf8');
+    expect(native).toMatch(/<AdSlot [^>]*\/>\s*<\/Page>/);
+    expect(readFileSync(path.join(root, 'apps/mobile/app/templates.tsx'), 'utf8')).toMatch(/TemplatesScreen/);
+    const page = readFileSync(path.join(root, 'apps/web/src/features/RoutePage.tsx'), 'utf8');
+    expect(page).toMatch(/\{route\.id === 'templates' && <TemplatesGalleryEnd \/>\}\s*<\/>/);
+  });
+  it('no template content exists yet, so the mounted slot is collapsed: zero cards never show an ad', () => {
+    for (const file of ['apps/web/src/features/templates/TemplatesGalleryEnd.tsx', 'apps/mobile/src/features/templates/TemplatesScreen.tsx']) {
+      expect(readFileSync(path.join(root, file), 'utf8'), file).toMatch(/TEMPLATE_CARDS: readonly unknown\[\] = \[\];/);
     }
+    expect(decideAds(ctx({ contentCount: 0 })).show).toBe(false);
+  });
+  it('web uses one request budget per page session, not one per mount (remounting cannot reset the gap or the cap)', () => {
+    const views = readFileSync(path.join(root, 'apps/web/src/features/ads/AdViews.tsx'), 'utf8');
+    expect(views).toMatch(/^let budget = new AdRequestBudget\(\);/m);
+    expect(views.match(/new AdRequestBudget\(/g)).toHaveLength(2); // the module budget and the test reset only
+    expect(views).toMatch(/new AdSlotSession\(adapter, budget\)/);
   });
   it('a paid session cannot reach the SDK: the mobile slot decides before it loads anything, and the SDK type has no rewarded member', () => {
     const sdk = readFileSync(path.join(root, 'apps/mobile/src/features/ads/sdk.ts'), 'utf8');
@@ -276,8 +294,11 @@ describe('source guards', () => {
     const slot = readFileSync(path.join(root, 'apps/mobile/src/features/ads/AdSlot.tsx'), 'utf8');
     expect(slot.indexOf('decideAds(context)')).toBeLessThan(slot.indexOf('prepareAds(sdk)'));
   });
-  it('the SDK is not a dependency of this build, so the privacy declarations stay as they are', () => {
-    const pkg = readFileSync(path.join(root, 'apps/mobile/package.json'), 'utf8');
-    expect(pkg).not.toMatch(/google-mobile-ads/);
+  it('the native SDK is pinned to 17.6.1 and configured by its Expo plugin (privacy declarations: apps/mobile privacy-manifest test)', () => {
+    const pkg = JSON.parse(readFileSync(path.join(root, 'apps/mobile/package.json'), 'utf8')) as { dependencies: Record<string, string> };
+    expect(pkg.dependencies['react-native-google-mobile-ads']).toBe('17.6.1');
+    const lock = JSON.parse(readFileSync(path.join(root, 'apps/mobile/package-lock.json'), 'utf8')) as { packages: Record<string, { version?: string }> };
+    expect(lock.packages['node_modules/react-native-google-mobile-ads']?.version).toBe('17.6.1');
+    expect(readFileSync(path.join(root, 'apps/mobile/app.config.ts'), 'utf8')).toMatch(/\['react-native-google-mobile-ads', \{ androidAppId: adMob\.android, iosAppId: adMob\.ios, delayAppMeasurementInit: true \}\]/);
   });
 });

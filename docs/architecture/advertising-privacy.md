@@ -1,8 +1,8 @@
 # Advertising privacy declarations (DC-062)
 
-**Current build: no advertising SDK is installed and no ad is shown.** The store declarations in this repository therefore stay as they are (`NSPrivacyTracking` false, no advertising data). This page prepares the answers the owner needs **if** ads are switched on. It is not a submitted form.
+**Current build: the Google Mobile Ads SDK 17.6.1 is installed (with Google's sample app ids), but ads are off by default and no ad is shown.** The app's own privacy manifest is unchanged (`NSPrivacyTracking` false, no advertising data of its own); the SDK brings its own manifest in its CocoaPod. This page prepares the store answers the owner needs before ads are switched on. It is not a submitted form.
 
-## If the AdMob SDK is installed
+## The installed AdMob SDK
 
 Google's iOS data-disclosure page for the Google Mobile Ads SDK lists these data types (read at 17.6.x; **re-read at the version you pin**): crash logs, performance data, device identifier, advertising data, coarse location (from IP address), and other product interactions. Google's page does not settle whether you must declare tracking or show the App Tracking Transparency prompt; that depends on whether personalised ads are used. Decide it with the owner and the store's current rules.
 
