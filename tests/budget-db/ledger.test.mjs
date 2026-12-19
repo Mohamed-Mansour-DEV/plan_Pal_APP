@@ -6,7 +6,7 @@ import { PolicyError, mergePolicy, DEFAULT_BUDGET_POLICY } from '../../apps/api/
 import { admit } from '../../apps/api/src/modules/usage/governor.ts';
 import { operationIdFor } from '../../apps/api/src/modules/usage/ledger.ts';
 import { checkBudget, verifyLedger } from '../../apps/api/src/modules/usage/ledger-report.ts';
-import { createLedgerEnv, owners, REQUEST, REQUEST_MICROS, REQUEST_TOKENS, request, roomy, subscribe } from './helpers.mjs';
+import { createLedgerEnv, owners, REQUEST_MICROS, REQUEST_TOKENS, request, roomy, subscribe } from './helpers.mjs';
 
 let env;
 beforeAll(async () => { env = await createLedgerEnv(); }, 180000);
