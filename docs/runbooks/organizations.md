@@ -33,7 +33,7 @@ Every organization route resolves the caller's role in the named organization fi
 
 ## Seats and concurrency
 
-Enforced in PostgreSQL, not in the application, so any number of API replicas agree: a `BEFORE INSERT` trigger locks the organization row, counts members and refuses the insert (409 `SEAT_LIMIT_REACHED`) when none is free. Acceptance runs in one transaction: invitation claimed, member inserted. A refused seat rolls the claim back, so the invitation stays pending and can be used after seats are added. Shrinking `seat_limit` below the member count is refused. The seat count is membership; pending invitations do not reserve seats.
+Enforced in PostgreSQL, not in the application, so any number of API replicas agree: a `BEFORE INSERT` trigger locks the organization row, counts members and refuses the insert (409 `SEAT_LIMIT_REACHED`) when none is free. Acceptance runs in one transaction: invitation claimed, member inserted. A refused seat rolls the claim back, so the invitation stays pending and can be used after seats are added. Shrinking `seat_limit` below the member count is refused with 422 `VALIDATION_ERROR` ("The seat limit cannot be lower than the people already seated."); only a join into a full organization answers 409 `SEAT_LIMIT_REACHED`. The seat count is membership; pending invitations do not reserve seats.
 
 ## Invitation lifecycle
 
@@ -50,6 +50,15 @@ A trigger refuses removing or demoting the last owner (409 `LAST_OWNER_REQUIRED`
 * A user who lost every owner path cannot be fixed through the API by design; fix in SQL by setting one member's role to `owner` (the trigger allows promotion).
 * Migration number 015 follows 012 (DC-060), 013 (DC-058) and 014 (DC-063) on main; keep the version list in `scripts/contracts/test-db.mjs` in order.
 
+## Ownership cap, retention and shards
+
+* A person owns at most 5 organizations. The cap applies to creating, to receiving a transfer and to being promoted to owner (422 `VALIDATION_ERROR`); a per-person lock on the profile row serializes the three.
+* `npm run jobs:retention` also deletes invitations (pending, accepted or revoked) once they are 24 hours past expiry, in bounded batches like the other transient rows.
+* `organizations`, `organization_members` and `organization_invitations` have no `owner_id`. They are control-plane tables in one global database and are listed in `EXCLUDED_TABLES` (`apps/api/src/data/owner-migration.ts`), so a DC-046 owner move does not carry them. Purging a moved owner's `user_profiles` row on a source shard would cascade into `organization_members` and fire the succession trigger, which is safe only because every shard shares this one global database; revisit this if organizations ever move to shards.
+
 ## Not in this ticket
+
+Paid activation of organizations and the contract quantity (paid seats) belong to DC-070. This ticket has no paid-create switch: the service takes no entitlement gate, and creating an organization is not tied to a plan.
+
 
 Rename or delete an organization, email delivery of invitations, a client UI, org-wide paid access (an organization seat does not grant any member a paid capability; entitlements stay per account from DC-056), and multi-shard placement of organization rows (the DC-046 owner move covers `owner_id` tables only).
