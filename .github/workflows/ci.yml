@@ -94,6 +94,8 @@ jobs:
         run: npm run test:scale:db
       - name: Verify DC-048 distributed quotas, metering, provider protection and the cost model on isolated PostgreSQL
         run: npm run test:usage:db
+      - name: Verify DC-065 budget ledger (money, tokens, in-flight, request windows, reconcile) on isolated PostgreSQL
+        run: npm run test:budget:db
       - name: Verify DC-059 qualified referral ledger on isolated PostgreSQL
         run: npm run test:referral:db
       - name: Verify DC-069 organizations, invitations, seats and tenant isolation on isolated PostgreSQL

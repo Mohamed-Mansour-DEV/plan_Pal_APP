@@ -47,6 +47,10 @@ const MAP = {
   plan_usage: { kind: 'erase', userColumns: ['owner_id'] }, // DC-058: the owner's plan counters for a period
   usage_wallets: { kind: 'erase', userColumns: ['owner_id'] }, // DC-058: bought units; a SHA-256 of the purchase, no receipt
   plan_usage_ledger: { kind: 'erase', userColumns: ['owner_id'] }, // DC-058: one row per reservation, numbers and labels only
+  budget_period_owner: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: the owner's money, token and operation counters for a period
+  budget_rate_owner: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: the owner's request windows
+  budget_reservation: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: one row per paid request; ids, labels and numbers only
+  budget_spend: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: append-only spend entries; ids, labels and numbers only
   store_events: {
     kind: 'retain', userColumns: [], why: 'DC-056 ledger that deduplicates and orders store notifications, so a late or replayed message cannot revive an erased account. Store ids, labels, times and a SHA-256 only: no owner id, receipt, token or payload. DC-060 adds the referral reservation id (a random uuid whose reservation row is erased with the account) and the store offer reference, so a notice that arrived before the purchase was bound can still confirm the redemption.',
     columns: ['auto_renew', 'event_id', 'event_time', 'event_type', 'grace_end', 'mapped_state', 'outcome', 'payload_sha256', 'period_end', 'platform', 'product_id', 'received_at', 'redemption_id', 'redemption_offer', 'subscription_ref'],
@@ -82,6 +86,8 @@ const MAP = {
   deletion_verification_tokens: { kind: 'exempt', userColumns: [], why: 'SHA-256 of single-use links, bound to a receipt; no person column. Expired links are deleted by the job.' },
   referral_offer_mappings: { kind: 'exempt', userColumns: [], why: 'DC-060: verified store offers (prices, offer ids, sandbox evidence id). No person, key or credential.' },
   usage_quota_global: { kind: 'exempt', userColumns: [], why: 'DC-048: system-wide counters keyed by unit and time window; no owner column.' },
+  budget_period_global: { kind: 'exempt', userColumns: [], why: 'DC-065: system-wide money and operation counters per UTC period; no owner column.' },
+  budget_policy: { kind: 'exempt', userColumns: [], why: 'DC-065: versioned ceilings (numbers and a short operator note); no person, no owner column.' },
   provider_protection: { kind: 'exempt', userColumns: [], why: 'DC-048: one row, the system-wide provider protection switch; no owner column.' },
   app_metadata: { kind: 'exempt', userColumns: [], why: 'Application settings.' },
   schema_migrations: { kind: 'exempt', userColumns: [], why: 'Migration ledger.' },

@@ -7,7 +7,8 @@
  *
  * The per-owner limits are reliability and abuse controls that apply to every
  * funded owner equally. They are NOT the funded paid quotas: exact quotas need
- * approved unit economics and an atomic cross-instance ledger (DC-065).
+ * approved unit economics. Since DC-065 the paid provider routes also take the same request windows from the atomic
+ * cross-instance budget ledger (usage/ledger.ts), so these in-memory counters are only the cheap first line.
  */
 import { ConfigurationError } from '../config.js';
 import { MAX_SECONDS, MAX_UPLOAD_BYTES } from '../modules/transcription/wav.js';

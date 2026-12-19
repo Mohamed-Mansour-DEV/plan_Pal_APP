@@ -662,8 +662,8 @@
   },
   "DC-065": {
    "jira": null,
-   "repository": "not in Jira",
-   "branch": null,
+   "repository": "pushed, pull request open (reviewer C): budget ledger built and tested on PostgreSQL (money, token, concurrency and request-window ceilings, idempotent reserve/commit/reconcile); migration 017; all prices and ceilings are ASSUMED",
+   "branch": "arda-dc-065",
    "tip": null,
    "prs": []
   },

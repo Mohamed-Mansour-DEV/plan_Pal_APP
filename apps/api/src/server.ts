@@ -19,6 +19,8 @@ import { stdoutAccessLog } from './security/access-log.js';
 import { readClientPolicy } from './modules/compat/policy.js';
 import { readUsageLimits, UsageGovernor } from './modules/usage/governor.js';
 import { PlanMeter, readPlanPolicy } from './modules/usage/plan.js';
+import { readBudgetPolicy } from './modules/usage/budget-policy.js';
+import { BudgetLedger } from './modules/usage/ledger.js';
 import { assertTestAdapterAllowed, entitlementsEnabled, readProductMap } from './modules/entitlements/config.js';
 import { EntitlementService } from './modules/entitlements/service.js';
 import { confirmRedemptionFromStoreEvent, ReferralRedemption } from './modules/referral/redemption.js';
@@ -44,7 +46,7 @@ async function main() {
   if (!['', 'on', 'off'].includes(accessLog)) throw new ConfigurationError(['API_ACCESS_LOG']);
   const database = new PostgresDatabase(config.databaseUrl, readDatabasePoolConfig(process.env));
   // DC-048: quotas shared through PostgreSQL by every replica. DC-058: plus the account's plan allowance or bought units.
-  const usage = new UsageGovernor(database, readUsageLimits(process.env), { plan: new PlanMeter(database, readPlanPolicy(process.env)) });
+  const usage = new UsageGovernor(database, readUsageLimits(process.env), { plan: new PlanMeter(database, readPlanPolicy(process.env)), ledger: new BudgetLedger(readBudgetPolicy(process.env)) }); // DC-065: one budget ledger
   // DC-056: verified subscriptions. Off unless ENTITLEMENTS_ENABLED=true. No real Apple or Google adapter ships yet
   // (needs owner store credentials), so only the signed TEST adapter can be switched on, and only in local or test environments.
   const adapters: StoreAdapter[] = [];

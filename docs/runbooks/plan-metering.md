@@ -18,7 +18,7 @@ Provider work is admitted from one source, in this order:
 2. **Bought units (wallet)**: only the units bought, never more. Used after the plan allowance, and only for actions the person takes (commands, voice). Background classification never spends them.
 3. **Funded test account**: an owner on the existing allow-list keeps the DC-048 daily limits only.
 
-DC-048's daily owner limits, global limits and provider protection still apply on top.
+DC-048's daily owner limits, global limits and provider protection still apply on top. DC-065 (the budget ledger) takes its money, token, concurrency and request-window ceilings in the same transaction and keeps one reservation row per operation; see `docs/runbooks/budget-ledger.md`.
 
 ## Periods, resets and plan changes
 
@@ -43,7 +43,7 @@ Set them with `PLAN_PRO_AI_JOBS_PER_MONTH`, `PLAN_PRO_AUDIO_SECONDS_PER_MONTH`, 
 `PLAN_PRO_PLUS_AUDIO_SECONDS_PER_MONTH` on the API **and** the classification worker. Rules:
 
 * Pro Plus must not be below Pro; a bad value stops startup and names the variable only.
-* The numbers must come from approved unit economics (DC-048 cost model, DC-065).
+* The numbers must come from approved unit economics (DC-048 cost model). DC-065 adds money and token ceilings per owner and period on top of these allowances; see `docs/runbooks/budget-ledger.md`. The allowances are still owner decisions.
 * They must match what the paywall promises (DC-057 `PLAN_PAL_PRO_PLUS_LIMITS`).
 
 ## Refunds and credits
