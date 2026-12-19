@@ -3,8 +3,8 @@
 ```text
 Ticket: DC-058 / SCRUM-93. Owner C (handed over by B), reviewer A. Estimate 14 h.
 Single final outcome: AI/voice paid-tier quotas are enforced consistently without losing user work.
-Base: branch arda-dc-056 at 635b684 (DC-056, PR #77, not merged yet), which includes main at 2e96893.
-Branch: c-dc-058. The PR must be merged after #77.
+Base: branch arda-dc-056 at 635b684 (DC-056, PR #77, now merged), then main merged in at 2f0559f (19 December).
+Branch: c-dc-058, PR #83. DC-060 (main) uses 012, so this migration is 013.
 Migration: db/migrations/013_dc058_plan_metering.sql (new tables only).
 ```
 
@@ -51,6 +51,7 @@ Migration: db/migrations/013_dc058_plan_metering.sql (new tables only).
 | `tests/deletion-db/schema-classification.test.mjs` | the three tables are erased with the account (DC-040) |
 | `scripts/contracts/test-db.mjs` | migration list: main's 012 (DC-060), then 013 (DC-058) |
 | `tests/usage-db/plan.test.mjs` | 21 new tests |
+| `tests/usage-db/plan-routes.test.mjs` | 12 new tests (review): release and wallet gate through the real routes and the job worker |
 | `docs/runbooks/plan-metering.md`, `.env.example`, `docs/handoff/manifest.json` | operator documentation, settings, manifest entry |
 
 ## Acceptance evidence
@@ -94,6 +95,38 @@ Migration: db/migrations/013_dc058_plan_metering.sql (new tables only).
 | `test:jobs:db` 31, `test:compat:db` 7, `test:identity:db` 35, `test:profile:db` 13, `test:tasks:db` 12, `test:availability:db` 6, `test:planner:db` 7, `test:apply:db` 21, `test:commands:db` 17, `test:deletion:db` 19, `test:schedule:db` 7, `test:classification:db` 23, `test:security:db` 5, `test:consent:db` 9, `test:scale:db` 24, `test:referral:db` 29, `test:entitlements:db` 55 | all pass |
 
 Not run: `test:e2e` (browser) and the mobile checks. No web or mobile code changed.
+
+## Review fixes (reviewer A, 19 December)
+
+Arda's review (CHANGES_REQUESTED at 0320ccc) found three blocking gaps. All three are fixed on this branch:
+
+1. **Migration clash with DC-060.**
+   * `main` got `012_dc060_referral_redemption.sql` (#84), so this migration is renamed to `013_dc058_plan_metering.sql` (content unchanged).
+   * `scripts/contracts/test-db.mjs` expects 012 (DC-060), then 013.
+   * PR #87 also uses 013: whichever of #83 and #87 merges second moves to 014.
+2. **Release at the route level.** `tests/usage-db/plan-routes.test.mjs` sends real requests to:
+   * `/commands/interpret`, when the provider times out, returns an error or throws;
+   * the voice route, when the provider times out or returns an error;
+   * the job worker (`runNext`), when the extractor throws.
+
+   Each case checks the status code, that the plan counter is back to 0, that the ledger row is `released`, and that the `usage_events` cost rows are kept. Three control tests check that a delivered result stays `committed`.
+3. **Wallet gate at the route level.**
+   * A Free account with bought AI units passes `/commands/interpret`, and the units come out of the wallet. When the wallet is empty, the route refuses again.
+   * Bought AI units do not open voice: 429 before any provider call, and nothing is spent.
+   * Bought voice seconds open the voice route.
+
+**Mutation checks on the new tests** (each change undone after the run). All were caught:
+
+| Code broken on purpose | Tests failed |
+|---|---|
+| `commands/route.ts`: `delivered = true` | 2 |
+| `commands/route.ts`: settle always as delivered | 3 |
+| `transcription/route.ts`: settle always as delivered | 2 |
+| `jobs/worker.ts`: settle always as delivered | 1 |
+| `entitlements/gate.ts`: wallets ignored | 2 |
+| `entitlements/gate.ts`: any wallet opens any capability | 1 |
+
+**Checks after the fixes:** Windows 11, Node 24, PostgreSQL 18, local. The results are in the PR #83 review comment.
 
 ## Limits and open items
 
