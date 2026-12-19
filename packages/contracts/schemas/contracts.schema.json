@@ -3295,6 +3295,126 @@
       "additionalProperties": false
     },
     "OrganizationInvitation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "role": {
+          "enum": [
+            "admin",
+            "billing",
+            "member"
+          ]
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "label",
+        "created_at",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "OrganizationInvitationCreated": {
+      "type": "object",
+      "properties": {
+        "invitation": {
+          "$ref": "#/$defs/OrganizationInvitation"
+        },
+        "token": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "invitation",
+        "token"
+      ],
+      "additionalProperties": false
+    },
+    "OrganizationInvitationPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OrganizationInvitation"
+          },
+          "maxItems": 200
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "OrganizationInvitationAccept": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "additionalProperties": false
+    },
+    "OrganizationOwnershipTransfer": {
+      "type": "object",
+      "properties": {
+        "new_owner_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "new_owner_id"
+      ],
+      "additionalProperties": false
+    },
+    "OrganizationSeatsPatch": {
+      "type": "object",
+      "properties": {
+        "seat_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "seat_limit"
+      ],
+      "additionalProperties": false
+    },
     "ReferralStatusQuery": {
       "type": "object",
       "properties": {
@@ -3498,29 +3618,6 @@
           "type": "string",
           "format": "uuid"
         },
-        "role": {
-          "enum": [
-            "admin",
-            "billing",
-            "member"
-          ]
-        },
-        "label": {
-          "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "created_at": {
-          "type": "string",
-          "format": "date-time",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
         "state": {
           "enum": [
             "reserved",
@@ -3572,57 +3669,6 @@
           "type": "string",
           "format": "date-time",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
-        }
-      },
-      "required": [
-        "id",
-        "role",
-        "label",
-        "created_at",
-        "expires_at"
-      ],
-      "additionalProperties": false
-    },
-    "OrganizationInvitationCreated": {
-      "type": "object",
-      "properties": {
-        "invitation": {
-          "$ref": "#/$defs/OrganizationInvitation"
-        },
-        "token": {
-          "type": "string",
-          "minLength": 20,
-          "maxLength": 200
-        }
-      },
-      "required": [
-        "invitation",
-        "token"
-      ],
-      "additionalProperties": false
-    },
-    "OrganizationInvitationPage": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/OrganizationInvitation"
-          },
-          "maxItems": 200
-        }
-      },
-      "required": [
-        "items"
-      ],
-      "additionalProperties": false
-    },
-    "OrganizationInvitationAccept": {
-      "type": "object",
-      "properties": {
-        "token": {
-          "type": "string",
-          "minLength": 20,
         },
         "store_product_id": {
           "type": "string",
@@ -3636,34 +3682,6 @@
         }
       },
       "required": [
-        "token"
-      ],
-      "additionalProperties": false
-    },
-    "OrganizationOwnershipTransfer": {
-      "type": "object",
-      "properties": {
-        "new_owner_id": {
-          "type": "string",
-          "format": "uuid"
-        }
-      },
-      "required": [
-        "new_owner_id"
-      ],
-      "additionalProperties": false
-    },
-    "OrganizationSeatsPatch": {
-      "type": "object",
-      "properties": {
-        "seat_limit": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100
-        }
-      },
-      "required": [
-        "seat_limit"
         "id",
         "state",
         "platform",
