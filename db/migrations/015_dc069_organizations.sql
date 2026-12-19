@@ -44,6 +44,7 @@ CREATE TABLE organization_invitations (
   CHECK ((state = 'accepted') = (accepted_at IS NOT NULL))
 );
 CREATE INDEX organization_invitations_org ON organization_invitations(org_id, created_at DESC) WHERE state = 'pending';
+CREATE INDEX organization_invitations_expiry ON organization_invitations(expires_at, id); -- bounded retention purge reads the expired prefix
 
 -- Seat guard. The organization row lock serializes every join, so two people accepting the last seat at the same
 -- time cannot both fit: the second one waits, counts again, and is refused.

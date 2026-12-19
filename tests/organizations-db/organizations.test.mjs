@@ -6,6 +6,9 @@
 //  - the role matrix holds, and administration never reaches task content
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AccountErasure } from '../../apps/api/src/modules/account/erasure.ts';
+import { IdentityError } from '../../apps/api/src/modules/identity/auth.ts';
+import { purgeExpired } from '../../apps/api/src/data/retention.ts';
 import { call, createEnv, person } from './helpers.mjs';
 
 let env, app, app2;
@@ -188,9 +191,27 @@ describe('seats', () => {
     const owner = person(); const org = await makeOrg(owner);
     await join(org, owner); await join(org, owner);
     const r = await call(app, owner, 'PATCH', `/organizations/${org.id}/seats`, { seat_limit: 2 });
-    expect(r.status).toBe(409); expect(r.body.error.code).toBe('SEAT_LIMIT_REACHED');
+    expect(r.status).toBe(422); expect(r.body.error.code).toBe('VALIDATION_ERROR');
     expect((await call(app, owner, 'PATCH', `/organizations/${org.id}/seats`, { seat_limit: 101 })).status).toBe(422);
     expect((await call(app, owner, 'PATCH', `/organizations/${org.id}/seats`, { seat_limit: 3 })).body.seat_limit).toBe(3);
+  });
+});
+
+describe('seat limit below the seated people', () => {
+  it('answers 422 with its own message, while a join into a full organization stays 409 SEAT_LIMIT_REACHED', async () => {
+    const owner = person(); const org = await makeOrg(owner);
+    await join(org, owner); await join(org, owner); await join(org, owner); // 4 members
+    const low = await call(app, owner, 'PATCH', `/organizations/${org.id}/seats`, { seat_limit: 2 });
+    expect(low.status).toBe(422);
+    expect(low.body.error.code).toBe('VALIDATION_ERROR');
+    expect(low.body.error.message).toBe('The seat limit cannot be lower than the people already seated.');
+    expect((await env.sql('SELECT seat_limit FROM organizations WHERE id = $1', [org.id]))[0].seat_limit).toBe(5);
+    expect((await call(app, owner, 'PATCH', `/organizations/${org.id}/seats`, { seat_limit: 4 })).status).toBe(200);
+    const { token } = await invite(owner, org);
+    const full = await call(app, person(), 'POST', '/organization-invitations/accept', { token });
+    expect(full.status).toBe(409);
+    expect(full.body.error.code).toBe('SEAT_LIMIT_REACHED');
+    expect(full.body.error.message).toBe('The organization has no free seat.');
   });
 });
 
@@ -230,6 +251,80 @@ describe('last owner', () => {
     const solo = person(); const soloOrg = await makeOrg(solo);
     await env.sql('DELETE FROM user_profiles WHERE owner_id = $1', [solo]);
     expect(await env.sql('SELECT 1 FROM organizations WHERE id = $1', [soloOrg.id])).toHaveLength(0);
+  });
+});
+
+describe('owned-organization cap holds for transfer and promotion too', () => {
+  async function ownerOfFive() {
+    const heavy = person();
+    for (let i = 0; i < 5; i += 1) await makeOrg(heavy, 'Heavy ' + i);
+    return heavy;
+  }
+  it('refuses a transfer to a person who already owns five organizations', async () => {
+    const heavy = await ownerOfFive();
+    const owner = person(); const org = await makeOrg(owner);
+    await join(org, owner, 'admin', heavy);
+    const r = await call(app, owner, 'POST', `/organizations/${org.id}/ownership-transfer`, { new_owner_id: heavy });
+    expect(r.status).toBe(422); expect(r.body.error.code).toBe('VALIDATION_ERROR');
+    expect((await call(app, owner, 'GET', `/organizations/${org.id}`)).body.role).toBe('owner');
+    expect((await env.sql("SELECT count(*)::int AS n FROM organization_members WHERE user_id = $1 AND role = 'owner'", [heavy]))[0].n).toBe(5);
+  });
+  it('refuses promoting such a person to owner, and still allows a transfer under the cap', async () => {
+    const heavy = await ownerOfFive();
+    const owner = person(); const org = await makeOrg(owner);
+    await join(org, owner, 'member', heavy);
+    const r = await call(app, owner, 'PATCH', `/organizations/${org.id}/members/${heavy}`, { role: 'owner' });
+    expect(r.status).toBe(422); expect(r.body.error.code).toBe('VALIDATION_ERROR');
+    const light = await join(org, owner, 'admin');
+    expect((await call(app, owner, 'POST', `/organizations/${org.id}/ownership-transfer`, { new_owner_id: light })).status).toBe(200);
+  });
+});
+
+describe('account erasure through the real AccountErasure service', () => {
+  const erasureFor = () => {
+    const revoked = new Set();
+    return new AccountErasure({
+      database: env.replicas[0],
+      sessions: {
+        async verifyReauthentication(token) { return { ownerId: token.split(':')[0], sessionId: 's' }; },
+        async verify(token) { if (revoked.has(token.split(':')[0])) throw new IdentityError(); return { ownerId: token.split(':')[0], sessionId: 's' }; },
+        async revokeAllSessions(token) { revoked.add(token.split(':')[0]); },
+      },
+      admin: { async deleteAccount() {}, async accountExists() { return false; }, async accountEmail() { return null; }, async findAccountByEmail() { return null; } },
+    });
+  };
+  const erase = async (service, user) => {
+    const receipt = await service.requestInApp({ ownerId: user, sessionId: 's' }, user + ':session', user + ':reauth', randomUUID());
+    expect(receipt.state).toBe('completed');
+  };
+  it('promotes the longest-standing admin when the owner is erased, and removes the organization when its last person is erased', async () => {
+    const service = erasureFor();
+    const owner = person(); const org = await makeOrg(owner);
+    const firstAdmin = await join(org, owner, 'admin'); const secondAdmin = await join(org, owner, 'admin'); const member = await join(org, owner, 'member');
+    await erase(service, owner);
+    const roles = Object.fromEntries((await env.sql('SELECT user_id, role FROM organization_members WHERE org_id = $1', [org.id])).map((row) => [row.user_id, row.role]));
+    expect(roles).toEqual({ [firstAdmin]: 'owner', [secondAdmin]: 'admin', [member]: 'member' });
+    await erase(service, member);
+    await erase(service, secondAdmin);
+    expect(await env.sql('SELECT 1 FROM organizations WHERE id = $1', [org.id])).toHaveLength(1);
+    await erase(service, firstAdmin);
+    expect(await env.sql('SELECT 1 FROM organizations WHERE id = $1', [org.id])).toHaveLength(0);
+    expect(await env.sql('SELECT 1 FROM organization_invitations WHERE org_id = $1', [org.id])).toHaveLength(0);
+  });
+});
+
+describe('invitation retention', () => {
+  it('purges invitations past expiry plus grace in every state and keeps live ones', async () => {
+    const owner = person(); const org = await makeOrg(owner);
+    const { invitation: live } = await invite(owner, org);
+    const old = [];
+    for (let i = 0; i < 3; i += 1) old.push((await invite(owner, org)).invitation.id);
+    await env.sql("UPDATE organization_invitations SET state = 'revoked' WHERE id = $1", [old[1]]);
+    await env.sql("UPDATE organization_invitations SET state = 'accepted', accepted_by = $2, accepted_at = now() WHERE id = $1", [old[2], owner]);
+    await env.sql("UPDATE organization_invitations SET created_at = now() - interval '10 days', expires_at = now() - interval '3 days' WHERE id = ANY($1)", [old]);
+    const result = await purgeExpired(env.replicas[0], new Date(), { historyHotDays: 180, expiredGraceHours: 24 }, { batchSize: 2, maxBatches: 10, jitterMs: 0 });
+    expect(result.organizationInvitations.deleted).toBeGreaterThanOrEqual(3); // the scratch database also holds expired rows from other tests
+    expect((await env.sql('SELECT id FROM organization_invitations WHERE org_id = $1', [org.id])).map((row) => row.id)).toEqual([live.id]);
   });
 });
 

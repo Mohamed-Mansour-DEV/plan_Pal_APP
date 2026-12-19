@@ -50,6 +50,9 @@ export const OWNER_TABLES: readonly TableSpec[] = [
   { table: 'usage_quota_owner', keys: [] }, // DC-048: the owner's own counters move with the owner
   { table: 'store_account_bindings', keys: ['owner_id'] }, // DC-056
   { table: 'store_subscriptions', keys: ['platform', 'subscription_ref'] }, // DC-056
+  { table: 'plan_usage', keys: ['owner_id', 'unit', 'period_start'] }, // DC-058: the owner's plan counters
+  { table: 'usage_wallets', keys: ['id'] }, // DC-058: bought units (uuid ids, so ledger references survive a move)
+  { table: 'plan_usage_ledger', keys: ['operation_id'] }, // DC-058: after usage_wallets (it references them)
 ];
 
 /** Tables with an owner_id that are intentionally NOT moved with the owner, and why. */
@@ -62,6 +65,12 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   referral_redemptions: 'Reward ledger (DC-060): a reservation is tied to the credit ledger of DC-059 and to a store offer, so it stays with that ledger; owner moves do not carry it.',
   referral_redemption_events: 'Reward ledger (DC-060): the append-only log of the reservations above; owner moves do not carry it.',
   account_deletion_receipts: 'Control-plane record; owner_id is nullable by design (SET NULL on erasure) and receipts must stay in one global place.',
+  organizations: 'Control-plane table (DC-069): memberships and invitations link several people, so they live in the one global database and an owner move does not carry them; they have no owner_id.',
+  organization_members: 'Control-plane table (DC-069): memberships and invitations link several people, so they live in the one global database and an owner move does not carry them; they have no owner_id.',
+  organization_invitations: 'Control-plane table (DC-069): memberships and invitations link several people, so they live in the one global database and an owner move does not carry them; they have no owner_id.',
+  organization_contracts: 'Control-plane table (DC-070): one contract per organization, kept with the organization in the one global database; it has no owner_id.',
+  organization_invoice_claims: 'Control-plane table (DC-070): invoice claims belong to the organization, not to the person who sent them; it has no owner_id.',
+  organization_contract_audit: 'Control-plane table (DC-070): append-only finance audit, kept with the organization in the one global database; it has no owner_id.',
 };
 
 export class OwnerMoveError extends Error {

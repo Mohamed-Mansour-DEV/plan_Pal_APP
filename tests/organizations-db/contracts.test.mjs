@@ -13,7 +13,9 @@ beforeAll(async () => { env = await createEnv(); [app, app2] = env.apps; }, 1800
 afterAll(async () => { await env?.drop(); });
 
 const DAY = 86_400_000;
-const terms = (over = {}) => ({ seat_quantity: 4, starts_at: new Date(Date.now() - DAY).toISOString(), ends_at: new Date(Date.now() + 30 * DAY).toISOString(), grace_days: 14, ...over });
+// One fixed period for the whole file: the same terms sent twice are the same period (a new start or end is a renewal).
+const PERIOD = { starts_at: new Date(Date.now() - DAY).toISOString(), ends_at: new Date(Date.now() + 30 * DAY).toISOString() };
+const terms = (over = {}) => ({ seat_quantity: 4, ...PERIOD, grace_days: 14, ...over });
 
 async function makeOrg(owner = person()) {
   const r = await call(app, owner, 'POST', '/organizations', { name: 'Institution' });
@@ -208,8 +210,30 @@ describe('expiry and grace', () => {
     const stale = await claim(org.id, owner);
     const refused = await decide(stale.id);
     expect(refused.status).toBe(409); expect(refused.body.error.code).toBe('CONTRACT_CONFLICT');
-    await setTerms(org.id, { ends_at: new Date(Date.now() + 365 * DAY).toISOString() });
-    expect((await decide(stale.id)).body.state).toBe('active');
+    // New terms alone do not open the new period: it is unpaid until finance verifies an invoice for it.
+    const renewed = await setTerms(org.id, { ends_at: new Date(Date.now() + 365 * DAY).toISOString() });
+    expect(renewed.body).toMatchObject({ state: 'pending', admits_new_members: false, activated_at: null });
+    const blocked = await join(org, owner);
+    expect(blocked.accepted.status).toBe(409); expect(blocked.accepted.body.error.code).toBe('CONTRACT_INACTIVE');
+    const paid = (await decide(stale.id)).body;
+    expect(paid).toMatchObject({ state: 'active', admits_new_members: true });
+    expect(paid.activated_at).toBeTruthy();
+  });
+  it('a new period while suspended needs a verified invoice after reinstatement', async () => {
+    const { org, owner } = await makeOrg();
+    await activate(org.id, owner);
+    expect((await call(app, FINANCE, 'POST', `/finance/organizations/${org.id}/contract/suspend`, { reason: 'unpaid renewal' })).status).toBe(200);
+    expect((await setTerms(org.id, { ends_at: new Date(Date.now() + 365 * DAY).toISOString() })).body.state).toBe('suspended');
+    const reinstated = await call(app, FINANCE, 'POST', `/finance/organizations/${org.id}/contract/reinstate`);
+    expect(reinstated.body).toMatchObject({ state: 'pending', admits_new_members: false });
+  });
+  it('changing only the quantity or grace inside the same period keeps an active contract active', async () => {
+    const { org, owner } = await makeOrg();
+    const base = terms();
+    await activate(org.id, owner, base);
+    const amended = await setTerms(org.id, { ...base, seat_quantity: 8, grace_days: 30 });
+    expect(amended.body).toMatchObject({ state: 'active', seat_quantity: 8, admits_new_members: true });
+    expect(amended.body.activated_at).toBeTruthy();
   });
   it('shows a future start as pending even after activation', async () => {
     const { org, owner } = await makeOrg();

@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { DatabaseDependency } from '../../database.js';
 import { DomainError, ENSURE_PROFILE, missing, type Client } from '../domain/http.js';
-import type { EntitlementGate } from '../entitlements/service.js';
 import { may, mayChangeRole, mayInvite, mayRemove, type Action, type Role } from './permissions.js';
 
 export const INVITATION_DAYS = 7;
@@ -41,7 +40,7 @@ export function mapDatabaseError(error: unknown): never {
  * finds nothing. No method reads or writes a task table.
  */
 export class OrganizationService {
-  constructor(private readonly database: DatabaseDependency, private readonly options: { gate?: EntitlementGate; requirePaidToCreate?: boolean; now?: () => number } = {}) {}
+  constructor(private readonly database: DatabaseDependency, private readonly options: { now?: () => number } = {}) {}
 
   #tx<T>(run: (client: Client) => Promise<T>): Promise<T> {
     if (!this.database.transaction) throw new DomainError(503, 'PROVIDER_UNAVAILABLE', 'Data service is unavailable.');
@@ -56,6 +55,14 @@ export class OrganizationService {
     return role;
   }
 
+  /** One person owns at most MAX_OWNED_ORGANIZATIONS. Creation, transfer and promotion all pass here; the profile lock serializes them per person. */
+  async #assertCanOwnMore(client: Client, person: string, exceptOrgId: string | undefined): Promise<void> {
+    await client.query('SELECT 1 FROM user_profiles WHERE owner_id = $1 FOR UPDATE', [person]);
+    const owned = await client.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM organization_members WHERE user_id = $1 AND role = 'owner' AND ($2::uuid IS NULL OR org_id <> $2)", [person, exceptOrgId ?? null]);
+    if ((owned.rows[0]?.n ?? 0) >= MAX_OWNED_ORGANIZATIONS) throw new DomainError(422, 'VALIDATION_ERROR', `You can own at most ${MAX_OWNED_ORGANIZATIONS} organizations.`);
+  }
+
   async #view(client: Client, orgId: string, role: Role): Promise<OrganizationView> {
     const { rows } = await client.query(
       `SELECT o.id, o.name, o.seat_limit, o.created_at, (SELECT count(*)::int FROM organization_members m WHERE m.org_id = o.id) AS seats_used FROM organizations o WHERE o.id = $1`, [orgId]);
@@ -65,14 +72,9 @@ export class OrganizationService {
   }
 
   async create(user: string, name: string): Promise<OrganizationView> {
-    if (this.options.requirePaidToCreate && !(this.options.gate && await this.options.gate.allows(user.toLowerCase(), 'ai'))) {
-      throw new DomainError(429, 'QUOTA_EXHAUSTED', 'Organizations are part of paid plans.');
-    }
     return this.#tx(async (client) => {
       await client.query(ENSURE_PROFILE, [user]);
-      await client.query('SELECT 1 FROM user_profiles WHERE owner_id = $1 FOR UPDATE', [user]); // one creation at a time per person, so the cap below holds
-      const owned = await client.query<{ n: number }>("SELECT count(*)::int AS n FROM organization_members WHERE user_id = $1 AND role = 'owner'", [user]);
-      if ((owned.rows[0]?.n ?? 0) >= MAX_OWNED_ORGANIZATIONS) throw new DomainError(422, 'VALIDATION_ERROR', `You can own at most ${MAX_OWNED_ORGANIZATIONS} organizations.`);
+      await this.#assertCanOwnMore(client, user, undefined);
       const { rows } = await client.query<{ id: string }>('INSERT INTO organizations(name) VALUES ($1) RETURNING id', [name]);
       const id = rows[0]!.id;
       await client.query("INSERT INTO organization_members(org_id, user_id, role) VALUES ($1, $2, 'owner')", [id, user]);
@@ -111,6 +113,7 @@ export class OrganizationService {
       // Changing your own role is for owners only (stepping down), and the database still refuses it for the last owner.
       if (target === user && actor !== 'owner') throw forbidden();
       if (!mayChangeRole(actor, row.role, next)) throw forbidden();
+      if (next === 'owner' && row.role !== 'owner') await this.#assertCanOwnMore(client, target, orgId);
       try { await client.query('UPDATE organization_members SET role = $3 WHERE org_id = $1 AND user_id = $2', [orgId, target, next]); }
       catch (error) { mapDatabaseError(error); }
       return { user_id: target, role: next, joined_at: iso(row.joined_at) };
@@ -189,6 +192,7 @@ export class OrganizationService {
       if (target === user) throw new DomainError(422, 'VALIDATION_ERROR', 'Choose another member.');
       const found = await client.query('SELECT 1 FROM organization_members WHERE org_id = $1 AND user_id = $2 FOR UPDATE', [orgId, target]);
       if (!found.rowCount) throw missing();
+      await this.#assertCanOwnMore(client, target, orgId);
       try {
         await client.query("UPDATE organization_members SET role = 'owner' WHERE org_id = $1 AND user_id = $2", [orgId, target]);
         await client.query("UPDATE organization_members SET role = 'admin' WHERE org_id = $1 AND user_id = $2", [orgId, user]);
@@ -201,7 +205,11 @@ export class OrganizationService {
     return this.#tx(async (client) => {
       const role = await this.#role(client, orgId, user, 'seats.manage');
       try { await client.query('UPDATE organizations SET seat_limit = $2 WHERE id = $1', [orgId, seatLimit]); }
-      catch (error) { mapDatabaseError(error); }
+      catch (error) {
+        // The same database guard fires here when the new limit is below the people already seated; that is a bad value, not a full organization.
+        if ((error as { code?: string }).code === SEAT_LIMIT_CODE) throw new DomainError(422, 'VALIDATION_ERROR', 'The seat limit cannot be lower than the people already seated.');
+        mapDatabaseError(error);
+      }
       return this.#view(client, orgId, role);
     });
   }

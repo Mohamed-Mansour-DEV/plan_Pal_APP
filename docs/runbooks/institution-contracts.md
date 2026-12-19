@@ -1,6 +1,6 @@
 # Institution contracts and finance controls (DC-070)
 
-Builds on DC-069 (`docs/runbooks/organizations.md`). Source: `apps/api/src/modules/organizations/{contracts,contract-route}.ts`, migration `db/migrations/014_dc070_contracts.sql`, web screens `apps/web/src/features/institution/`.
+Builds on DC-069 (`docs/runbooks/organizations.md`). Source: `apps/api/src/modules/organizations/{contracts,contract-route}.ts`, migration `db/migrations/016_dc070_contracts.sql`, web screens `apps/web/src/features/institution/`.
 
 ## Who can do what
 
@@ -25,7 +25,7 @@ A claim is a note to finance. Nothing a member sends changes contract status, qu
 1. `PUT /api/v1/finance/organizations/{id}/contract` with `seat_quantity`, `starts_at`, `ends_at`, `grace_days`. Status stays `pending`.
 2. The client reports an invoice: it appears in `GET /api/v1/finance/invoice-claims`.
 3. Compare the reference with the finance ledger. `POST /api/v1/finance/invoice-claims/{claim_id}/decision` with `{"decision":"verified"|"rejected","note":"..."}`. Verified activates; it is refused if terms are missing, the contract is suspended (reinstate first) or the grace period is over (set new terms first).
-4. Renewal: set new terms (new `ends_at`), then verify the renewal invoice.
+4. Renewal: set new terms (new `starts_at` or `ends_at`), then verify the renewal invoice. New period terms put an active contract back to `pending` (and clear `activated_at`), so the new period admits no new member until the invoice is verified. Changing only the quantity or the grace days inside the same period keeps the contract active.
 5. Suspension: `POST .../contract/suspend` with a reason; `POST .../contract/reinstate` returns it to `active` (or `pending` if it was never activated).
 6. Evidence: `GET /api/v1/finance/organizations/{id}/contract-audit`.
 

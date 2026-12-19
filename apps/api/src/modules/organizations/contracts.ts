@@ -114,7 +114,14 @@ export class ContractService {
       if (!(Date.parse(terms.ends_at) > Date.parse(terms.starts_at))) throw new DomainError(422, 'VALIDATION_ERROR', 'The contract must end after it starts.');
       await client.query(
         `INSERT INTO organization_contracts(org_id, seat_quantity, starts_at, ends_at, grace_days) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (org_id) DO UPDATE SET seat_quantity = EXCLUDED.seat_quantity, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, grace_days = EXCLUDED.grace_days`,
+         ON CONFLICT (org_id) DO UPDATE SET seat_quantity = EXCLUDED.seat_quantity, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, grace_days = EXCLUDED.grace_days,
+           -- A new period (other start or end) is unpaid until finance verifies an invoice for it: an active contract goes back to
+           -- pending and the activation of the old period no longer counts (also for a later reinstatement). Changing only the
+           -- quantity or the grace days inside the same period keeps the contract as it is.
+           status = CASE WHEN (organization_contracts.starts_at, organization_contracts.ends_at) IS DISTINCT FROM (EXCLUDED.starts_at, EXCLUDED.ends_at)
+                          AND organization_contracts.status = 'active' THEN 'pending' ELSE organization_contracts.status END,
+           activated_at = CASE WHEN (organization_contracts.starts_at, organization_contracts.ends_at) IS DISTINCT FROM (EXCLUDED.starts_at, EXCLUDED.ends_at)
+                          THEN NULL ELSE organization_contracts.activated_at END`,
         [orgId, terms.seat_quantity, terms.starts_at, terms.ends_at, terms.grace_days]);
       await client.query('UPDATE organizations SET seat_limit = $2 WHERE id = $1 AND seat_limit > $2', [orgId, terms.seat_quantity]);
       await this.#audit(client, orgId, 'terms_set', operator, { ...terms });

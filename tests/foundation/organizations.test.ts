@@ -49,7 +49,7 @@ describe('administration has no path to task content', () => {
     const service = sources.find(([file]) => file === 'service.ts')![1];
     expect(service).toMatch(/hashToken\(token\)/);
     expect(service).not.toMatch(/console\.|log\./);
-    expect(readFileSync('db/migrations/013_dc069_organizations.sql', 'utf8')).not.toMatch(/\btoken\s+text/i);
+    expect(readFileSync('db/migrations/015_dc069_organizations.sql', 'utf8')).not.toMatch(/\btoken\s+text/i);
   });
   it('scopes every membership, invitation and role query by organization id', () => {
     const service = sources.find(([file]) => file === 'service.ts')![1];
