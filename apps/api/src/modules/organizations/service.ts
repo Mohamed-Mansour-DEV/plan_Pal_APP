@@ -60,11 +60,9 @@ export class OrganizationService {
   }
 
   async #view(client: Client, orgId: string, role: Role): Promise<OrganizationView> {
-    const { rows } = await client.query(
-      `SELECT o.id, o.name, o.seat_limit, o.created_at, (SELECT count(*)::int FROM organization_members m WHERE m.org_id = o.id) AS seats_used FROM organizations o WHERE o.id = $1`, [orgId]);
+    const { rows } = await client.query(`SELECT ${VIEW_COLUMNS} FROM organizations o WHERE o.id = $1`, [orgId]);
     if (!rows[0]) throw missing();
-    const row = rows[0];
-    return { id: row.id, name: row.name, role, seat_limit: row.seat_limit, seats_used: row.seats_used, created_at: iso(row.created_at) };
+    return toView(rows[0], role);
   }
 
   async create(user: string, name: string): Promise<OrganizationView> {
@@ -80,11 +78,9 @@ export class OrganizationService {
 
   list(user: string): Promise<{ items: OrganizationView[] }> {
     return this.#tx(async (client) => {
-      const { rows } = await client.query<{ org_id: string; role: Role }>(
-        'SELECT m.org_id, m.role FROM organization_members m JOIN organizations o ON o.id = m.org_id WHERE m.user_id = $1 ORDER BY o.created_at, o.id LIMIT 100', [user]);
-      const items: OrganizationView[] = [];
-      for (const row of rows) items.push(await this.#view(client, row.org_id, row.role));
-      return { items };
+      const { rows } = await client.query(
+        `SELECT ${VIEW_COLUMNS}, m.role FROM organization_members m JOIN organizations o ON o.id = m.org_id WHERE m.user_id = $1 ORDER BY o.created_at, o.id LIMIT 100`, [user]);
+      return { items: rows.map((row) => toView(row, row.role as Role)) };
     });
   }
 
@@ -116,7 +112,13 @@ export class OrganizationService {
     });
   }
 
-  /** Removing yourself is leaving. Both are refused for the last owner. */
+  /**
+   * Removing yourself is leaving. Both are refused for the last owner, with one exception: an owner who is the only person
+   * left may leave, and the organization is deleted with them (otherwise it could never be closed, and it would count
+   * against their ownership cap for good). Pending invitations are locked before the organization row, in the same order
+   * accept takes them, so a join that is in flight either completes first (and the owner is no longer alone) or finds
+   * its invitation gone.
+   */
   remove(user: string, orgId: string, target: string): Promise<void> {
     return this.#tx(async (client) => {
       const actor = await this.#role(client, orgId, user, target === user ? 'leave' : 'members.remove');
@@ -124,6 +126,12 @@ export class OrganizationService {
       const row = found.rows[0];
       if (!row) throw missing();
       if (target !== user && !mayRemove(actor, row.role)) throw forbidden();
+      if (target === user && row.role === 'owner') {
+        await client.query("SELECT 1 FROM organization_invitations WHERE org_id = $1 AND state = 'pending' FOR UPDATE", [orgId]);
+        await client.query('SELECT 1 FROM organizations WHERE id = $1 FOR UPDATE', [orgId]);
+        const others = await client.query('SELECT 1 FROM organization_members WHERE org_id = $1 AND user_id <> $2 LIMIT 1', [orgId, user]);
+        if (!others.rowCount) { await client.query('DELETE FROM organizations WHERE id = $1', [orgId]); return; }
+      }
       try { await client.query('DELETE FROM organization_members WHERE org_id = $1 AND user_id = $2', [orgId, target]); }
       catch (error) { mapDatabaseError(error); }
     });
@@ -139,7 +147,7 @@ export class OrganizationService {
       const token = randomBytes(32).toString('base64url');
       const { rows } = await client.query(
         `INSERT INTO organization_invitations(org_id, token_hash, role, label, created_by, expires_at)
-         VALUES ($1, $2, $3, $4, $5, now() + make_interval(days => $6)) RETURNING id, role, label, created_at, expires_at`,
+         VALUES ($1, $2, $3, $4, $5, now() + make_interval(days => $6)) RETURNING id, role, label, created_by, created_at, expires_at`,
         [orgId, hashToken(token), role, label ?? null, user, INVITATION_DAYS]);
       return { invitation: invitationView(rows[0]), token };
     });
@@ -149,7 +157,7 @@ export class OrganizationService {
     return this.#tx(async (client) => {
       await this.#role(client, orgId, user, 'invitations.read');
       const { rows } = await client.query(
-        "SELECT id, role, label, created_at, expires_at FROM organization_invitations WHERE org_id = $1 AND state = 'pending' AND expires_at > now() ORDER BY created_at DESC, id LIMIT 200", [orgId]);
+        "SELECT id, role, label, created_by, created_at, expires_at FROM organization_invitations WHERE org_id = $1 AND state = 'pending' AND expires_at > now() ORDER BY created_at DESC, id LIMIT 200", [orgId]);
       return { items: rows.map(invitationView) };
     });
   }
@@ -176,7 +184,10 @@ export class OrganizationService {
       const invitation = claimed.rows[0];
       if (!invitation) throw badInvitation();
       try { await client.query('INSERT INTO organization_members(org_id, user_id, role) VALUES ($1, $2, $3)', [invitation.org_id, user, invitation.role]); }
-      catch (error) { mapDatabaseError(error); }
+      catch (error) {
+        if ((error as { code?: string }).code === '23503') throw badInvitation(); // the organization was deleted meanwhile
+        mapDatabaseError(error);
+      }
       return this.#view(client, invitation.org_id, invitation.role);
     });
   }
@@ -211,6 +222,12 @@ export class OrganizationService {
   }
 }
 
+const VIEW_COLUMNS = 'o.id, o.name, o.seat_limit, o.created_at, (SELECT count(*)::int FROM organization_members s WHERE s.org_id = o.id) AS seats_used';
+
+function toView(row: Record<string, unknown>, role: Role): OrganizationView {
+  return { id: row.id as string, name: row.name as string, role, seat_limit: row.seat_limit as number, seats_used: row.seats_used as number, created_at: iso(row.created_at) };
+}
+
 function invitationView(row: Record<string, unknown>) {
-  return { id: row.id as string, role: row.role as Exclude<Role, 'owner'>, label: (row.label as string | null) ?? null, created_at: iso(row.created_at), expires_at: iso(row.expires_at) };
+  return { id: row.id as string, role: row.role as Exclude<Role, 'owner'>, label: (row.label as string | null) ?? null, created_by: (row.created_by as string | null) ?? null, created_at: iso(row.created_at), expires_at: iso(row.expires_at) };
 }

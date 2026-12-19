@@ -37,11 +37,17 @@ Enforced in PostgreSQL, not in the application, so any number of API replicas ag
 
 ## Invitation lifecycle
 
-Created (pending) then accepted, revoked or expired. Acceptance is a conditional `UPDATE ... WHERE state = 'pending' AND expires_at > now()`, so of two simultaneous uses of one token exactly one wins. Unknown, expired, replayed and revoked tokens all return the same 404 (no oracle). Accept calls are throttled per account (10 a minute, 100 a day). At most 100 pending invitations per organization; expired rows are ignored by listings and can be purged with a plain `DELETE ... WHERE state <> 'pending' AND created_at < now() - interval '90 days'`.
+Created (pending) then accepted, revoked or expired. Acceptance is a conditional `UPDATE ... WHERE state = 'pending' AND expires_at > now()`, so of two simultaneous uses of one token exactly one wins. Unknown, expired, replayed and revoked tokens all return the same 404 (no oracle). Accept calls are throttled per account (10 a minute, 100 a day). At most 100 pending invitations per organization; expired rows are ignored by listings, and `npm run jobs:retention` deletes them (see below).
+
+Invitations follow their creator. A trigger on `organization_members` revokes a person's pending invitations in an organization when they leave or are removed, and, when their role changes, revokes those their new role could not have created (demoted to billing or member: all of them; an owner who becomes admin, including by transfer: the admin invitations). Promotion revokes nothing. A removed or demoted person therefore cannot rejoin, or bring in an admin, with a token they kept. The invitation list shows `created_by` (null once that person's account is erased).
 
 ## Last owner
 
-A trigger refuses removing or demoting the last owner (409 `LAST_OWNER_REQUIRED`), serialized by the organization row lock, so two owners leaving at once leave one. Account erasure is the exception the trigger cannot refuse: when the last owner's profile is erased, the longest-standing admin (else billing, else member) becomes owner; if nobody remains the organization row is deleted.
+A trigger refuses removing or demoting the last owner (409 `LAST_OWNER_REQUIRED`), serialized by the organization row lock, so two owners leaving at once leave one.
+
+One exception in the API: an owner who is the only person left may leave, and the organization (with its invitations) is deleted. This is the only way to close an organization, and it frees a place under the ownership cap. The service locks the pending invitations and then the organization row, in the order acceptance takes them, so a join that is in flight either completes first (the owner is no longer alone and gets 409) or finds its invitation gone (404).
+
+Account erasure is the exception the trigger cannot refuse: when the last owner's profile is erased, the longest-standing admin (else billing, else member) becomes owner; people who already own 5 organizations are passed over while anyone else remains, and are promoted only when nobody else is left, so the organization never ends up without an owner. If nobody remains the organization row is deleted.
 
 ## Operating it
 
@@ -52,13 +58,13 @@ A trigger refuses removing or demoting the last owner (409 `LAST_OWNER_REQUIRED`
 
 ## Ownership cap, retention and shards
 
-* A person owns at most 5 organizations. The cap applies to creating, to receiving a transfer and to being promoted to owner (422 `VALIDATION_ERROR`); a per-person lock on the profile row serializes the three.
+* A person owns at most 5 organizations. The cap applies to creating, to receiving a transfer and to being promoted to owner (422 `VALIDATION_ERROR`); a per-person lock on the profile row serializes the three. Erasure succession may exceed it only when the sole remaining heir is at the cap (above). The cap is written twice, as `MAX_OWNED_ORGANIZATIONS` in the service and as `>= 5` in the succession trigger; `tests/foundation/organizations.test.ts` fails if they differ.
 * `npm run jobs:retention` also deletes invitations (pending, accepted or revoked) once they are 24 hours past expiry, in bounded batches like the other transient rows.
-* `organizations`, `organization_members` and `organization_invitations` have no `owner_id`. They are control-plane tables in one global database and are listed in `EXCLUDED_TABLES` (`apps/api/src/data/owner-migration.ts`), so a DC-046 owner move does not carry them. Purging a moved owner's `user_profiles` row on a source shard would cascade into `organization_members` and fire the succession trigger, which is safe only because every shard shares this one global database; revisit this if organizations ever move to shards.
+* `organizations`, `organization_members` and `organization_invitations` have no `owner_id` and are listed in `EXCLUDED_TABLES` (`apps/api/src/data/owner-migration.ts`), so a DC-046 owner move does not carry them.
+* Memberships reference the person's `user_profiles` row with ON DELETE CASCADE, and purging a moved owner deletes that row on the source. Left alone, the purge would delete the person's memberships and fire succession (handing their organizations to someone else or deleting them). So `moveOwner` refuses a person who belongs to any organization before anything is copied, and `purgeMovedOwner` refuses one too (for someone who joined after the move), checking under a lock on the profile row so a join in flight cannot slip past. Both throw `OwnerMoveError` and change nothing. To move such a person, they leave their organizations first; real multi-shard placement of organizations is future work.
 
 ## Not in this ticket
 
 Paid activation of organizations and the contract quantity (paid seats) belong to DC-070. This ticket has no paid-create switch: the service takes no entitlement gate, and creating an organization is not tied to a plan.
 
-
-Rename or delete an organization, email delivery of invitations, a client UI, org-wide paid access (an organization seat does not grant any member a paid capability; entitlements stay per account from DC-056), and multi-shard placement of organization rows (the DC-046 owner move covers `owner_id` tables only).
+Also not included: renaming an organization, deleting one that still has other members, email delivery of invitations, a client UI, org-wide paid access (an organization seat does not grant any member a paid capability; entitlements stay per account from DC-056), and multi-shard placement of organization rows (the DC-046 owner move refuses organization members instead).

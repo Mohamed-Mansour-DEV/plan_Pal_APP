@@ -24,7 +24,7 @@ export const job = { id: ids.job, owner_id: ids.owner, version: 1, kind: 'classi
 const orgId = '12000000-0000-4000-8000-000000000001';
 const org = { id: orgId, name: 'Study group', role: 'owner', seat_limit: 5, seats_used: 1, created_at: t };
 const orgMember = { user_id: ids.owner, role: 'owner', joined_at: t };
-const orgInvitation = { id: '13000000-0000-4000-8000-000000000001', role: 'member', label: 'Fixture invite', created_at: t, expires_at: '2026-12-09T08:00:00Z' };
+const orgInvitation = { id: '13000000-0000-4000-8000-000000000001', role: 'member', label: 'Fixture invite', created_by: ids.owner, created_at: t, expires_at: '2026-12-09T08:00:00Z' };
 export const responseExamples = {
   UserProfile: profile, Task: task, TaskPage: { items: [task], nextCursor: null },
   TaskDetail: { task, classification, block: null }, Classification: classified,

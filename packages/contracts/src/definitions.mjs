@@ -115,7 +115,7 @@ export const schemas = {
   OrganizationMemberPage: object({ items: array(ref('OrganizationMember'), 100) }),
   OrganizationMemberPatch: object({ role: ref('OrganizationRole') }),
   OrganizationInvitationCreate: object({ role: values('admin', 'billing', 'member'), label: str(80, 1) }, ['role']),
-  OrganizationInvitation: object({ id: uuid, role: values('admin', 'billing', 'member'), label: nullable(str(80, 1)), created_at: utc, expires_at: utc }),
+  OrganizationInvitation: object({ id: uuid, role: values('admin', 'billing', 'member'), label: nullable(str(80, 1)), created_by: nullable(uuid), created_at: utc, expires_at: utc }),
   OrganizationInvitationCreated: object({ invitation: ref('OrganizationInvitation'), token: str(200, 20) }),
   OrganizationInvitationPage: object({ items: array(ref('OrganizationInvitation'), 200) }),
   OrganizationInvitationAccept: object({ token: str(200, 20) }),
