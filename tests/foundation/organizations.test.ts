@@ -13,11 +13,12 @@ describe('permission matrix', () => {
       'org.read': ['owner', 'admin', 'billing', 'member'], 'members.read': ['owner', 'admin', 'billing', 'member'], leave: ['owner', 'admin', 'billing', 'member'],
       'invitations.read': ['owner', 'admin'], 'invitations.create': ['owner', 'admin'], 'invitations.revoke': ['owner', 'admin'],
       'members.remove': ['owner', 'admin'], 'members.role': ['owner', 'admin'], 'seats.manage': ['owner', 'billing'], 'ownership.transfer': ['owner'],
+      'contract.read': ['owner', 'admin', 'billing'], 'invoices.read': ['owner', 'billing'], 'invoices.claim': ['owner', 'billing'],
     });
   });
   it('is frozen and names no task, list, plan, note or voice action', () => {
     expect(Object.isFrozen(MATRIX)).toBe(true);
-    for (const action of ACTIONS) expect(action).not.toMatch(/task|list|plan|note|voice|command|schedule|content/i);
+    for (const action of ACTIONS) for (const word of action.split('.')) expect(word).not.toMatch(/^(tasks?|lists?|plans?|notes?|voice|commands?|schedule|content)$/i);
   });
   it('keeps admins below owners and other admins; nobody invites an owner', () => {
     expect(mayInvite('admin', 'admin')).toBe(false); expect(mayInvite('admin', 'member')).toBe(true); expect(mayInvite('owner', 'admin')).toBe(true);

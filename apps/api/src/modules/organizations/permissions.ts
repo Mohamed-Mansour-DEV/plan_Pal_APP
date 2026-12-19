@@ -13,6 +13,7 @@ export const ACTIONS = [
   'invitations.read', 'invitations.create', 'invitations.revoke',
   'members.remove', 'members.role',
   'seats.manage', 'ownership.transfer',
+  'contract.read', 'invoices.read', 'invoices.claim',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -28,6 +29,10 @@ export const MATRIX: Readonly<Record<Action, readonly Role[]>> = Object.freeze({
   'members.role': ['owner', 'admin'],
   'seats.manage': ['owner', 'billing'],
   'ownership.transfer': ['owner'],
+  // DC-070: the contract is visible to those who run the organization and its billing. A claim says an invoice was paid; it never activates anything.
+  'contract.read': ['owner', 'admin', 'billing'],
+  'invoices.read': ['owner', 'billing'],
+  'invoices.claim': ['owner', 'billing'],
 });
 
 export const may = (role: Role, action: Action) => MATRIX[action].includes(role);

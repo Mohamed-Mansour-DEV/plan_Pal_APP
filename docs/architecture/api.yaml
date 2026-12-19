@@ -2611,6 +2611,533 @@ paths:
         idempotent: false
         requiresOwnedResources: true
         domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /organizations/{id}/contract:
+    get:
+      operationId: getOrganizationContract
+      tags:
+        - organizations
+      summary: get Organization Contract
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+          example: 20000000-0000-4000-8000-000000000001
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationContract'
+              example:
+                organization_id: 12000000-0000-4000-8000-000000000001
+                state: active
+                seat_quantity: 25
+                seat_limit: 25
+                seats_used: 3
+                starts_at: '2026-11-02T08:00:00Z'
+                ends_at: '2027-12-01T08:00:00Z'
+                grace_ends_at: '2027-12-15T08:00:00Z'
+                days_to_end: 346
+                days_to_grace_end: 360
+                activated_at: '2026-11-02T08:00:00Z'
+                admits_new_members: true
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: null
+        input: none
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /organizations/{id}/invoice-claims:
+    get:
+      operationId: listInvoiceClaims
+      tags:
+        - organizations
+      summary: list Invoice Claims
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+          example: 20000000-0000-4000-8000-000000000001
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceClaimPage'
+              example:
+                items:
+                  - id: 14000000-0000-4000-8000-000000000001
+                    reference: FIXTURE-INV-0001
+                    note: null
+                    state: claimed
+                    claimed_at: '2026-11-02T08:00:00Z'
+                    decided_at: null
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: null
+        input: none
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+    post:
+      operationId: createInvoiceClaim
+      tags:
+        - organizations
+      summary: create Invoice Claim
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+          example: 20000000-0000-4000-8000-000000000001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceClaimCreate'
+            example:
+              reference: FIXTURE-INV-0001
+              note: Paid by bank transfer
+      responses:
+        '201':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceClaim'
+              example:
+                id: 14000000-0000-4000-8000-000000000001
+                reference: FIXTURE-INV-0001
+                note: null
+                state: claimed
+                claimed_at: '2026-11-02T08:00:00Z'
+                decided_at: null
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: InvoiceClaimCreate
+        input: json
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /finance/invoice-claims:
+    get:
+      operationId: listFinanceInvoiceClaims
+      tags:
+        - finance
+      summary: list Finance Invoice Claims
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceInvoiceClaimPage'
+              example:
+                items:
+                  - id: 14000000-0000-4000-8000-000000000001
+                    organization_id: 12000000-0000-4000-8000-000000000001
+                    reference: FIXTURE-INV-0001
+                    note: null
+                    claimed_at: '2026-11-02T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: null
+        input: none
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /finance/organizations/{id}/contract:
+    put:
+      operationId: setContractTerms
+      tags:
+        - finance
+      summary: set Contract Terms
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+          example: 20000000-0000-4000-8000-000000000001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractTerms'
+            example:
+              seat_quantity: 25
+              starts_at: '2026-11-02T08:00:00Z'
+              ends_at: '2027-12-01T08:00:00Z'
+              grace_days: 14
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationContract'
+              example:
+                organization_id: 12000000-0000-4000-8000-000000000001
+                state: active
+                seat_quantity: 25
+                seat_limit: 25
+                seats_used: 3
+                starts_at: '2026-11-02T08:00:00Z'
+                ends_at: '2027-12-01T08:00:00Z'
+                grace_ends_at: '2027-12-15T08:00:00Z'
+                days_to_end: 346
+                days_to_grace_end: 360
+                activated_at: '2026-11-02T08:00:00Z'
+                admits_new_members: true
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: ContractTerms
+        input: json
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /finance/invoice-claims/{claim_id}/decision:
+    post:
+      operationId: decideInvoiceClaim
+      tags:
+        - finance
+      summary: decide Invoice Claim
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: claim_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+          example: 20000000-0000-4000-8000-000000000001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractDecision'
+            example:
+              decision: verified
+              note: Matched to the finance ledger
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationContract'
+              example:
+                organization_id: 12000000-0000-4000-8000-000000000001
+                state: active
+                seat_quantity: 25
+                seat_limit: 25
+                seats_used: 3
+                starts_at: '2026-11-02T08:00:00Z'
+                ends_at: '2027-12-01T08:00:00Z'
+                grace_ends_at: '2027-12-15T08:00:00Z'
+                days_to_end: 346
+                days_to_grace_end: 360
+                activated_at: '2026-11-02T08:00:00Z'
+                admits_new_members: true
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: ContractDecision
+        input: json
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /finance/organizations/{id}/contract/suspend:
+    post:
+      operationId: suspendContract
+      tags:
+        - finance
+      summary: suspend Contract
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+          example: 20000000-0000-4000-8000-000000000001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractSuspend'
+            example:
+              reason: Invoice disputed
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationContract'
+              example:
+                organization_id: 12000000-0000-4000-8000-000000000001
+                state: active
+                seat_quantity: 25
+                seat_limit: 25
+                seats_used: 3
+                starts_at: '2026-11-02T08:00:00Z'
+                ends_at: '2027-12-01T08:00:00Z'
+                grace_ends_at: '2027-12-15T08:00:00Z'
+                days_to_end: 346
+                days_to_grace_end: 360
+                activated_at: '2026-11-02T08:00:00Z'
+                admits_new_members: true
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: ContractSuspend
+        input: json
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /finance/organizations/{id}/contract/reinstate:
+    post:
+      operationId: reinstateContract
+      tags:
+        - finance
+      summary: reinstate Contract
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+          example: 20000000-0000-4000-8000-000000000001
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationContract'
+              example:
+                organization_id: 12000000-0000-4000-8000-000000000001
+                state: active
+                seat_quantity: 25
+                seat_limit: 25
+                seats_used: 3
+                starts_at: '2026-11-02T08:00:00Z'
+                ends_at: '2027-12-01T08:00:00Z'
+                grace_ends_at: '2027-12-15T08:00:00Z'
+                days_to_end: 346
+                days_to_grace_end: 360
+                activated_at: '2026-11-02T08:00:00Z'
+                admits_new_members: true
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: null
+        input: none
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /finance/organizations/{id}/contract-audit:
+    get:
+      operationId: listContractAudit
+      tags:
+        - finance
+      summary: list Contract Audit
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/UUID'
+          example: 20000000-0000-4000-8000-000000000001
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractAuditPage'
+              example:
+                items:
+                  - id: 1
+                    action: activated
+                    summary: Contract activated after invoice FIXTURE-INV-0001 was verified
+                    at: '2026-11-02T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: null
+        input: none
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
   /entitlements:
     get:
       operationId: getEntitlements
@@ -4845,6 +5372,8 @@ components:
                 - SEAT_LIMIT_REACHED
                 - LAST_OWNER_REQUIRED
                 - ALREADY_MEMBER
+                - CONTRACT_INACTIVE
+                - CONTRACT_CONFLICT
             message:
               type: string
               minLength: 1
@@ -5246,6 +5775,277 @@ components:
       required:
         - seat_limit
       additionalProperties: false
+    ContractState:
+      enum:
+        - none
+        - pending
+        - active
+        - grace
+        - expired
+        - suspended
+    OrganizationContract:
+      type: object
+      properties:
+        organization_id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/ContractState'
+        seat_quantity:
+          anyOf:
+            - type: integer
+              minimum: 1
+              maximum: 100
+            - type: 'null'
+        seat_limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        seats_used:
+          type: integer
+          minimum: 0
+          maximum: 100
+        starts_at:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+            - type: 'null'
+        ends_at:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+            - type: 'null'
+        grace_ends_at:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+            - type: 'null'
+        days_to_end:
+          anyOf:
+            - type: integer
+              minimum: -100000
+              maximum: 100000
+            - type: 'null'
+        days_to_grace_end:
+          anyOf:
+            - type: integer
+              minimum: -100000
+              maximum: 100000
+            - type: 'null'
+        activated_at:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+            - type: 'null'
+        admits_new_members:
+          type: boolean
+      required:
+        - organization_id
+        - state
+        - seat_quantity
+        - seat_limit
+        - seats_used
+        - starts_at
+        - ends_at
+        - grace_ends_at
+        - days_to_end
+        - days_to_grace_end
+        - activated_at
+        - admits_new_members
+      additionalProperties: false
+    InvoiceReference:
+      type: string
+      pattern: ^[A-Za-z0-9._/-]{1,64}$
+    InvoiceClaimCreate:
+      type: object
+      properties:
+        reference:
+          $ref: '#/components/schemas/InvoiceReference'
+        note:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+        - reference
+      additionalProperties: false
+    InvoiceClaim:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          $ref: '#/components/schemas/InvoiceReference'
+        note:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 200
+            - type: 'null'
+        state:
+          enum:
+            - claimed
+            - verified
+            - rejected
+        claimed_at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+        decided_at:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+            - type: 'null'
+      required:
+        - id
+        - reference
+        - note
+        - state
+        - claimed_at
+        - decided_at
+      additionalProperties: false
+    InvoiceClaimPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceClaim'
+          maxItems: 100
+      required:
+        - items
+      additionalProperties: false
+    FinanceInvoiceClaim:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        reference:
+          $ref: '#/components/schemas/InvoiceReference'
+        note:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 200
+            - type: 'null'
+        claimed_at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+      required:
+        - id
+        - organization_id
+        - reference
+        - note
+        - claimed_at
+      additionalProperties: false
+    FinanceInvoiceClaimPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FinanceInvoiceClaim'
+          maxItems: 100
+      required:
+        - items
+      additionalProperties: false
+    ContractTerms:
+      type: object
+      properties:
+        seat_quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+        starts_at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+        ends_at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+        grace_days:
+          type: integer
+          minimum: 0
+          maximum: 90
+      required:
+        - seat_quantity
+        - starts_at
+        - ends_at
+        - grace_days
+      additionalProperties: false
+    ContractDecision:
+      type: object
+      properties:
+        decision:
+          enum:
+            - verified
+            - rejected
+        note:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+        - decision
+      additionalProperties: false
+    ContractSuspend:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+        - reason
+      additionalProperties: false
+    ContractAuditEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        action:
+          enum:
+            - terms_set
+            - claim_decided
+            - activated
+            - suspended
+            - reinstated
+        summary:
+          type: string
+          minLength: 0
+          maxLength: 300
+        at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+      required:
+        - id
+        - action
+        - summary
+        - at
+      additionalProperties: false
+    ContractAuditPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractAuditEntry'
+          maxItems: 200
+      required:
+        - items
+      additionalProperties: false
     JobReference:
       type: object
       properties:
@@ -5588,6 +6388,8 @@ components:
                           - SEAT_LIMIT_REACHED
                           - LAST_OWNER_REQUIRED
                           - ALREADY_MEMBER
+                          - CONTRACT_INACTIVE
+                          - CONTRACT_CONFLICT
     Error422:
       description: Invalid application input; normalize framework schema errors into the same envelope.
       content:
