@@ -54,6 +54,10 @@ export const OWNER_TABLES: readonly TableSpec[] = [
   { table: 'usage_wallets', keys: ['id'] }, // DC-058: bought units (uuid ids, so ledger references survive a move)
   { table: 'plan_usage_ledger', keys: ['operation_id'] }, // DC-058: after usage_wallets (it references them)
   { table: 'template_imports', keys: ['id'] }, // DC-072: after task_lists (it references them); task ids are uuids, so they survive a move
+  { table: 'budget_period_owner', keys: ['owner_id', 'kind', 'payer', 'period_start'] }, // DC-065: the owner's money, token and operation counters (month rows per payer)
+  { table: 'budget_rate_owner', keys: [] }, // DC-065: the owner's request windows
+  { table: 'budget_reservation', keys: ['operation_id'] }, // DC-065: one row per paid request (uuid ids survive a move)
+  { table: 'budget_spend', keys: [], volatile: ['id'] }, // DC-065: after budget_reservation (it references it); ids are shard-local
 ];
 
 /** Tables with an owner_id that are intentionally NOT moved with the owner, and why. */
@@ -66,6 +70,9 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   referral_redemptions: 'Reward ledger (DC-060): a reservation is tied to the credit ledger of DC-059 and to a store offer, so it stays with that ledger; owner moves do not carry it.',
   referral_redemption_events: 'Reward ledger (DC-060): the append-only log of the reservations above; owner moves do not carry it.',
   account_deletion_receipts: 'Control-plane record; owner_id is nullable by design (SET NULL on erasure) and receipts must stay in one global place.',
+  organization_contracts: 'Control-plane table (DC-070): one contract per organization, kept with the organization in the one global database; it has no owner_id.',
+  organization_invoice_claims: 'Control-plane table (DC-070): invoice claims belong to the organization, not to the person who sent them; it has no owner_id.',
+  organization_contract_audit: 'Control-plane table (DC-070): append-only finance audit, kept with the organization in the one global database; it has no owner_id.',
   organizations: 'Control-plane table (DC-069): memberships and invitations link several people, so they are not carried by an owner move (no owner_id); a person who belongs to an organization is refused by moveOwner and purgeMovedOwner.',
   organization_members: 'Control-plane table (DC-069): memberships and invitations link several people, so they are not carried by an owner move (no owner_id); a person who belongs to an organization is refused by moveOwner and purgeMovedOwner.',
   organization_invitations: 'Control-plane table (DC-069): memberships and invitations link several people, so they are not carried by an owner move (no owner_id); a person who belongs to an organization is refused by moveOwner and purgeMovedOwner.',

@@ -109,7 +109,7 @@ export function registerCommands(app: FastifyInstance, database: DatabaseDepende
         }, 'commands');
         // Settled exactly once: the provider's own counts on an answer, the reserved estimate when the call throws.
         let actual: Parameters<UsageGovernor['settle']>[1] = null;
-        let delivered = false; // DC-058: units are released (customer credit) unless the provider produced output
+        let delivered: boolean | 'unknown' = false; // DC-058: units are released (customer credit) unless the provider produced output; DC-065: a timeout keeps the money reserved
         try {
           const result = await options.provider.interpret({
             model: options.model,
@@ -119,7 +119,7 @@ export function registerCommands(app: FastifyInstance, database: DatabaseDepende
             timeoutMs,
           });
           actual = 'usage' in result ? result.usage : null;
-          delivered = result.kind === 'output';
+          delivered = result.kind === 'output' ? true : result.kind === 'timeout' ? 'unknown' : false;
           return result;
         } finally {
           if (ticket) await options.usage?.settle(ticket, actual, delivered);

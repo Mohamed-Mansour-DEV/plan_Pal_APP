@@ -8,6 +8,8 @@ export const MAX_PENDING_INVITATIONS = 100;
 export const MAX_OWNED_ORGANIZATIONS = 5;
 const SEAT_LIMIT_CODE = 'P0691';
 const LAST_OWNER_CODE = 'P0692';
+const CONTRACT_INACTIVE_CODE = 'P0693';
+const CONTRACT_CEILING_CODE = 'P0694';
 
 export type OrganizationView = Readonly<{ id: string; name: string; role: Role; seat_limit: number; seats_used: number; created_at: string }>;
 
@@ -21,10 +23,12 @@ const hashToken = (token: string) => createHash('sha256').update(token).digest('
 const iso = (value: unknown) => new Date(value as string).toISOString();
 
 /** Maps the database guards (seat limit, last owner, duplicate member) to domain errors. */
-function mapDatabaseError(error: unknown): never {
+export function mapDatabaseError(error: unknown): never {
   const code = (error as { code?: string }).code;
   if (code === SEAT_LIMIT_CODE) throw noSeat();
   if (code === LAST_OWNER_CODE) throw lastOwner();
+  if (code === CONTRACT_INACTIVE_CODE) throw new DomainError(409, 'CONTRACT_INACTIVE', 'The institution contract does not admit new members right now.');
+  if (code === CONTRACT_CEILING_CODE) throw new DomainError(409, 'SEAT_LIMIT_REACHED', 'The seat limit cannot exceed the contracted quantity.');
   if (code === '23505') throw already();
   throw error;
 }

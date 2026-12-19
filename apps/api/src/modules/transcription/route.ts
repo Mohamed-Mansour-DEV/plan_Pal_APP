@@ -111,7 +111,7 @@ export function registerTranscription(app: FastifyInstance, options: Transcripti
               { timeoutMs: options.timeoutMs ?? PROVIDER_TIMEOUT_MS, maxAttempts: LIMITS.transcriptionMaxAttempts });
           } finally {
             // Settled once, also when the provider call throws. DC-058: a failed call gives the voice seconds back.
-            const delivered = outcome !== undefined && outcome.kind !== 'timeout' && outcome.kind !== 'error';
+            const delivered: boolean | 'unknown' = outcome?.kind === 'timeout' ? 'unknown' : outcome !== undefined && outcome.kind !== 'error';
             if (ticket) await options.usage?.settle(ticket, null, delivered);
           }
           if (outcome.kind === 'timeout') throw unavailable('Transcription took too long. Nothing was saved. Try again or type the task.');
