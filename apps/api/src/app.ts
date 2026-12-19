@@ -19,6 +19,8 @@ import { AccountErasure, type AccountErasureDependencies } from './modules/accou
 import { registerAccount, type AccountRouteLimits } from './modules/account/routes.js';
 import { EntitlementService } from './modules/entitlements/service.js';
 import { registerEntitlements } from './modules/entitlements/route.js';
+import { OrganizationService } from './modules/organizations/service.js';
+import { registerOrganizations } from './modules/organizations/route.js';
 import { registerReferrals, type ReferralOptions } from './modules/referral/route.js';
 
 declare module 'fastify' { interface FastifyInstance { accountIdle(): Promise<void> } }
@@ -37,7 +39,7 @@ function isClientBodyError(error: unknown, code: unknown) {
   return String(code).startsWith('FST_ERR_CTP_') && status >= 400 && status < 500;
 }
 
-export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[]; clientPolicy?: ClientPolicy; entitlements?: EntitlementService; referrals?: ReferralOptions } = {}) {
+export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[]; clientPolicy?: ClientPolicy; entitlements?: EntitlementService; referrals?: ReferralOptions; organizations?: OrganizationService } = {}) {
   const database = dependencies.database ?? unavailableDatabase;
   // DC-041: AI-sharing consent read from the database before every provider transmission.
   const consent = dependencies.consent ?? databaseConsentGate(database);
@@ -67,6 +69,8 @@ export function createApp(dependencies: { database?: DatabaseDependency; identit
   registerConsents(app, database);
   // DC-056: verified subscription entitlements. Without store adapters the account reads as Free and a proof is refused with 503.
   registerEntitlements(app, dependencies.entitlements ?? new EntitlementService(database));
+  // DC-069: organizations, members, invitations and seats. Administration only; no route reads task data.
+  registerOrganizations(app, dependencies.organizations ?? new OrganizationService(database));
   // DC-061: referral screen API. Absent (REFERRALS_ENABLED not true): the routes do not exist (404).
   if (dependencies.referrals) registerReferrals(app, dependencies.referrals);
   registerTranscription(app, dependencies.transcription, consent);

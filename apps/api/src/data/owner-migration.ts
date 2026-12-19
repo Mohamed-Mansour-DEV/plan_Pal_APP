@@ -65,6 +65,9 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   referral_redemptions: 'Reward ledger (DC-060): a reservation is tied to the credit ledger of DC-059 and to a store offer, so it stays with that ledger; owner moves do not carry it.',
   referral_redemption_events: 'Reward ledger (DC-060): the append-only log of the reservations above; owner moves do not carry it.',
   account_deletion_receipts: 'Control-plane record; owner_id is nullable by design (SET NULL on erasure) and receipts must stay in one global place.',
+  organizations: 'Control-plane table (DC-069): memberships and invitations link several people, so they are not carried by an owner move (no owner_id); a person who belongs to an organization is refused by moveOwner and purgeMovedOwner.',
+  organization_members: 'Control-plane table (DC-069): memberships and invitations link several people, so they are not carried by an owner move (no owner_id); a person who belongs to an organization is refused by moveOwner and purgeMovedOwner.',
+  organization_invitations: 'Control-plane table (DC-069): memberships and invitations link several people, so they are not carried by an owner move (no owner_id); a person who belongs to an organization is refused by moveOwner and purgeMovedOwner.',
 };
 
 export class OwnerMoveError extends Error {
@@ -97,6 +100,17 @@ export type MoveReport = {
   ownerId: string; from: ShardId; to: ShardId; tables: TableReport[]; rows: number;
   foreignOwnersUntouched: boolean; epochBefore: number; epochAfter: number;
 };
+
+/**
+ * DC-069: organization memberships reference the person's profile row in the database they live in, with ON DELETE
+ * CASCADE. Purging a moved person's source profile would delete their memberships and fire owner succession (handing
+ * their organizations to someone else, or deleting them). Until organizations have a multi-shard placement, a person
+ * who belongs to any organization is neither moved nor purged.
+ */
+async function assertNoOrganizations(db: Queryable, ownerId: string, verb: 'moved' | 'purged') {
+  const { rowCount } = await db.query('SELECT 1 FROM organization_members WHERE user_id = $1 LIMIT 1', [ownerId]);
+  if (rowCount) throw new OwnerMoveError(`Owner belongs to an organization and cannot be ${verb}: organization memberships do not move between shards yet. Nothing was changed.`);
+}
 
 async function schemaVersions(db: Queryable) {
   return (await db.query('SELECT version, checksum FROM schema_migrations ORDER BY version')).rows.map(row => `${row.version}:${row.checksum}`).join(',');
@@ -156,6 +170,7 @@ export async function moveOwner(source: pg.ClientBase, target: pg.ClientBase, op
   if (directory.shardOf(ownerId) !== options.from) throw new OwnerMoveError('Owner is not routed to the source shard.');
   if (await schemaVersions(source) !== await schemaVersions(target)) throw new OwnerMoveError('Source and target schemas differ; migrate both first.');
   if ((await target.query('SELECT 1 FROM user_profiles WHERE owner_id = $1', [ownerId])).rowCount) throw new OwnerMoveError('Target already has this owner.');
+  await assertNoOrganizations(source, ownerId, 'moved');
   const epochBefore = directory.epoch;
   const otherBefore = await foreignOwnerFingerprint(target, ownerId);
 
@@ -195,10 +210,28 @@ export async function moveOwner(source: pg.ClientBase, target: pg.ClientBase, op
   }
 }
 
-/** Removes the source copy after the flip and a soak period. Refuses unless the directory already routes elsewhere. */
-export async function purgeMovedOwner(source: Queryable, ownerId: string, from: ShardId, directory: OwnerDirectory) {
+/**
+ * Removes the source copy after the flip and a soak period. Refuses unless the directory already routes elsewhere,
+ * and refuses a person who belongs to an organization (see assertNoOrganizations). The profile row is locked first:
+ * a membership insert takes a key-share lock on it, so a join that is in flight finishes before the check and a new
+ * one waits until the purge has decided. Pass a pool or a connection that is not inside a transaction.
+ */
+export async function purgeMovedOwner(source: pg.Pool | pg.ClientBase, ownerId: string, from: ShardId, directory: OwnerDirectory) {
   if (directory.shardOf(ownerId) === from) throw new OwnerMoveError('Owner still routes to this shard; refusing to purge.');
-  // user_profiles cascades to every owner table (including the archive).
-  const { rowCount } = await source.query('DELETE FROM user_profiles WHERE owner_id = $1', [ownerId]);
-  return rowCount ?? 0;
+  const isPool = typeof (source as pg.Pool).totalCount === 'number';
+  const client = isPool ? await (source as pg.Pool).connect() : source as pg.ClientBase;
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT 1 FROM user_profiles WHERE owner_id = $1 FOR UPDATE', [ownerId]);
+    await assertNoOrganizations(client, ownerId, 'purged');
+    // user_profiles cascades to every owner table (including the archive).
+    const { rowCount } = await client.query('DELETE FROM user_profiles WHERE owner_id = $1', [ownerId]);
+    await client.query('COMMIT');
+    return rowCount ?? 0;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    if (isPool) (client as pg.PoolClient).release();
+  }
 }

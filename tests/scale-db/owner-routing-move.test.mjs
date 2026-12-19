@@ -94,6 +94,30 @@ describe('owner move rehearsal (shard a -> shard b)', () => {
     expect(await countOwnerRows(a.pool, neighbour)).toEqual(neighbourBefore);
   });
 
+  it('refuses to move or purge a person who belongs to an organization, so their organizations are not handed on or deleted', async () => {
+    const owner = a.owners.mid[0];
+    const admin = a.owners.mid[1];
+    const countsBefore = await countOwnerRows(a.pool, owner);
+    const org = (await a.pool.query("INSERT INTO organizations(name) VALUES ('Shard test') RETURNING id")).rows[0].id;
+    await a.pool.query("INSERT INTO organization_members(org_id, user_id, role) VALUES ($1, $2, 'owner'), ($1, $3, 'admin')", [org, owner, admin]);
+    const [source, target] = [await connect(a), await connect(b)];
+    try {
+      await expect(moveOwner(source, target, { ownerId: owner, from: 'a', to: 'b', directory })).rejects.toThrow(/belongs to an organization/);
+    } finally { await source.end(); await target.end(); }
+    expect(directory.shardOf(owner)).toBe('a');
+    expect(directory.isFrozen(owner)).toBe(false);
+    expect(Object.values(await countOwnerRows(b.pool, owner)).every(n => n === 0)).toBe(true);
+    // A person who joined after being moved: the purge of the source copy is refused, inside its lock.
+    const moved = new OwnerDirectory(directory.snapshot()); moved.pin(owner, 'b');
+    await expect(purgeMovedOwner(a.pool, owner, 'a', moved)).rejects.toThrow(/belongs to an organization/);
+    const client = await connect(a);
+    try { await expect(purgeMovedOwner(client, owner, 'a', moved)).rejects.toThrow(/belongs to an organization/); } finally { await client.end(); }
+    expect(await countOwnerRows(a.pool, owner)).toEqual(countsBefore);
+    const roles = (await a.pool.query('SELECT user_id, role FROM organization_members WHERE org_id = $1 ORDER BY role DESC', [org])).rows;
+    expect(roles).toEqual([{ user_id: owner, role: 'owner' }, { user_id: admin, role: 'admin' }]);
+    await a.pool.query('DELETE FROM organizations WHERE id = $1', [org]);
+  });
+
   it('leaves everything unchanged when the move fails before the flip', async () => {
     const owner = a.owners.hot[1];
     const countsBefore = await countOwnerRows(a.pool, owner);
