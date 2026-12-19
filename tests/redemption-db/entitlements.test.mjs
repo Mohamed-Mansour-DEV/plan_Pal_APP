@@ -138,6 +138,15 @@ describe('review fixes', () => {
     expect((await env.events(owner)).filter(e => e.event === 'confirmed')).toHaveLength(1);
   });
 
+  it('a reservation id that only looks like a uuid never fails the store event (the lifecycle update still applies)', async () => {
+    const owner = (await env.creditedReferrer(1)).owner;
+    const ref = await subscribed(owner);
+    for (const id of ['-'.repeat(36), '0'.repeat(36), 'zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz', '0000000000000000000000000000-0000000'.slice(0, 36)]) {
+      const note = notification('SUBSCRIPTION_RENEWED', Date.now(), { ref, redemption: { id, offer: 'offer' } });
+      expect(await entitlements.handleNotification('google', note.rawBody, note.headers)).toBe('applied');
+    }
+  });
+
   it('keeps only a uuid and the offer reference on the stored notice', async () => {
     const ref = `orig-${randomUUID().slice(0, 8)}`;
     const junk = notification('SUBSCRIPTION_PURCHASED', Date.now(), { ref, redemption: { id: 'not-a-uuid', offer: 'x' } });
