@@ -1,6 +1,6 @@
 # DC-060 handoff: store-backed referral redemption
 
-Owner C, reviewer B. Base: `main` at `2e96893`. Depends on DC-055 (offer plan, in `main`), DC-059 (credit ledger, in `main`) and DC-056 (verified store events, **PR #77, not merged**).
+Owner C, reviewer B. Base: `main` at `11b35f9`. Depends on DC-055 (offer plan), DC-059 (credit ledger) and DC-056 (verified store events, PR #77): all three are in `main`.
 
 **Honest scope: PARTIAL.** The reservation ledger, the verified-offer gate, the failure and reconciliation rules, the signer boundary, tests and the operator guide are built and tested on real PostgreSQL. **Nothing was redeemed in a store sandbox**: no offer exists in App Store Connect or Play Console, `config/store-offer-mappings.v1.json` is empty, so **both campaigns are blocked by design**. No real signature, no real store confirmation, no reconciliation lookup, no public route, no contract, no mobile screen.
 
@@ -12,7 +12,7 @@ Owner C, reviewer B. Base: `main` at `2e96893`. Depends on DC-055 (offer plan, i
 | Duplicate device redemption safe | **MET.** Same request id returns the same reservation; a second device gets the existing reservation; 12 parallel requests over two replicas give one reservation; a second store event is logged and never counted. |
 | Failure releases the grant only after reconciliation | **MET.** A failure keeps the reward held; release needs an expired offer and a store-verified read made after expiry; a late confirmation is never counted twice. The store lookup itself is **not built**. |
 | Unsupported offer blocks the campaign | **MET.** One missing tier of 22 blocks the platform and territory; the shipped file is empty, so both are blocked. |
-| Valid reward redeemed once through the supported store offer | **NOT MET end to end** (no store offer, no sandbox run, DC-056 missing). Met in the ledger: one reward, one redemption. |
+| Valid reward redeemed once through the supported store offer | **NOT MET end to end** (no store offer, no sandbox run, no real Apple or Google adapter in DC-056). Met in the ledger: one reward, one redemption. |
 | No private keys in handoff | Yes. The signer is an interface; tests use a random per-run test secret. |
 | No invoice manipulation | Yes, and a test checks the module only writes its own two tables. |
 
@@ -33,6 +33,6 @@ Owner C, reviewer B. Base: `main` at `2e96893`. Depends on DC-055 (offer plan, i
 
 ## Migration number
 
-012 is used because DC-056 uses 010 and 011 on its branch. If DC-056 does not merge first this still works (the migrator applies by file name); whichever merge happens, `scripts/contracts/test-db.mjs` lists the applied migrations in order and needs the other's file added.
+`012_dc060_referral_redemption.sql` follows DC-056's 010 and 011 (in `main`). DC-058 (PR #83) also used 012; it is renumbered to `013_dc058_plan_metering.sql` and merges after this PR, so every database applies 012 (DC-060) then 013 (DC-058).
 
 No secrets are included.
