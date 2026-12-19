@@ -41,6 +41,8 @@ export type Entitlement = Readonly<{
   access_until: string | null;
   auto_renew: boolean;
   store: Platform | null;
+  /** DC-066: how the granting subscription bills, when the server says. Informational. */
+  billing_period?: 'monthly' | 'annual' | null;
   account_binding_token: string;
   deletion_notice: string | null;
   checked_at: string;
@@ -71,6 +73,20 @@ export function screenKind(entitlement: Entitlement): ScreenKind {
   if (entitlement.state === 'pending') return 'pending';
   if (entitlement.state === 'expired' || entitlement.state === 'refunded') return 'ended';
   return 'free';
+}
+
+/**
+ * DC-066: may this device ask an ad network for an ad? Only for an account the server verified as Free, and never
+ * while the entitlement is unknown (loading, failed, signed out). Pro and Pro Plus hold `ad_free`, so both request zero ads.
+ * This mirrors the server rule (mayRequestAds in the API) and is the single check any ad placement must call.
+ */
+export const mayRequestAds = (entitlement: Entitlement | null | undefined): boolean =>
+  !!entitlement && entitlement.tier === 'free' && !entitlement.entitlements.includes('ad_free');
+
+/** "Pro", "Pro Plus", with the billing period when the server reports one: "Pro Plus (yearly)". */
+export function planLabel(entitlement: Pick<Entitlement, 'tier' | 'billing_period'>): string {
+  const name = entitlement.tier === 'pro_plus' ? TIER_NAME.pro_plus : TIER_NAME.pro;
+  return entitlement.billing_period === 'annual' ? `${name} (yearly)` : entitlement.billing_period === 'monthly' ? `${name} (monthly)` : name;
 }
 
 /** A person who already has paid access, or a purchase in progress, is never shown a buy button. */
@@ -159,7 +175,9 @@ export function parseEntitlement(value: unknown): Entitlement | null {
   return {
     tier: v['tier'], state: v['state'] as Entitlement['state'], entitlements: v['entitlements'] as Capability[],
     access_until: typeof v['access_until'] === 'string' ? v['access_until'] : null,
-    auto_renew: v['auto_renew'] === true, store: v['store'], account_binding_token: v['account_binding_token'],
+    auto_renew: v['auto_renew'] === true, store: v['store'],
+    ...(v['billing_period'] === 'monthly' || v['billing_period'] === 'annual' || v['billing_period'] === null ? { billing_period: v['billing_period'] } : {}),
+    account_binding_token: v['account_binding_token'],
     deletion_notice: typeof v['deletion_notice'] === 'string' ? v['deletion_notice'] : null,
     checked_at: typeof v['checked_at'] === 'string' ? v['checked_at'] : '',
   };

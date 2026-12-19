@@ -1,5 +1,5 @@
 import {
-  buildPlans, canBuy, deviceStore, otherStoreNotice, parseEntitlement, parseProductIds, renewalTerms, screenKind, yearlySaving,
+  buildPlans, canBuy, deviceStore, mayRequestAds, otherStoreNotice, parseEntitlement, parseProductIds, planLabel, renewalTerms, screenKind, yearlySaving,
   type Entitlement, type StoreProduct,
 } from '../model';
 
@@ -10,6 +10,47 @@ const base: Entitlement = {
 const paid = (over: Partial<Entitlement>): Entitlement => ({ ...base, tier: 'pro', entitlements: ['ai', 'voice', 'ad_free'], state: 'active', access_until: '2027-01-18T00:00:00Z', store: 'apple', ...over });
 const product = (productKey: StoreProduct['productKey'], priceText: string, priceMicros: number | null, currency: string | null = 'EUR'): StoreProduct =>
   ({ productKey, productId: `id.${productKey}`, priceText, priceMicros, currency, offerText: null });
+
+describe('DC-066: Pro Plus, annual billing and ads', () => {
+  it('both paid tiers, monthly or annual, in any paid state that keeps access, request zero ads', () => {
+    for (const tier of ['pro', 'pro_plus'] as const) {
+      for (const state of ['active', 'canceled', 'grace'] as const) {
+        expect(mayRequestAds(paid({ tier, state }))).toBe(false);
+      }
+    }
+  });
+  it('only a verified Free account may be shown ads; an unknown entitlement requests none', () => {
+    expect(mayRequestAds(base)).toBe(true);
+    expect(mayRequestAds({ ...base, state: 'expired' })).toBe(true);
+    expect(mayRequestAds({ ...base, state: 'refunded' })).toBe(true);
+    expect(mayRequestAds(null)).toBe(false);
+    expect(mayRequestAds(undefined)).toBe(false);
+    // A server that says paid but sends no ad_free capability is still not Free.
+    expect(mayRequestAds(paid({ entitlements: [] }))).toBe(false);
+  });
+  it('labels the plan with its billing period when the server reports one', () => {
+    expect(planLabel({ tier: 'pro_plus', billing_period: 'annual' })).toBe('Pro Plus (yearly)');
+    expect(planLabel({ tier: 'pro', billing_period: 'monthly' })).toBe('Pro (monthly)');
+    expect(planLabel({ tier: 'pro_plus', billing_period: null })).toBe('Pro Plus');
+    expect(planLabel({ tier: 'pro' })).toBe('Pro');
+  });
+  it('reads billing_period from the server and ignores a value outside the contract', () => {
+    const wire = { ...base, tier: 'pro_plus', entitlements: ['ai', 'voice', 'ad_free'], state: 'active', billing_period: 'annual' };
+    expect(parseEntitlement(wire)?.billing_period).toBe('annual');
+    expect(parseEntitlement({ ...wire, billing_period: 'weekly' })?.billing_period).toBeUndefined();
+    expect(parseEntitlement({ ...wire, billing_period: undefined })?.billing_period).toBeUndefined();
+    expect(parseEntitlement({ ...wire, billing_period: null })?.billing_period).toBeNull();
+  });
+  it('builds both tiers with both periods from store products and never from reference prices', () => {
+    const plans = buildPlans([
+      product('pro_monthly', '€13,99', 13_990_000), product('pro_annual', '€129,99', 129_990_000),
+      product('pro_plus_monthly', '€27,99', 27_990_000), product('pro_plus_annual', '€259,99', 259_990_000),
+    ]);
+    expect(plans.map((plan) => [plan.tier, plan.month?.priceText, plan.year?.priceText])).toEqual([
+      ['pro', '€13,99', '€129,99'], ['pro_plus', '€27,99', '€259,99'],
+    ]);
+  });
+});
 
 describe('subscription rules (DC-057)', () => {
   it('a Free account may buy; a subscriber, a billing issue and a pending purchase may not buy again', () => {
