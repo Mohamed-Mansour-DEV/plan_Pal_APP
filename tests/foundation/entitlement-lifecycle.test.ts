@@ -9,7 +9,6 @@ import { ConfigurationError } from '../../apps/api/src/config.js';
 import { catalogGaps, readProductMap, readProductPeriods } from '../../apps/api/src/modules/entitlements/config.js';
 import { classifyTransition, mayRequestAds, TIER_CAPABILITIES, type SubscriptionRow } from '../../apps/api/src/modules/entitlements/lifecycle.js';
 import { DEFAULT_PLAN_POLICY } from '../../apps/api/src/modules/usage/plan.js';
-import { mayRequestAds as mobileMayRequestAds, PRODUCT_INFO, PRODUCT_KEYS } from '../../apps/mobile/src/features/subscription/model.js';
 
 const row = (over: Partial<SubscriptionRow> = {}): SubscriptionRow => ({
   state: 'active', product_id: 'p', tier: 'pro', auto_renew: true, period_end: new Date('2027-01-01T00:00:00Z'), grace_end: null, ...over,
@@ -46,14 +45,6 @@ describe('ads', () => {
     expect(mayRequestAds({ tier: 'pro_plus', entitlements: ['ad_free'] })).toBe(false);
     expect(mayRequestAds({ tier: 'free', entitlements: [] })).toBe(true);
     expect(mayRequestAds(null)).toBe(false);
-  });
-  it('the mobile rule and the API rule agree on every case', () => {
-    const views = [null, undefined, { tier: 'free', entitlements: [] }, { tier: 'free', entitlements: ['ad_free'] },
-      { tier: 'pro', entitlements: ['ad_free'] }, { tier: 'pro_plus', entitlements: ['ad_free'] }, { tier: 'pro_plus', entitlements: [] }] as const;
-    for (const view of views) {
-      const wire = view ? { ...view, entitlements: [...view.entitlements] } : view;
-      expect(mobileMayRequestAds(wire as never)).toBe(mayRequestAds(wire as never));
-    }
   });
 });
 
@@ -94,14 +85,6 @@ describe('one catalog: DC-055 plan file, API configuration and mobile paywall', 
     expect(Object.fromEntries(plan.subscriptionProducts.map((p) => [p.productKey, p.referencePriceMinor]))).toEqual({
       pro_monthly: 1499, pro_annual: 13999, pro_plus_monthly: 2999, pro_plus_annual: 27999,
     });
-  });
-  it('the mobile product keys, tiers and periods are the plan file ones', () => {
-    expect([...PRODUCT_KEYS].sort()).toEqual(plan.subscriptionProducts.map((p) => p.productKey).sort());
-    for (const product of plan.subscriptionProducts) {
-      const info = PRODUCT_INFO[product.productKey as keyof typeof PRODUCT_INFO];
-      expect(info.tier).toBe(product.tier === 'Pro' ? 'pro' : 'pro_plus');
-      expect(info.period).toBe(product.billingPeriod === 'P1M' ? 'month' : 'year');
-    }
   });
   it('Pro Plus never allows less than Pro (ASSUMED starting allowances, owner approval open)', () => {
     expect(DEFAULT_PLAN_POLICY.pro_plus.ai_job).toBeGreaterThanOrEqual(DEFAULT_PLAN_POLICY.pro.ai_job);

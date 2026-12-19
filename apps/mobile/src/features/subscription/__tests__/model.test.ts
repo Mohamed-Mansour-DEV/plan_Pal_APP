@@ -1,7 +1,9 @@
 import {
-  buildPlans, canBuy, deviceStore, mayRequestAds, otherStoreNotice, parseEntitlement, parseProductIds, planLabel, renewalTerms, screenKind, yearlySaving,
+  buildPlans, canBuy, deviceStore, mayRequestAds, otherStoreNotice, parseEntitlement, parseProductIds, planLabel, PRODUCT_INFO, PRODUCT_KEYS, renewalTerms, screenKind, yearlySaving,
   type Entitlement, type StoreProduct,
 } from '../model';
+// The server rule and the plan file live outside the mobile app; the root test run cannot load mobile source in CI, so the parity checks run here.
+import { mayRequestAds as apiMayRequestAds } from '../../../../../api/src/modules/entitlements/lifecycle';
 
 const base: Entitlement = {
   tier: 'free', entitlements: [], state: 'none', access_until: null, auto_renew: false, store: null,
@@ -12,6 +14,24 @@ const product = (productKey: StoreProduct['productKey'], priceText: string, pric
   ({ productKey, productId: `id.${productKey}`, priceText, priceMicros, currency, offerText: null });
 
 describe('DC-066: Pro Plus, annual billing and ads', () => {
+  it('the mobile rule and the API rule agree on every case', () => {
+    const views = [null, undefined, { tier: 'free', entitlements: [] }, { tier: 'free', entitlements: ['ad_free'] },
+      { tier: 'pro', entitlements: ['ad_free'] }, { tier: 'pro_plus', entitlements: ['ad_free'] }, { tier: 'pro_plus', entitlements: [] }] as const;
+    for (const view of views) {
+      const wire = view ? { ...view, entitlements: [...view.entitlements] } : view;
+      expect(mayRequestAds(wire as never)).toBe(apiMayRequestAds(wire as never));
+    }
+  });
+  it('the mobile product keys, tiers and periods are the plan file ones', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const plan = require('../../../../../../config/store-offer-plan.v1.json') as { subscriptionProducts: { productKey: string; tier: string; billingPeriod: string }[] };
+    expect([...PRODUCT_KEYS].sort()).toEqual(plan.subscriptionProducts.map((p) => p.productKey).sort());
+    for (const product of plan.subscriptionProducts) {
+      const info = PRODUCT_INFO[product.productKey as keyof typeof PRODUCT_INFO];
+      expect(info.tier).toBe(product.tier === 'Pro' ? 'pro' : 'pro_plus');
+      expect(info.period).toBe(product.billingPeriod === 'P1M' ? 'month' : 'year');
+    }
+  });
   it('both paid tiers, monthly or annual, in any paid state that keeps access, request zero ads', () => {
     for (const tier of ['pro', 'pro_plus'] as const) {
       for (const state of ['active', 'canceled', 'grace'] as const) {
