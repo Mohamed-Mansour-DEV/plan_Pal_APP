@@ -48,6 +48,8 @@ export interface TopUpAdapter {
   /**
    * Authenticates a store notification. A valid notification that is not about a consumable (a subscription event, a test ping) answers
    * 'not_topup' so the caller can pass it on; null when authentication fails.
+   * A real adapter MUST answer 'not_topup' (never null, never throw) for an authenticated notification that is not about a consumable:
+   * the webhook offers every store notification to this adapter first, and a null here is a 401 that loses subscription events.
    */
   verifyNotification(rawBody: string, headers: Readonly<Record<string, string | undefined>>): Promise<TopUpRefundEvent | 'not_topup' | null>;
   /** Refunds and voids the store reports since `since`. For reconciliation when a notification was lost. Needs no stored purchase reference. */
