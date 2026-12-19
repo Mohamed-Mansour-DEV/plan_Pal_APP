@@ -15,7 +15,7 @@
  */
 import type { DatabaseDependency } from '../../database.js';
 import type { StoreEvent } from '../entitlements/lifecycle.js';
-import { DomainError, type Client } from '../domain/http.js';
+import { DomainError, ENSURE_PROFILE, type Client } from '../domain/http.js';
 
 export type Platform = 'apple' | 'google';
 export type ReferralProduct = 'pro_monthly' | 'pro_plus_monthly';
@@ -198,6 +198,7 @@ export class ReferralRedemption {
    */
   async reserveForAccount(owner: string, input: { idempotencyKey: string; platform: Platform; productKey: string; territory: string; ttlSeconds?: number }, at?: Date): Promise<StoreOffer> {
     const { state, binding } = await this.#tx(async client => {
+      await client.query(ENSURE_PROFILE, [owner]); // an account that never saved anything has no profile row yet (the binding needs one)
       await client.query('INSERT INTO store_account_bindings(owner_id) VALUES ($1) ON CONFLICT DO NOTHING', [owner]);
       const token = (await client.query<{ binding_token: string }>('SELECT binding_token FROM store_account_bindings WHERE owner_id = $1', [owner])).rows[0]?.binding_token;
       return { state: await subscriberStateFor(client, owner), binding: token ?? '' };

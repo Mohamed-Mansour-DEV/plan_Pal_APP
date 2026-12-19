@@ -36,6 +36,9 @@ CREATE TABLE referral_offer_mappings (
   recorded_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (platform, product_key, target_percent, territory),
   CHECK (offer_price_minor < regular_price_minor),
+  -- The store discount may differ from the tier only by what store price points force: at most 2 points (one tier step)
+  -- either way. A mistyped offer (for example 50% on the 10% tier) is refused instead of being sold.
+  CHECK (abs((100 * (regular_price_minor - offer_price_minor) + regular_price_minor / 2) / regular_price_minor - target_percent) <= 2),
   CHECK ((platform = 'apple') = (mechanism = 'apple_promotional_offer'))
 );
 
@@ -263,3 +266,10 @@ BEGIN
   PERFORM referral_redemption_log(p_id, p_owner, 'released', digest, '{}', p_at);
   RETURN 'released';
 END $$;
+
+-- A store notice can arrive before the app sends its purchase proof (DC-056 then stores it as 'unbound' and replays it
+-- when the purchase is bound). The redemption it carries must survive that wait, or the reward would never be confirmed.
+-- Only the reservation id (a random uuid) and the offer reference are kept: no owner, token or payload.
+ALTER TABLE store_events ADD COLUMN redemption_id uuid;
+ALTER TABLE store_events ADD COLUMN redemption_offer text CHECK (length(redemption_offer) BETWEEN 1 AND 200);
+ALTER TABLE store_events ADD CONSTRAINT store_events_redemption_pair CHECK ((redemption_id IS NULL) = (redemption_offer IS NULL));

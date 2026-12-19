@@ -16,6 +16,12 @@ Owner C, reviewer B. Base: `main` at `11b35f9`. Depends on DC-055 (offer plan), 
 | No private keys in handoff | Yes. The signer is an interface; tests use a random per-run test secret. |
 | No invoice manipulation | Yes, and a test checks the module only writes its own two tables. |
 
+## Review fixes
+
+1. **A redemption notice that arrives before the app verifies the purchase is no longer lost.** DC-056 stores such a notice as `unbound` and replays it once the purchase is bound. The replay did not carry the redemption, so the reservation stayed `reserved`. `store_events` now keeps the reservation id (uuid only) and the offer reference (new nullable columns, migration 012), and the replay confirms the redemption. Test: "a redemption notice that arrives before the app verifies the purchase…"; it fails without the fix.
+2. **A store offer must be within 2 points of its tier** (store price points may move it; a mistyped price may not). Enforced by a CHECK in migration 012 and by `npm run billing:dc060:check`. Tests for both.
+3. **Redeeming for an account with no profile row** answers "no reward" (409) instead of 500.
+
 ## Files
 
 - `db/migrations/012_dc060_referral_redemption.sql`: `referral_offer_mappings`, `referral_redemptions`, `referral_redemption_events`, and the functions `referral_campaign_status`, `referral_redeem_reserve`, `referral_redeem_confirm`, `referral_redeem_fail`, `referral_redeem_expire_due`, `referral_redeem_reconcile`

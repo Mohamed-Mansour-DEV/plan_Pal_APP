@@ -62,6 +62,7 @@ export const DELETION_NOTICE: Readonly<Record<Platform, string>> = Object.freeze
 });
 
 type Row = SubscriptionRow & { platform: Platform; updated_at: Date };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RANK: Record<Tier, number> = { pro: 1, pro_plus: 2 };
 
 /** True when this owner has at least one subscription that grants `capability` right now (database clock). */
@@ -220,21 +221,27 @@ export class EntitlementService implements EntitlementGate {
    */
   async applyEvent(client: Client, event: StoreEvent): Promise<EventOutcome> {
     const inserted = await client.query(`
-      INSERT INTO store_events(platform, event_id, subscription_ref, event_type, event_time, outcome, mapped_state, product_id, auto_renew, period_end, grace_end, payload_sha256)
-      VALUES ($1, $2, $3, $4, $5, 'ignored', $6, $7, $8, $9, $10, $11) ON CONFLICT (platform, event_id) DO NOTHING`,
+      INSERT INTO store_events(platform, event_id, subscription_ref, event_type, event_time, outcome, mapped_state, product_id, auto_renew, period_end, grace_end, payload_sha256, redemption_id, redemption_offer)
+      VALUES ($1, $2, $3, $4, $5, 'ignored', $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (platform, event_id) DO NOTHING`,
     [event.platform, event.eventId, event.subscriptionRef, event.eventType, event.eventTime, event.state, event.productId ?? null,
-      event.autoRenew ?? null, event.periodEnd ?? null, event.graceEnd ?? null, event.payloadSha256]);
+      event.autoRenew ?? null, event.periodEnd ?? null, event.graceEnd ?? null, event.payloadSha256,
+      // DC-060: kept only when it is a uuid, so a replay after binding can still confirm the redemption.
+      ...(event.redemption && UUID.test(event.redemption.id) ? [event.redemption.id, event.redemption.offerRef.slice(0, 200)] : [null, null])]);
     if (inserted.rowCount === 0) return 'duplicate';
     const outcome = await this.#applyToSubscription(client, event);
     if (outcome !== 'ignored') {
       await client.query('UPDATE store_events SET outcome = $3 WHERE platform = $1 AND event_id = $2', [event.platform, event.eventId, outcome]);
     }
-    // A redemption is a fact about the purchase, whatever the ordering of the lifecycle event. Only a bound subscription has an owner to confirm for.
-    if (event.redemption && this.#onOfferRedeemed) {
-      const owner = (await client.query<{ owner_id: string }>('SELECT owner_id FROM store_subscriptions WHERE platform = $1 AND subscription_ref = $2', [event.platform, event.subscriptionRef])).rows[0]?.owner_id;
-      if (owner) await this.#onOfferRedeemed(client, owner, event);
-    }
+    // A redemption is a fact about the purchase, whatever the ordering of the lifecycle event. Only a bound subscription has an owner to confirm for;
+    // an unbound one is confirmed when #replayUnbound runs after the purchase is bound.
+    await this.#confirmRedemption(client, event);
     return outcome;
+  }
+
+  async #confirmRedemption(client: Client, event: StoreEvent) {
+    if (!event.redemption || !this.#onOfferRedeemed) return;
+    const owner = (await client.query<{ owner_id: string }>('SELECT owner_id FROM store_subscriptions WHERE platform = $1 AND subscription_ref = $2', [event.platform, event.subscriptionRef])).rows[0]?.owner_id;
+    if (owner) await this.#onOfferRedeemed(client, owner, event);
   }
 
   async #applyToSubscription(client: Client, event: StoreEvent): Promise<Exclude<EventOutcome, 'duplicate'>> {
@@ -261,17 +268,21 @@ export class EntitlementService implements EntitlementGate {
     const { rows } = await client.query<{
       event_id: string; event_type: string; event_time: Date; mapped_state: Lifecycle | null; product_id: string | null;
       auto_renew: boolean | null; period_end: Date | null; grace_end: Date | null; payload_sha256: string;
+      redemption_id: string | null; redemption_offer: string | null;
     }>(`
-      SELECT event_id, event_type, event_time, mapped_state, product_id, auto_renew, period_end, grace_end, payload_sha256
+      SELECT event_id, event_type, event_time, mapped_state, product_id, auto_renew, period_end, grace_end, payload_sha256, redemption_id, redemption_offer
       FROM store_events WHERE platform = $1 AND subscription_ref = $2 AND outcome = 'unbound'
       ORDER BY event_time, event_id COLLATE "C"`, [platform, subscriptionRef]);
     for (const row of rows) {
-      const outcome = await this.#applyToSubscription(client, {
+      const event: StoreEvent = {
         platform, eventId: row.event_id, eventType: row.event_type, eventTime: row.event_time, subscriptionRef, state: row.mapped_state,
         productId: row.product_id ?? undefined, autoRenew: row.auto_renew ?? undefined, periodEnd: row.period_end ?? undefined, graceEnd: row.grace_end ?? undefined,
         payloadSha256: row.payload_sha256,
-      });
+        ...(row.redemption_id && row.redemption_offer ? { redemption: { id: row.redemption_id, offerRef: row.redemption_offer } } : {}),
+      };
+      const outcome = await this.#applyToSubscription(client, event);
       await client.query('UPDATE store_events SET outcome = $3 WHERE platform = $1 AND event_id = $2', [platform, row.event_id, outcome]);
+      await this.#confirmRedemption(client, event); // DC-060: the redemption that waited for the binding
     }
   }
 

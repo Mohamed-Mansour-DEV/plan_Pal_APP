@@ -23,6 +23,9 @@ The reward is "the standing at the referrer's latest credit grant". It is redeem
 
 ## The campaign is blocked unless every offer is verified
 
+Each offer's real discount (from its store prices) must be within **2 points** of its tier, for example 8–12% for the 10% tier. Store price points can force a small difference; anything larger is refused by the database and by `npm run billing:dc060:check`, so a mistyped price is never sold.
+
+
 A platform and territory is **open** only when all 22 offers exist (2 monthly plans × 11 tiers: 10, 12, … 30 percent). One missing tier blocks the whole platform and territory, because the rule forbids silently omitting a tier. Annual plans earn no reward (DC-055).
 
 `config/store-offer-mappings.v1.json` ships **empty**: no offer has been created in a store or proven in a sandbox, so **both campaigns are blocked**. To add an offer: create it in App Store Connect or Play Console, redeem it once in a sandbox, then add one entry with the evidence id in `sandboxEvidence`. Never put a key, token or credential in this file (the check rejects unknown fields).

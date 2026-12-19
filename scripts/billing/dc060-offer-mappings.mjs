@@ -8,6 +8,8 @@ const planPath = path.join(root, 'config/store-offer-plan.v1.json');
 
 const KEYS = ['platform', 'productKey', 'targetPercent', 'territory', 'mechanism', 'storeProductId', 'offerRef', 'regularPriceMinor', 'offerPriceMinor', 'currency', 'eligibleStates', 'sandboxVerifiedAt', 'sandboxEvidence'];
 const MECHANISM = { apple: 'apple_promotional_offer', google: 'google_play_offer' };
+/** How far the store discount may be from the tier (store price points). Keep equal to the CHECK in migration 012. */
+export const MAX_PERCENT_DRIFT = 2;
 
 /**
  * Validates the verified-offer file against the DC-055 plan and reports, per platform and territory, whether the
@@ -36,6 +38,11 @@ export function validateMappings(plan, file) {
     if (!/^[A-Z]{3}$/.test(m.currency ?? '')) problems.push(`${at}: currency must be an ISO 4217 code`);
     if (!Number.isInteger(m.regularPriceMinor) || m.regularPriceMinor <= 0) problems.push(`${at}: regularPriceMinor must be a positive integer`);
     if (!Number.isInteger(m.offerPriceMinor) || m.offerPriceMinor < 0 || m.offerPriceMinor >= m.regularPriceMinor) problems.push(`${at}: offerPriceMinor must be a non-negative integer below the regular price`);
+    else if (Number.isInteger(m.regularPriceMinor) && Number.isInteger(m.targetPercent)) {
+      // Same rule as the database: store price points may move the discount by at most 2 points from the tier.
+      const effective = Math.floor((100 * (m.regularPriceMinor - m.offerPriceMinor) + Math.floor(m.regularPriceMinor / 2)) / m.regularPriceMinor);
+      if (Math.abs(effective - m.targetPercent) > MAX_PERCENT_DRIFT) problems.push(`${at}: the offer gives ${effective}% off for the ${m.targetPercent}% tier (more than ${MAX_PERCENT_DRIFT} points apart; check the store price)`);
+    }
     if (!Array.isArray(m.eligibleStates) || m.eligibleStates.length === 0 || m.eligibleStates.some(s => !states.includes(s))) problems.push(`${at}: eligibleStates must be a non-empty subset of ${states.join(', ')}`);
     if (Number.isNaN(Date.parse(m.sandboxVerifiedAt))) problems.push(`${at}: sandboxVerifiedAt must be a date`);
     if (typeof m.sandboxEvidence !== 'string' || m.sandboxEvidence.length < 8 || m.sandboxEvidence.length > 200) problems.push(`${at}: sandboxEvidence must be an evidence id of 8 to 200 characters`);

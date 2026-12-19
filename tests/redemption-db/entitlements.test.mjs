@@ -120,3 +120,40 @@ describe('confirmation arrives only through the authenticated store event', () =
     expect((await a().get(owner, offer.redemption.id)).state).toBe('reserved');
   });
 });
+
+describe('review fixes', () => {
+  it('a redemption notice that arrives before the app verifies the purchase is confirmed when the purchase is bound', async () => {
+    const owner = (await env.creditedReferrer(1)).owner;
+    const offer = await ask(owner);
+    const ref = `orig-${randomUUID().slice(0, 8)}`;
+    const view = await entitlements.read(owner);
+    const early = notification('SUBSCRIPTION_PURCHASED', Date.now(), { ref, redemption: { id: offer.redemption.id, offer: offer.redemption.offerRef } });
+    expect(await entitlements.handleNotification('google', early.rawBody, early.headers)).toBe('unbound');
+    expect((await env.rows(owner))[0].state).toBe('reserved'); // no owner yet: nothing confirmed
+    await entitlements.verifyPurchase(owner, 'google', proof(view.account_binding_token, { ref }));
+    const row = (await env.rows(owner))[0];
+    expect(row.state).toBe('consumed');
+    expect((await env.events(owner)).filter(e => e.event === 'confirmed')).toHaveLength(1);
+    await entitlements.verifyPurchase(owner, 'google', proof(view.account_binding_token, { ref })); // verifying again confirms nothing twice
+    expect((await env.events(owner)).filter(e => e.event === 'confirmed')).toHaveLength(1);
+  });
+
+  it('keeps only a uuid and the offer reference on the stored notice', async () => {
+    const ref = `orig-${randomUUID().slice(0, 8)}`;
+    const junk = notification('SUBSCRIPTION_PURCHASED', Date.now(), { ref, redemption: { id: 'not-a-uuid', offer: 'x' } });
+    await entitlements.handleNotification('google', junk.rawBody, junk.headers);
+    expect(await env.sql('SELECT redemption_id, redemption_offer FROM store_events WHERE subscription_ref = $1', [ref])).toEqual([{ redemption_id: null, redemption_offer: null }]);
+  });
+
+  it('the database refuses an offer more than 2 points from its tier', async () => {
+    const insert = (offer) => env.sql(`INSERT INTO referral_offer_mappings(platform, product_key, target_percent, territory, mechanism, store_product_id, offer_ref, regular_price_minor, offer_price_minor, currency, duration_iso, eligible_states, sandbox_verified_at, sandbox_evidence)
+      VALUES ('google','pro_monthly',10,'NL','google_play_offer','p','o',2000,$1,'EUR','P1M','{active}',now(),'sandbox-run-0003')`, [offer]);
+    await expect(insert(1000)).rejects.toThrow(/check constraint/); // 50% on the 10% tier
+    await insert(1760);                                              // 12%: store price-point drift is allowed
+    await env.sql("DELETE FROM referral_offer_mappings WHERE territory = 'NL'");
+  });
+
+  it('an account that never saved anything gets "no reward", not a server error', async () => {
+    await expect(ask(randomUUID())).rejects.toMatchObject({ status: 409, message: 'There is no referral reward to redeem.' });
+  });
+});

@@ -112,7 +112,7 @@ describe('exact price and duration', () => {
   it('keeps the terms that were shown even if the store offer changes afterwards', async () => {
     const r = await env.creditedReferrer(1);
     const offer = await reserve(r.owner);
-    await env.sql(`UPDATE referral_offer_mappings SET offer_price_minor = 1000, offer_ref = 'changed' WHERE platform='google' AND territory='US' AND product_key='pro_monthly' AND target_percent=10`);
+    await env.sql(`UPDATE referral_offer_mappings SET offer_price_minor = 1319, offer_ref = 'changed' WHERE platform='google' AND territory='US' AND product_key='pro_monthly' AND target_percent=10`);
     const stored = await a().get(r.owner, offer.redemption.id);
     expect(stored.terms.offerPriceMinor).toBe(1349);
     expect(stored.offerRef).toBe('ref-pro_monthly-10');

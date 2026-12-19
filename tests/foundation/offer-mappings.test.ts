@@ -10,7 +10,7 @@ const file = JSON.parse(readFileSync(mappingsPath, 'utf8')) as { status: string;
 const complete = (platform: 'apple' | 'google', territory = 'US'): OfferMapping[] => plan.referralPolicy.subscriptionProducts.flatMap(productKey =>
   plan.referralPolicy.discountPercentByTier.map(targetPercent => ({
     platform, productKey, targetPercent, territory, mechanism: platform === 'apple' ? 'apple_promotional_offer' : 'google_play_offer',
-    storeProductId: `planpal.${productKey}`, offerRef: `offer-${productKey}-${targetPercent}`, regularPriceMinor: 1499, offerPriceMinor: 1349, currency: 'USD',
+    storeProductId: `planpal.${productKey}`, offerRef: `offer-${productKey}-${targetPercent}`, regularPriceMinor: 1499, offerPriceMinor: Math.round(1499 * (100 - targetPercent) / 100), currency: 'USD',
     eligibleStates: ['new_or_free', 'active'], sandboxVerifiedAt: '2026-12-01T00:00:00Z', sandboxEvidence: 'sandbox-run-0001',
   })));
 
@@ -47,6 +47,15 @@ describe('DC-060 verified store offers file', () => {
     expect(problems({ ...base, sandboxEvidence: '' })).toMatch(/sandboxEvidence/);
     expect(problems({ ...base, eligibleStates: ['everyone'] })).toMatch(/eligibleStates/);
     expect(problems(base, base)).toMatch(/duplicate offer/);
+  });
+
+  it('refuses an offer more than 2 points from its tier (a mistyped price), and accepts store price-point drift', () => {
+    const base = { ...complete('google')[0]!, regularPriceMinor: 2000, targetPercent: 10 };
+    const problems = (offerPriceMinor: number, targetPercent = 10) => validateMappings(plan, { schemaVersion: 1, mappings: [{ ...base, offerPriceMinor, targetPercent }] }).problems.join('\n');
+    expect(problems(1800)).toBe('');                 // exactly 10%
+    expect(problems(1760)).toBe('');                 // 12%: a store price point 2 points away
+    expect(problems(1000)).toMatch(/gives 50% off for the 10% tier/);
+    expect(problems(1800, 30)).toMatch(/gives 10% off for the 30% tier/);
   });
 
   it('uses the same eleven tiers and two products as the migration', () => {
