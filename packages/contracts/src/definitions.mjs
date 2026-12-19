@@ -103,6 +103,8 @@ export const schemas = {
     entitlements: array(values('ai', 'voice', 'ad_free'), 3, true),
     state: values('none', 'pending', 'active', 'grace', 'canceled', 'refunded', 'expired'),
     access_until: nullable(utc), auto_renew: bool, store: nullable(values('apple', 'google')),
+    // DC-066: how the granting subscription bills (Pro and Pro Plus both come monthly or annual). Null on Free. Informational only.
+    billing_period: nullable(values('monthly', 'annual')),
     account_binding_token: uuid, deletion_notice: nullable(str(500, 1)), checked_at: utc,
   }),
   // DC-069: organizations. Every field here is administrative. Nothing in an organization schema carries or points to task content.

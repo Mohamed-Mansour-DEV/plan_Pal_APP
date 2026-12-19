@@ -10,7 +10,10 @@
  *               3. funded   a funded test account on the existing allow-list (DC-029/DC-048 daily limits only)
  *             A Free account with none of these is refused before any provider call.
  *
- * Periods are calendar months in UTC by the database clock, so every replica agrees on the reset. The limit is
+ * Periods are by the database clock, so every replica agrees on the reset. DC-066: a subscription with an anchor is
+ * metered in its own monthly anniversary window (entitlements/grants.ts), which for an annual plan means a fresh
+ * allowance every month of the year, granted exactly once. A subscription without an anchor (written before DC-066)
+ * keeps the DC-058 calendar month in UTC. The limit is
  * read from the account's plan at each reservation: an upgrade gives the larger allowance at once, a downgrade the
  * smaller one, and what was already used this period stays counted. Ending a subscription removes no data.
  *
@@ -28,6 +31,7 @@ import { createHash } from 'node:crypto';
 import { ConfigurationError } from '../../config.js';
 import type { DatabaseDependency } from '../../database.js';
 import { DomainError, ENSURE_PROFILE, type Client } from '../domain/http.js';
+import { ensureCurrentWindow } from '../entitlements/grants.js';
 import type { Capability, Tier } from '../entitlements/lifecycle.js';
 import type { UsageFeature } from './governor.js';
 
@@ -127,21 +131,22 @@ export class PlanMeter {
     const owner = request.owner.toLowerCase();
     const unit = unitFor(request.feature);
     const quantity = Math.max(1, Math.ceil(request.quantity));
-    const tier = await currentTier(client, owner);
+    const window = await ensureCurrentWindow(client, owner);
+    const tier = window?.tier ?? null;
     let periodEnd: Date | null = null;
     if (tier) {
       const allowance = this.policy[tier][unit];
       const { rows } = await client.query<{ period_start: Date; period_end: Date }>(`
         INSERT INTO plan_usage AS p(owner_id, unit, period_start, period_end, used)
-        SELECT $1, $2, ${PERIOD}, ${PERIOD_END}, $3::bigint WHERE $3::bigint <= $4::bigint
+        SELECT $1, $2, coalesce($5::timestamptz, ${PERIOD}), coalesce($6::timestamptz, ${PERIOD_END}), $3::bigint WHERE $3::bigint <= $4::bigint
         ON CONFLICT (owner_id, unit, period_start) DO UPDATE SET used = p.used + EXCLUDED.used
         WHERE p.used + EXCLUDED.used <= $4::bigint
-        RETURNING period_start, period_end`, [owner, unit, quantity, allowance]);
+        RETURNING period_start, period_end`, [owner, unit, quantity, allowance, window?.windowStart ?? null, window?.windowEnd ?? null]);
       if (rows[0]) {
         await this.#ledger(client, request, owner, unit, quantity, 'plan', tier, null, rows[0].period_start);
         return { ok: true, hold: { operationId: request.operationId, unit, quantity, source: 'plan', tier, walletId: null, periodEnd: rows[0].period_end } };
       }
-      periodEnd = (await client.query<{ end: Date }>(`SELECT ${PERIOD_END} AS end`)).rows[0]!.end;
+      periodEnd = window?.windowEnd ?? (await client.query<{ end: Date }>(`SELECT ${PERIOD_END} AS end`)).rows[0]!.end;
     }
     if (request.spendWallet) {
       // The wallet that runs out first is spent first. Row lock, then a conditional update: never below zero.
@@ -247,8 +252,10 @@ export class PlanMeter {
   async summary(owner: string): Promise<PlanUsageSummary> {
     owner = owner.toLowerCase();
     return this.#tx(async (client) => {
-      const tier = await currentTier(client, owner);
-      const period = (await client.query<{ start: Date; end: Date }>(`SELECT ${PERIOD} AS start, ${PERIOD_END} AS end`)).rows[0]!;
+      const window = await ensureCurrentWindow(client, owner);
+      const tier = window?.tier ?? null;
+      const period = window?.windowStart && window.windowEnd ? { start: window.windowStart, end: window.windowEnd }
+        : (await client.query<{ start: Date; end: Date }>(`SELECT ${PERIOD} AS start, ${PERIOD_END} AS end`)).rows[0]!;
       const used = await client.query<{ unit: PlanUnit; used: string }>(
         'SELECT unit, used::text FROM plan_usage WHERE owner_id = $1 AND period_start = $2', [owner, period.start]);
       const wallet = await client.query<{ unit: PlanUnit; left: string }>(`

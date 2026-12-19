@@ -44,6 +44,8 @@ const MAP = {
   usage_quota_owner: { kind: 'erase', userColumns: ['owner_id'] }, // DC-048: the owner's quota counters
   store_account_bindings: { kind: 'erase', userColumns: ['owner_id'] }, // DC-056: opaque purchase binding token
   store_subscriptions: { kind: 'erase', userColumns: ['owner_id'] }, // DC-056: store subscription ids and lifecycle state, no receipts
+  entitlement_grants: { kind: 'erase', userColumns: ['owner_id'] }, // DC-066: one row per subscription per monthly window; ids, tier and times only
+  entitlement_transitions: { kind: 'erase', userColumns: ['owner_id'] }, // DC-066: audit trail of plan changes; ids, tiers, states and times only
   plan_usage: { kind: 'erase', userColumns: ['owner_id'] }, // DC-058: the owner's plan counters for a period
   usage_wallets: { kind: 'erase', userColumns: ['owner_id'] }, // DC-058: bought units; a SHA-256 of the purchase, no receipt
   plan_usage_ledger: { kind: 'erase', userColumns: ['owner_id'] }, // DC-058: one row per reservation, numbers and labels only

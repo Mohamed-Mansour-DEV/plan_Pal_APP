@@ -3065,6 +3065,19 @@
             }
           ]
         },
+        "billing_period": {
+          "anyOf": [
+            {
+              "enum": [
+                "monthly",
+                "annual"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "account_binding_token": {
           "type": "string",
           "format": "uuid"
@@ -3094,6 +3107,7 @@
         "access_until",
         "auto_renew",
         "store",
+        "billing_period",
         "account_binding_token",
         "deletion_notice",
         "checked_at"

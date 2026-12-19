@@ -3165,6 +3165,7 @@ paths:
                 access_until: '2026-12-02T08:00:00Z'
                 auto_renew: true
                 store: apple
+                billing_period: monthly
                 account_binding_token: 10000000-0000-4000-8000-000000000001
                 deletion_notice: >-
                   Deleting your Plan Pal account does not cancel your subscription. Cancel it in your Apple ID
@@ -3227,6 +3228,7 @@ paths:
                 access_until: '2026-12-02T08:00:00Z'
                 auto_renew: true
                 store: apple
+                billing_period: monthly
                 account_binding_token: 10000000-0000-4000-8000-000000000001
                 deletion_notice: >-
                   Deleting your Plan Pal account does not cancel your subscription. Cancel it in your Apple ID
@@ -3290,6 +3292,7 @@ paths:
                 access_until: '2026-12-02T08:00:00Z'
                 auto_renew: true
                 store: apple
+                billing_period: monthly
                 account_binding_token: 10000000-0000-4000-8000-000000000001
                 deletion_notice: >-
                   Deleting your Plan Pal account does not cancel your subscription. Cancel it in your Apple ID
@@ -5720,6 +5723,12 @@ components:
                 - apple
                 - google
             - type: 'null'
+        billing_period:
+          anyOf:
+            - enum:
+                - monthly
+                - annual
+            - type: 'null'
         account_binding_token:
           type: string
           format: uuid
@@ -5740,6 +5749,7 @@ components:
         - access_until
         - auto_renew
         - store
+        - billing_period
         - account_binding_token
         - deletion_notice
         - checked_at
