@@ -14,7 +14,8 @@
  *    when the purchase is bound. A repeated notification changes nothing.
  *  - Delivery: after the grant is committed the store is told the purchase was delivered (consume / acknowledge). If that fails the grant
  *    stands and the app resends the proof, which retries it. The purchase reference is never stored, so nothing else could retry it.
- *  - Spending (usage/plan.ts, unchanged by this ticket): plan allowance first, then bought units, soonest expiry first, then oldest
+ *  - Spending (usage/plan.ts; this ticket only split grantWallet/refundWallet into transaction-level grantWalletIn/refundWalletIn and
+ *    documented the order, the spend rules are unchanged): plan allowance first, then bought units, soonest expiry first, then oldest
  *    purchase; background work never spends them; the daily and monthly budget ceilings (DC-065) still apply before any unit is taken.
  */
 import type { DatabaseDependency } from '../../database.js';
