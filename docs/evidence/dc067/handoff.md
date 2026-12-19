@@ -3,7 +3,7 @@
 ```text
 Ticket: DC-067 (SCRUM-103). Owner B, reviewer C. Estimate 24 h.
 Single final outcome: a durable wallet grants and spends purchased AI/audio credits exactly once.
-Stacked on: arda-dc-065 (PR #90, budget ledger, migration 017). Migration: db/migrations/018_dc067_topup_wallet.sql.
+Based on main with DC-065 (PR #90, migration 017) merged. Migration: db/migrations/019_dc067_topup_wallet.sql (018 is DC-072, PR #91).
 ```
 
 ## What was built
@@ -36,4 +36,4 @@ build, typecheck, lint, `contracts:check`, `npm test` (978 passed), DB suites: w
 
 * Real Apple and Google store adapters and credentials (only the signed test double is exercised).
 * Pack sizes, product ids and prices (`STORE_TOPUPS`; none built in).
-* Merge order: this PR is based on `arda-dc-065`; migration 018 follows 017.
+* Merge order with DC-072 (PR #91): both add a migration after 017. This one is 019. Whichever merges second adds one line to the migration list in `scripts/contracts/test-db.mjs`.
