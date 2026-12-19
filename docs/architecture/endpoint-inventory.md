@@ -59,6 +59,8 @@ All paths are relative to `/api/v1`. Generated from the contract definitions. Ex
 | GET | /entitlements | No body / empty query | 200 Entitlements | Section 8 |
 | POST | /entitlements/verify | PurchaseProof | 200 Entitlements | Section 8 |
 | POST | /entitlements/restore | RestoreRequest | 200 Entitlements | Section 8 |
+| GET | /wallet | No body / empty query | 200 WalletView | Section 8 |
+| POST | /wallet/purchases | PurchaseProof | 200 WalletPurchaseResult | Section 8 |
 | GET | /referrals | ReferralStatusQuery | 200 ReferralStatus | Section 8 |
 | POST | /referrals/code | ReferralCodeEntry | 200 ReferralCodeAccepted | Section 8 |
 | POST | /referrals/redemptions | ReferralRedeemRequest | 200 ReferralOffer | Section 8 |
