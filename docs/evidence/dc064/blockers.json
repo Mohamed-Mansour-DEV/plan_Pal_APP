@@ -42,6 +42,26 @@
         {
           "file": "apps/mobile/src/features/referrals/model.ts",
           "text": "You earn a reward when a friend you invited subscribes and keeps their plan."
+        },
+        {
+          "file": "apps/mobile/src/features/referrals/ReferralScreen.tsx",
+          "text": "Rewards cannot be redeemed in your store yet."
+        },
+        {
+          "file": "apps/mobile/src/features/referrals/ReferralScreen.tsx",
+          "text": "Redeeming rewards is not available in this version of the app yet."
+        },
+        {
+          "file": "apps/mobile/src/features/referrals/model.ts",
+          "text": "Your latest reward was redeemed."
+        },
+        {
+          "file": "apps/mobile/src/features/referrals/model.ts",
+          "text": "redeemed so far."
+        },
+        {
+          "file": "apps/mobile/src/features/referrals/model.ts",
+          "text": "Your reward comes back once the store confirms nothing was redeemed."
         }
       ]
     },
