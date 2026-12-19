@@ -26,7 +26,6 @@ const org = { id: orgId, name: 'Study group', role: 'owner', seat_limit: 5, seat
 const orgMember = { user_id: ids.owner, role: 'owner', joined_at: t };
 const orgContract = { organization_id: '12000000-0000-4000-8000-000000000001', state: 'active', seat_quantity: 25, seat_limit: 25, seats_used: 3, starts_at: t, ends_at: '2027-12-01T08:00:00Z', grace_ends_at: '2027-12-15T08:00:00Z', days_to_end: 346, days_to_grace_end: 360, activated_at: t, admits_new_members: true };
 const invoiceClaim = { id: '14000000-0000-4000-8000-000000000001', reference: 'FIXTURE-INV-0001', note: null, state: 'claimed', claimed_at: t, decided_at: null };
-const orgInvitation = { id: '13000000-0000-4000-8000-000000000001', role: 'member', label: 'Fixture invite', created_at: t, expires_at: '2026-12-09T08:00:00Z' };
 const orgInvitation = { id: '13000000-0000-4000-8000-000000000001', role: 'member', label: 'Fixture invite', created_by: ids.owner, created_at: t, expires_at: '2026-12-09T08:00:00Z' };
 export const responseExamples = {
   UserProfile: profile, Task: task, TaskPage: { items: [task], nextCursor: null },
