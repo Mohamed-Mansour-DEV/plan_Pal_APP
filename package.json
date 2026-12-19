@@ -82,6 +82,8 @@
     "test:scale:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.scale-db.config.ts",
     "measure:dc046": "node --env-file-if-exists=.env --import tsx scripts/db/dc046-measure.mjs",
     "test:usage:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.usage-db.config.ts",
+    "test:redemption:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.redemption-db.config.ts",
+    "billing:dc060:check": "node scripts/billing/dc060-offer-mappings.mjs",
     "test:referral:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.referral-db.config.ts",
     "cost:model": "node --import tsx scripts/cost/cost-model.mjs",
     "measure:dc048": "node --env-file-if-exists=.env --import tsx scripts/cost/measure-overhead.mjs",

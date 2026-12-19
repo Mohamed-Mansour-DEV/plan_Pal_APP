@@ -20,6 +20,7 @@ import { readClientPolicy } from './modules/compat/policy.js';
 import { readUsageLimits, UsageGovernor } from './modules/usage/governor.js';
 import { assertTestAdapterAllowed, entitlementsEnabled, readProductMap } from './modules/entitlements/config.js';
 import { EntitlementService } from './modules/entitlements/service.js';
+import { confirmRedemptionFromStoreEvent } from './modules/referral/redemption.js';
 import { TestStoreAdapter } from './modules/entitlements/test-adapter.js';
 import type { StoreAdapter } from './modules/entitlements/adapter.js';
 
@@ -48,7 +49,7 @@ async function main() {
     assertTestAdapterAllowed(process.env); // only PLANPAL_ENV=local or test; staging and production refuse
     adapters.push(new TestStoreAdapter('apple', testSecret), new TestStoreAdapter('google', testSecret));
   }
-  const entitlements = new EntitlementService(database, { adapters, products: readProductMap(process.env) });
+  const entitlements = new EntitlementService(database, { adapters, products: readProductMap(process.env), onOfferRedeemed: confirmRedemptionFromStoreEvent });
   const paid = entitlementsEnabled(process.env) ? entitlements : undefined; // feature gates use it only when enabled
   const app = createApp({ database, clientPolicy, entitlements,
     trustedProxies: readTrustedProxies(process.env),
