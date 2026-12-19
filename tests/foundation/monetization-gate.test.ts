@@ -38,6 +38,35 @@ describe('offer scan (no advertised unredeemable discount)', () => {
     expect(found.map((o) => `${o.file}:${o.line}`)).toEqual(['apps/web/src/a.tsx:1', 'apps/web/src/a.tsx:2', 'apps/web/src/a.tsx:4',
       'apps/mobile/src/c.ts:1', 'release/store-assets/metadata/en-US.md:3']);
   });
+  it('finds offer words in JSX text, which has no quotes, including multi-line children and past an {expression}', () => {
+    const dir = fixture({
+      'apps/mobile/src/Screen.tsx': [
+        'export const Screen = () => (',
+        '  <View>',
+        '    <MetaText>Rewards cannot be redeemed in your store yet.</MetaText>',
+        '    <BodyText>',
+        '      Invite friends and get a discount',
+        '      on your next plan.',
+        '    </BodyText>',
+        '    <BodyText>{count} friends</BodyText>',
+        '    <BodyText>Plan your week</BodyText>',
+        '    <Button label="Go" />',
+        '  </View>',
+        ');',
+      ].join('\n'),
+      'apps/web/src/Page.tsx': 'const n = useState<string>(x); const ok = a < b;',
+    });
+    const found = scanAdvertisedOffers(dir) as Offer[];
+    expect(found.map((o) => `${o.file}:${o.line} ${o.text}`)).toEqual([
+      'apps/mobile/src/Screen.tsx:3 Rewards cannot be redeemed in your store yet.',
+      'apps/mobile/src/Screen.tsx:5 Invite friends and get a discount on your next plan.',
+    ]);
+  });
+  it('the real tree has no JSX or string offer copy that is neither approved nor recorded', () => {
+    const offers = scanAdvertisedOffers(ROOT) as Offer[];
+    expect(offers.some((o) => o.file.endsWith('ReferralScreen.tsx'))).toBe(true);
+    expect(unaccountedOffers(offers, json('docs/evidence/dc064/approved-offers.json'), json('docs/evidence/dc064/blockers.json'))).toEqual([]);
+  });
   it('an offer counts only when approved AND redeemable, or recorded by an OPEN blocker', () => {
     const offer = { file: 'f.ts', line: 1, text: 'Get 20% off today' };
     expect(unaccountedOffers([offer], { offers: [] }, { blockers: [] })).toHaveLength(1);
