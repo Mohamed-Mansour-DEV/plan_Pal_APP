@@ -9,7 +9,7 @@ import path from 'node:path';
 /** User-facing words that promise money off or a reward. Each match must be redeemable or recorded as a blocker. */
 export const OFFER_PATTERNS = [
   /\b\d{1,3}\s?% off\b/i, /\bdiscount\b/i, /\bfree trial\b/i, /\bpromo(?:tion(?:al)?)? code\b/i, /\boffer code\b/i,
-  /\bredeem\b/i, /\bearn (?:a |an )?(?:credit|reward|discount|free)/i, /\breferral (?:bonus|reward|credit)\b/i, /\bcashback\b/i,
+  /\bredeem(?:s|ed|ing)?\b/i, /\bearn (?:a |an )?(?:credit|reward|discount|free)/i, /\breferral (?:bonus|reward|credit)\b/i, /\bcashback\b/i,
 ];
 /** Ad, attribution and tracking SDK package names (npm and React Native / Capacitor wrappers). */
 export const AD_SDK_PATTERNS = [
@@ -47,6 +47,16 @@ export function scanAdvertisedOffers(root, dirs = OFFER_SOURCES) {
           if (/\s/.test(text.trim()) && OFFER_PATTERNS.some((p) => p.test(text))) found.push({ file: path.relative(root, file).split(path.sep).join('/'), line: i + 1, text });
         }
       });
+      // JSX and HTML text between tags (>text<), which has no quotes. Multi-line children are joined; {expressions} are left out.
+      if (/\.(tsx|jsx|html)$/.test(file)) {
+        const whole = readFileSync(file, 'utf8');
+        for (const match of whole.matchAll(/>([^<>{}]*\S[^<>{}]*)</g)) {
+          const text = match[1].replace(/\s+/g, ' ').trim();
+          if (/\s/.test(text) && OFFER_PATTERNS.some((p) => p.test(text))) {
+            found.push({ file: path.relative(root, file).split(path.sep).join('/'), line: whole.slice(0, match.index + 1 + match[1].search(/\S/)).split('\n').length, text });
+          }
+        }
+      }
     }
   }
   return found;
