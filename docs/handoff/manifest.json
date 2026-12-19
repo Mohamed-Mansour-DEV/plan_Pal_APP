@@ -676,7 +676,7 @@
   },
   "DC-067": {
    "jira": "SCRUM-103",
-   "repository": "pushed, pull request open (reviewer C): verified top-up wallet built and tested on PostgreSQL (signed purchase, account binding, exactly-once grant, refund reconciliation, explicit spend order, ledger); migration 018, stacked on arda-dc-065; no real store adapter, pack sizes from STORE_TOPUPS only",
+   "repository": "pushed, pull request open (reviewer C): verified top-up wallet built and tested on PostgreSQL (signed purchase, account binding, exactly-once grant, refund reconciliation, explicit spend order, ledger); migration 019; no real store adapter, pack sizes from STORE_TOPUPS only",
    "branch": "m-dc-067",
    "tip": null,
    "prs": []
