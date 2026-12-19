@@ -285,12 +285,10 @@ describe('spending (explicit order, never overdrawn)', () => {
       if (r.ok) await governors[i % 2].settle(r.ticket, { inputTokens: 1000, outputTokens: 400 }, true);
       return r;
     }));
-    // The open-operations slot allows one foreground call at a time per person; those refused for that reason did not reach the wallet.
-    const admitted = results.filter((r) => r.ok).length;
-    expect(admitted).toBeLessThanOrEqual(7);
-    const [row] = await wallets(owner);
-    expect(row.consumed).toBe(admitted);
-    expect(row.consumed).toBeLessThanOrEqual(row.granted);
+    // Exactly the 7 bought units are admitted, and every other call is refused because the wallet is empty.
+    expect(results.filter((r) => r.ok)).toHaveLength(7);
+    expect(results.filter((r) => !r.ok).map((r) => r.refusal.reason)).toEqual(Array(23).fill('wallet_empty'));
+    expect(await wallets(owner)).toEqual([{ granted: 7, consumed: 7, revoked: 0, state: 'active' }]);
   });
 
   it('the daily money ceiling still blocks paid-wallet spending, and a refused call takes no unit', async () => {
