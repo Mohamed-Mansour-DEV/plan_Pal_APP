@@ -368,6 +368,9 @@ export class UsageGovernor {
         await ledger.finish(client, row, outcome === 'delivered' ? 'committed' : outcome === 'reconciled' ? 'reconciled' : 'failed',
           { micros: total, tokens: input + output, basis });
       }
+      // A reconciled reservation was spent when the crash or timeout happened, not now. Counting it in the current spike
+      // window would let a large backlog trip provider protection for everyone, so it only enters the ledger and the day counters.
+      if (outcome === 'reconciled') return { kind: 'closed', outcome, micros: total, tripped: false };
       const used = await add(client, 'cost_micros', spike.windowSeconds, total);
       return { kind: 'closed', outcome, micros: total, tripped: used > spike.costMicrosPerWindow };
     });

@@ -303,6 +303,19 @@ describe('reconcile: reservations a crash left open', () => {
     expect((await g.reserve(request(owner))).ok).toBe(true); // the owner can use AI again
     await healthy();
   });
+
+  it('a reconciled backlog does not count in the current spend-spike window, so it cannot trip provider protection', async () => {
+    const [owner] = owners(1);
+    const [g] = env.ledgerGovernors(roomy({ reconcile: { reservedMaxAgeSeconds: 900 } }));
+    const first = await g.reserve(request(owner));
+    expect(first.ok).toBe(true);
+    await env.sql(`UPDATE budget_reservation SET created_at = now() - interval '20 minutes' WHERE operation_id = $1`, [first.ticket.operationId]);
+    const before = await n("SELECT COALESCE(sum(used),0)::int AS n FROM usage_quota_global WHERE unit = 'cost_micros'");
+    expect(await g.reconcile()).toMatchObject({ reconciled: 1, microsSpent: REQUEST_MICROS });
+    expect(await n("SELECT COALESCE(sum(used),0)::int AS n FROM usage_quota_global WHERE unit = 'cost_micros'")).toBe(before);
+    expect(await period(owner, 'day')).toMatchObject({ spent: REQUEST_MICROS });
+    await healthy();
+  });
 });
 
 describe('policy: versioned, partial, fail-closed', () => {
