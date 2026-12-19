@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "status": "blocked_no_sandbox_verified_offers",
+  "note": "DC-060. Add an entry ONLY for an offer that was created in the store and redeemed once in a store sandbox; put the evidence id in sandboxEvidence. An absent entry means that offer is unsupported and the campaign for that platform and territory stays blocked. No keys, tokens or credentials belong in this file.",
+  "mappings": []
+}

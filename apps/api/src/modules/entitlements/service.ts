@@ -45,6 +45,9 @@ export type EntitlementView = {
   checked_at: string;
 };
 
+/** DC-060: called inside the event's transaction when a verified store event says one of our referral offers was redeemed. `owner` is the account that owns the subscription. */
+export type OfferRedeemedHook = (client: Client, owner: string, event: StoreEvent) => Promise<void>;
+
 export type EventOutcome = 'applied' | 'stale' | 'ignored' | 'unbound' | 'duplicate';
 
 /** One generic message for every reason a purchase cannot be linked, so it reveals nothing about other accounts. */
@@ -75,8 +78,10 @@ export async function ownerHasCapability(client: Client, owner: string, capabili
 export class EntitlementService implements EntitlementGate {
   readonly #adapters: ReadonlyMap<Platform, StoreAdapter>;
   readonly #products: ProductMap;
+  readonly #onOfferRedeemed: OfferRedeemedHook | undefined;
 
-  constructor(private readonly database: DatabaseDependency, options: { adapters?: readonly StoreAdapter[]; products?: ProductMap } = {}) {
+  constructor(private readonly database: DatabaseDependency, options: { adapters?: readonly StoreAdapter[]; products?: ProductMap; onOfferRedeemed?: OfferRedeemedHook } = {}) {
+    this.#onOfferRedeemed = options.onOfferRedeemed;
     this.#adapters = new Map((options.adapters ?? []).map((adapter) => [adapter.platform, adapter]));
     this.#products = options.products ?? new Map();
   }
@@ -223,6 +228,11 @@ export class EntitlementService implements EntitlementGate {
     const outcome = await this.#applyToSubscription(client, event);
     if (outcome !== 'ignored') {
       await client.query('UPDATE store_events SET outcome = $3 WHERE platform = $1 AND event_id = $2', [event.platform, event.eventId, outcome]);
+    }
+    // A redemption is a fact about the purchase, whatever the ordering of the lifecycle event. Only a bound subscription has an owner to confirm for.
+    if (event.redemption && this.#onOfferRedeemed) {
+      const owner = (await client.query<{ owner_id: string }>('SELECT owner_id FROM store_subscriptions WHERE platform = $1 AND subscription_ref = $2', [event.platform, event.subscriptionRef])).rows[0]?.owner_id;
+      if (owner) await this.#onOfferRedeemed(client, owner, event);
     }
     return outcome;
   }

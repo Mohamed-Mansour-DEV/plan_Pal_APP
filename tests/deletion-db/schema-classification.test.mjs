@@ -23,6 +23,8 @@ const MAP = {
   referral_attributions: { kind: 'erase', userColumns: ['owner_id'] }, // DC-059
   referral_credit_events: { kind: 'erase', userColumns: ['owner_id'] }, // DC-059
   referral_audit: { kind: 'erase', userColumns: ['owner_id'] }, // DC-059
+  referral_redemptions: { kind: 'erase', userColumns: ['owner_id'] }, // DC-060: reward reservations; the store reference is kept only as a SHA-256
+  referral_redemption_events: { kind: 'erase', userColumns: ['owner_id'] }, // DC-060: append-only log; store event ids are kept only as SHA-256
   profile_goals: { kind: 'erase', userColumns: ['owner_id'] },
   profile_responsibilities: { kind: 'erase', userColumns: ['owner_id'] },
   task_lists: { kind: 'erase', userColumns: ['owner_id'] },
@@ -59,6 +61,7 @@ const MAP = {
     columns: ['detail', 'event', 'id', 'receipt_id', 'recorded_at'],
   },
   deletion_verification_tokens: { kind: 'exempt', userColumns: [], why: 'SHA-256 of single-use links, bound to a receipt; no person column. Expired links are deleted by the job.' },
+  referral_offer_mappings: { kind: 'exempt', userColumns: [], why: 'DC-060: verified store offers (prices, offer ids, sandbox evidence id). No person, key or credential.' },
   usage_quota_global: { kind: 'exempt', userColumns: [], why: 'DC-048: system-wide counters keyed by unit and time window; no owner column.' },
   provider_protection: { kind: 'exempt', userColumns: [], why: 'DC-048: one row, the system-wide provider protection switch; no owner column.' },
   app_metadata: { kind: 'exempt', userColumns: [], why: 'Application settings.' },
