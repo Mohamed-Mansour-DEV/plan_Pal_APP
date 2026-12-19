@@ -59,6 +59,8 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   referral_attributions: 'Cross-owner ledger (DC-059): attributions reference the code of another owner, so it must stay in one global place; owner moves do not carry it.',
   referral_credit_events: 'Cross-owner ledger (DC-059): attributions reference the code of another owner, so it must stay in one global place; owner moves do not carry it.',
   referral_audit: 'Cross-owner ledger (DC-059): attributions reference the code of another owner, so it must stay in one global place; owner moves do not carry it.',
+  referral_redemptions: 'Reward ledger (DC-060): a reservation is tied to the credit ledger of DC-059 and to a store offer, so it stays with that ledger; owner moves do not carry it.',
+  referral_redemption_events: 'Reward ledger (DC-060): the append-only log of the reservations above; owner moves do not carry it.',
   account_deletion_receipts: 'Control-plane record; owner_id is nullable by design (SET NULL on erasure) and receipts must stay in one global place.',
 };
 

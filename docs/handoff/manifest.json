@@ -613,8 +613,8 @@
   },
   "DC-060": {
    "jira": null,
-   "repository": "not in Jira",
-   "branch": null,
+   "repository": "partial: reservation ledger, verified-offer gate and reconciliation rules built and tested; no store offer or sandbox redemption, campaigns blocked",
+   "branch": "c-dc-060",
    "tip": null,
    "prs": []
   },
@@ -634,8 +634,8 @@
   },
   "DC-063": {
    "jira": null,
-   "repository": "not in Jira",
-   "branch": null,
+   "repository": "partial: revenue import, reconciliation and contribution report built and tested on fixtures; no real store, ad network or bill data imported",
+   "branch": "c-dc-063",
    "tip": null,
    "prs": []
   },

@@ -20,6 +20,7 @@ export type TestProofClaims = {
 };
 export type TestNotificationClaims = {
   id: string; type: string; time: string; ref: string; product?: string; autoRenew?: boolean; periodEnd?: string | null; graceEnd?: string | null;
+  redemption?: { id: string; offer: string };
 };
 
 const sign = (secret: string, text: string) => createHmac('sha256', secret).update(text).digest('hex');
@@ -82,6 +83,7 @@ export class TestStoreAdapter implements StoreAdapter {
         platform: this.platform, eventId: claims.id, eventType: claims.type, eventTime, subscriptionRef: claims.ref,
         state: mapNotification(this.platform, claims.type), productId: claims.product, autoRenew: claims.autoRenew,
         periodEnd: date(claims.periodEnd), graceEnd: date(claims.graceEnd), payloadSha256: sha256(rawBody),
+        ...(claims.redemption ? { redemption: { id: String(claims.redemption.id), offerRef: String(claims.redemption.offer) } } : {}),
       };
     } catch { return null; }
   }
