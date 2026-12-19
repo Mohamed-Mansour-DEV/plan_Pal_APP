@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { PostgresDatabase } from '../../apps/api/src/database.ts';
 import { OrganizationService } from '../../apps/api/src/modules/organizations/service.ts';
+import { ContractService } from '../../apps/api/src/modules/organizations/contracts.ts';
 import { createApp } from '../../apps/api/src/app.ts';
 import { createScratchDatabase, dropScratchDatabase, migrate } from '../../scripts/db/dc046-lib.mjs';
 
@@ -9,6 +10,8 @@ export const sessionId = randomUUID();
 export const identity = { async verify(ownerId) { return { ownerId, sessionId }; } };
 export const shared = (database) => ({ transaction: (run) => database.transaction(run), ping: () => database.ping(), poolStats: () => database.poolStats?.(), ownsResource: (...a) => database.ownsResource(...a), deletionPending: (...a) => database.deletionPending(...a), async close() {} });
 export const person = () => randomUUID();
+/** SIMULATED finance operator: a made-up account id the test deployment lists in FINANCE_OPERATOR_IDS. Real ids come from the environment. */
+export const FINANCE = randomUUID();
 
 /** One scratch database and two independent pools, each with its own service: two API replicas that share only PostgreSQL. */
 export async function createEnv() {
@@ -17,7 +20,8 @@ export async function createEnv() {
   const replicas = [new PostgresDatabase(scratch.url.href), new PostgresDatabase(scratch.url.href)];
   const admin = new pg.Pool({ connectionString: scratch.url.href, max: 2 });
   const services = replicas.map((database) => new OrganizationService(database));
-  const apps = replicas.map((database, i) => createApp({ database: shared(database), identity, organizations: services[i] }));
+  const contracts = replicas.map((database) => new ContractService(database, { operators: new Set([FINANCE]) }));
+  const apps = replicas.map((database, i) => createApp({ database: shared(database), identity, organizations: services[i], contracts: contracts[i] }));
   return {
     replicas, services, apps, admin,
     sql: async (text, params) => (await admin.query(text, params)).rows,

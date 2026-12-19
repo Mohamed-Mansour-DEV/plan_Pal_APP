@@ -24,6 +24,8 @@ export const job = { id: ids.job, owner_id: ids.owner, version: 1, kind: 'classi
 const orgId = '12000000-0000-4000-8000-000000000001';
 const org = { id: orgId, name: 'Study group', role: 'owner', seat_limit: 5, seats_used: 1, created_at: t };
 const orgMember = { user_id: ids.owner, role: 'owner', joined_at: t };
+const orgContract = { organization_id: '12000000-0000-4000-8000-000000000001', state: 'active', seat_quantity: 25, seat_limit: 25, seats_used: 3, starts_at: t, ends_at: '2027-12-01T08:00:00Z', grace_ends_at: '2027-12-15T08:00:00Z', days_to_end: 346, days_to_grace_end: 360, activated_at: t, admits_new_members: true };
+const invoiceClaim = { id: '14000000-0000-4000-8000-000000000001', reference: 'FIXTURE-INV-0001', note: null, state: 'claimed', claimed_at: t, decided_at: null };
 const orgInvitation = { id: '13000000-0000-4000-8000-000000000001', role: 'member', label: 'Fixture invite', created_by: ids.owner, created_at: t, expires_at: '2026-12-09T08:00:00Z' };
 export const responseExamples = {
   UserProfile: profile, Task: task, TaskPage: { items: [task], nextCursor: null },
@@ -37,6 +39,10 @@ export const responseExamples = {
   CommandResult: { kind: 'task', value: task }, List: list, ListPage: { items: [list] }, Job: job,
   Consent: { owner_id: ids.owner, version: 1, ai_sharing: false, document_version: 'fixture-only-v1', granted_at: null, revoked_at: null },
   Organization: org, OrganizationPage: { items: [org] }, OrganizationMember: orgMember, OrganizationMemberPage: { items: [orgMember] },
+  OrganizationContract: orgContract, InvoiceClaim: invoiceClaim, InvoiceClaimPage: { items: [invoiceClaim] },
+  FinanceInvoiceClaim: { id: invoiceClaim.id, organization_id: orgContract.organization_id, reference: invoiceClaim.reference, note: null, claimed_at: t },
+  FinanceInvoiceClaimPage: { items: [{ id: invoiceClaim.id, organization_id: orgContract.organization_id, reference: invoiceClaim.reference, note: null, claimed_at: t }] },
+  ContractAuditEntry: { id: 1, action: 'activated', summary: 'Contract activated after invoice FIXTURE-INV-0001 was verified', at: t }, ContractAuditPage: { items: [{ id: 1, action: 'activated', summary: 'Contract activated after invoice FIXTURE-INV-0001 was verified', at: t }] },
   OrganizationInvitation: orgInvitation, OrganizationInvitationPage: { items: [orgInvitation] },
   OrganizationInvitationCreated: { invitation: orgInvitation, token: 'fixture-only-invitation-token-0000000000' },
   Entitlements: { tier: 'pro', entitlements: ['ad_free', 'ai', 'voice'], state: 'active', access_until: '2026-12-02T08:00:00Z', auto_renew: true, store: 'apple', account_binding_token: ids.owner, deletion_notice: 'Deleting your Plan Pal account does not cancel your subscription. Cancel it in your Apple ID subscriptions first.', checked_at: t },
@@ -67,6 +73,9 @@ export const requestExamples = {
   ConsentPatch: { expected_version: 1, ai_sharing: false, document_version: 'fixture-only-v1' },
   OrganizationCreate: { name: 'Study group' }, OrganizationMemberPatch: { role: 'admin' }, OrganizationInvitationCreate: { role: 'member', label: 'Fixture invite' },
   OrganizationInvitationAccept: { token: 'fixture-only-invitation-token-0000000000' }, OrganizationOwnershipTransfer: { new_owner_id: ids.other }, OrganizationSeatsPatch: { seat_limit: 8 },
+  InvoiceClaimCreate: { reference: 'FIXTURE-INV-0001', note: 'Paid by bank transfer' },
+  ContractTerms: { seat_quantity: 25, starts_at: t, ends_at: '2027-12-01T08:00:00Z', grace_days: 14 },
+  ContractDecision: { decision: 'verified', note: 'Matched to the finance ledger' }, ContractSuspend: { reason: 'Invoice disputed' },
   PurchaseProof: { platform: 'apple', token: 'fixture-only-proof' },
   RestoreRequest: { proofs: [{ platform: 'apple', token: 'fixture-only-proof' }] },
   ReferralStatusQuery: { platform: 'apple', territory: 'DE' },

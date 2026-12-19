@@ -2827,7 +2827,9 @@
                 "FORBIDDEN",
                 "SEAT_LIMIT_REACHED",
                 "LAST_OWNER_REQUIRED",
-                "ALREADY_MEMBER"
+                "ALREADY_MEMBER",
+                "CONTRACT_INACTIVE",
+                "CONTRACT_CONFLICT"
               ]
             },
             "message": {
@@ -3762,6 +3764,408 @@
         "outcome",
         "redemption",
         "authorization"
+      ],
+      "additionalProperties": false
+    },
+    "ContractState": {
+      "enum": [
+        "none",
+        "pending",
+        "active",
+        "grace",
+        "expired",
+        "suspended"
+      ]
+    },
+    "OrganizationContract": {
+      "type": "object",
+      "properties": {
+        "organization_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "$ref": "#/$defs/ContractState"
+        },
+        "seat_quantity": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seat_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "seats_used": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "starts_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ends_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "grace_ends_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "days_to_end": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -100000,
+              "maximum": 100000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "days_to_grace_end": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -100000,
+              "maximum": 100000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "activated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "admits_new_members": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "organization_id",
+        "state",
+        "seat_quantity",
+        "seat_limit",
+        "seats_used",
+        "starts_at",
+        "ends_at",
+        "grace_ends_at",
+        "days_to_end",
+        "days_to_grace_end",
+        "activated_at",
+        "admits_new_members"
+      ],
+      "additionalProperties": false
+    },
+    "InvoiceReference": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._/-]{1,64}$"
+    },
+    "InvoiceClaimCreate": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/InvoiceReference"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "reference"
+      ],
+      "additionalProperties": false
+    },
+    "InvoiceClaim": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reference": {
+          "$ref": "#/$defs/InvoiceReference"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "claimed",
+            "verified",
+            "rejected"
+          ]
+        },
+        "claimed_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+        },
+        "decided_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "reference",
+        "note",
+        "state",
+        "claimed_at",
+        "decided_at"
+      ],
+      "additionalProperties": false
+    },
+    "InvoiceClaimPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InvoiceClaim"
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "FinanceInvoiceClaim": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "organization_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reference": {
+          "$ref": "#/$defs/InvoiceReference"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "claimed_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+        }
+      },
+      "required": [
+        "id",
+        "organization_id",
+        "reference",
+        "note",
+        "claimed_at"
+      ],
+      "additionalProperties": false
+    },
+    "FinanceInvoiceClaimPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FinanceInvoiceClaim"
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "ContractTerms": {
+      "type": "object",
+      "properties": {
+        "seat_quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "starts_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+        },
+        "ends_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+        },
+        "grace_days": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 90
+        }
+      },
+      "required": [
+        "seat_quantity",
+        "starts_at",
+        "ends_at",
+        "grace_days"
+      ],
+      "additionalProperties": false
+    },
+    "ContractDecision": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "enum": [
+            "verified",
+            "rejected"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "decision"
+      ],
+      "additionalProperties": false
+    },
+    "ContractSuspend": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "ContractAuditEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action": {
+          "enum": [
+            "terms_set",
+            "claim_decided",
+            "activated",
+            "suspended",
+            "reinstated"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "summary",
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    "ContractAuditPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContractAuditEntry"
+          },
+          "maxItems": 200
+        }
+      },
+      "required": [
+        "items"
       ],
       "additionalProperties": false
     },

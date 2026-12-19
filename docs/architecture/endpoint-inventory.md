@@ -47,6 +47,15 @@ All paths are relative to `/api/v1`. Generated from the contract definitions. Ex
 | POST | /organization-invitations/accept | OrganizationInvitationAccept | 200 Organization | Section 8 |
 | POST | /organizations/{id}/ownership-transfer | OrganizationOwnershipTransfer | 200 Organization | Section 8 |
 | PATCH | /organizations/{id}/seats | OrganizationSeatsPatch | 200 Organization | Section 8 |
+| GET | /organizations/{id}/contract | No body / empty query | 200 OrganizationContract | Section 8 |
+| GET | /organizations/{id}/invoice-claims | No body / empty query | 200 InvoiceClaimPage | Section 8 |
+| POST | /organizations/{id}/invoice-claims | InvoiceClaimCreate | 201 InvoiceClaim | Section 8 |
+| GET | /finance/invoice-claims | No body / empty query | 200 FinanceInvoiceClaimPage | Section 8 |
+| PUT | /finance/organizations/{id}/contract | ContractTerms | 200 OrganizationContract | Section 8 |
+| POST | /finance/invoice-claims/{claim_id}/decision | ContractDecision | 200 OrganizationContract | Section 8 |
+| POST | /finance/organizations/{id}/contract/suspend | ContractSuspend | 200 OrganizationContract | Section 8 |
+| POST | /finance/organizations/{id}/contract/reinstate | No body / empty query | 200 OrganizationContract | Section 8 |
+| GET | /finance/organizations/{id}/contract-audit | No body / empty query | 200 ContractAuditPage | Section 8 |
 | GET | /entitlements | No body / empty query | 200 Entitlements | Section 8 |
 | POST | /entitlements/verify | PurchaseProof | 200 Entitlements | Section 8 |
 | POST | /entitlements/restore | RestoreRequest | 200 Entitlements | Section 8 |

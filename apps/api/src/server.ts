@@ -24,6 +24,7 @@ import { EntitlementService } from './modules/entitlements/service.js';
 import { confirmRedemptionFromStoreEvent, ReferralRedemption } from './modules/referral/redemption.js';
 import { ReferralLedger } from './modules/referral/ledger.js';
 import { readShareUrlBase, ReferralStatusReader } from './modules/referral/status.js';
+import { ContractService, readFinanceOperators } from './modules/organizations/contracts.js';
 import { TestStoreAdapter } from './modules/entitlements/test-adapter.js';
 import type { StoreAdapter } from './modules/entitlements/adapter.js';
 
@@ -65,6 +66,7 @@ async function main() {
     return { ledger, redemption, status: new ReferralStatusReader(database, ledger, redemption, readShareUrlBase(process.env)) };
   })() : undefined;
   const app = createApp({ database, clientPolicy, entitlements, ...(referrals ? { referrals } : {}),
+    contracts: new ContractService(database, { operators: readFinanceOperators(process.env) }), // DC-070: finance operators come from the environment, never from source
     trustedProxies: readTrustedProxies(process.env),
     ...(accessLog === 'off' ? {} : { accessLog: stdoutAccessLog }), // DC-029: allow-listed fields only
     ...(verifier ? { identity: verifier } : {}),
