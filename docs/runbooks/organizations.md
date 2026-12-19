@@ -1,6 +1,6 @@
 # Organizations, invitations and seats (DC-069)
 
-Operations notes for the organization identity layer. Source: `apps/api/src/modules/organizations/`, migration `db/migrations/013_dc069_organizations.sql`, contract operations `*Organization*` in `packages/contracts`.
+Operations notes for the organization identity layer. Source: `apps/api/src/modules/organizations/`, migration `db/migrations/015_dc069_organizations.sql`, contract operations `*Organization*` in `packages/contracts`.
 
 ## Model
 
@@ -48,7 +48,7 @@ A trigger refuses removing or demoting the last owner (409 `LAST_OWNER_REQUIRED`
 * Seats stuck: `SELECT o.id, o.seat_limit, count(m.*) FROM organizations o LEFT JOIN organization_members m ON m.org_id = o.id GROUP BY 1,2;`
 * Ownerless organization (should return no rows): `SELECT id FROM organizations o WHERE NOT EXISTS (SELECT 1 FROM organization_members m WHERE m.org_id = o.id AND m.role = 'owner');`
 * A user who lost every owner path cannot be fixed through the API by design; fix in SQL by setting one member's role to `owner` (the trigger allows promotion).
-* Migration number 013 leaves 012 to the referral redemption branch; whichever merges second must keep the list in `scripts/contracts/test-db.mjs` in order.
+* Migration number 015 follows 012 (DC-060), 013 (DC-058) and 014 (DC-063) on main; keep the version list in `scripts/contracts/test-db.mjs` in order.
 
 ## Not in this ticket
 

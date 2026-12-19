@@ -20,6 +20,6 @@ Also: contracts regenerated (96 schemas, 50 operations, `docs/architecture/api.y
 
 ## Files
 
-`db/migrations/013_dc069_organizations.sql`, `apps/api/src/modules/organizations/{permissions,service,route}.ts`, `apps/api/src/app.ts`, contract files (`definitions.mjs`, `validation.mjs`, fixtures, tests, generated schema and docs), `tests/organizations-db/*`, `tests/foundation/organizations.test.ts`, `vitest.organizations-db.config.ts`, CI step, `docs/runbooks/organizations.md`.
+`db/migrations/015_dc069_organizations.sql`, `apps/api/src/modules/organizations/{permissions,service,route}.ts`, `apps/api/src/app.ts`, contract files (`definitions.mjs`, `validation.mjs`, fixtures, tests, generated schema and docs), `tests/organizations-db/*`, `tests/foundation/organizations.test.ts`, `vitest.organizations-db.config.ts`, CI step, `docs/runbooks/organizations.md`.
 
-Notes for the reviewer: the ownership-transfer body field is `new_owner_id` because the API rejects any body field named `user_id` ("ownership is assigned by the server"). Migration 013 deliberately skips 012 (DC-060).
+Notes for the reviewer: the ownership-transfer body field is `new_owner_id` because the API rejects any body field named `user_id` ("ownership is assigned by the server"). Migration 015 follows main's 012 (DC-060), 013 (DC-058) and 014 (DC-063).
