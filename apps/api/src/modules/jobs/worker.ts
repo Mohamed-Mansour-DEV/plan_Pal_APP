@@ -16,6 +16,7 @@ import { classifyTask } from '../classification/policy-service.js';
 import { createClassificationPorts, saveClassification } from '../domain/classifications.js';
 import { normalizeDates, validator, type Client } from '../domain/http.js';
 import type { UsageGovernor } from '../usage/governor.js';
+import { operationIdFor } from '../usage/ledger.js';
 import { refusalFor } from './admission.js';
 import type { ClassificationJobsConfig } from './config.js';
 import {
@@ -118,13 +119,17 @@ async function execute(deps: WorkerDeps, lease: Lease): Promise<JobOutcome> {
         });
         const reserved = deps.usage ? await deps.usage.reserve({
           owner: lease.owner_id, feature: 'classification', model: deps.model ?? 'unknown',
+          // DC-058: counts against the plan allowance; background work never spends bought units.
+          funded: deps.config?.allowedOwners.has(lease.owner_id.toLowerCase()) ?? false, background: true,
+          // DC-065: one job attempt is one operation, so a re-run of the same attempt is never charged twice.
+          operationId: operationIdFor('classification', lease.id, String(lease.attempt)),
           inputTokens: CLASSIFICATION_TOKEN_ESTIMATE.input, outputTokens: CLASSIFICATION_TOKEN_ESTIMATE.output,
         }) : null;
-        if (reserved && !reserved.ok) throw reserved.refusal.scope === 'owner' ? new NotAllowed() : new Retry();
+        if (reserved && !reserved.ok) throw reserved.refusal.scope === 'owner' || reserved.refusal.scope === 'plan' ? new NotAllowed() : new Retry();
         // Every reserved call is settled exactly once, whether the provider answers or throws (the estimate stays visible).
-        let result: AdapterResult;
+        let result: AdapterResult | undefined;
         try { result = await deps.extractEvidence(input); }
-        finally { if (reserved?.ok) await deps.usage!.settle(reserved.ticket, null); }
+        finally { if (reserved?.ok) await deps.usage!.settle(reserved.ticket, null, result !== undefined && 'evidence' in result); }
         if (!('evidence' in result) && result.error.retryable && lease.attempt < lease.max_attempts) throw new Retry();
         return result;
       },

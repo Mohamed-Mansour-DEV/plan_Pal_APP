@@ -77,11 +77,27 @@ const PURGE = {
       SELECT owner_id, idempotency_key FROM execution_records WHERE retain_until < $1::timestamptz
       ORDER BY retain_until, owner_id, idempotency_key LIMIT $2 FOR UPDATE SKIP LOCKED) old
     WHERE e.owner_id = old.owner_id AND e.idempotency_key = old.idempotency_key`,
+  // DC-048 / DC-065: fixed request and quota windows are only read while they are current, so a window that ended before
+  // the grace cutoff is deleted. `window_start < $1` lets the window_start index bound the scan; the end check is exact.
+  budgetRateWindows: windowPurge('budget_rate_owner'),
+  usageQuotaOwnerWindows: windowPurge('usage_quota_owner'),
+  usageQuotaGlobalWindows: windowPurge('usage_quota_global'),
+  // DC-069: invitations of every state (pending, accepted, revoked) are removed once they are past expiry plus the grace period.
+  organizationInvitations: `
+    DELETE FROM organization_invitations WHERE id IN (
+      SELECT id FROM organization_invitations WHERE expires_at < $1::timestamptz ORDER BY expires_at, id LIMIT $2 FOR UPDATE SKIP LOCKED)`,
 } as const;
+
+function windowPurge(table: 'budget_rate_owner' | 'usage_quota_owner' | 'usage_quota_global') {
+  return `
+    DELETE FROM ${table} WHERE ctid IN (
+      SELECT ctid FROM ${table} WHERE window_start < $1::timestamptz AND window_start + make_interval(secs => window_seconds) < $1::timestamptz
+      ORDER BY window_start LIMIT $2 FOR UPDATE SKIP LOCKED)`;
+}
 
 export type PurgeResult = Record<keyof typeof PURGE, MaintenanceResult>;
 
-/** Deletes expired transient rows: proposals and drafts after expiry plus grace, execution records after retain_until. */
+/** Deletes expired transient rows: proposals, drafts and organization invitations after expiry plus grace, execution records after retain_until, finished quota and request windows after their end plus grace. */
 export async function purgeExpired(db: DatabaseDependency, now: Date, policy: RetentionPolicy = PROPOSED_RETENTION, limits: BatchLimits = DEFAULT_LIMITS): Promise<PurgeResult> {
   if (!Number.isFinite(policy.expiredGraceHours) || policy.expiredGraceHours < 0) throw new RangeError('expiredGraceHours must be >= 0.');
   const graceCutoff = new Date(now.getTime() - policy.expiredGraceHours * 3_600_000).toISOString();
@@ -89,6 +105,10 @@ export async function purgeExpired(db: DatabaseDependency, now: Date, policy: Re
     planProposals: await drain(db, limits, PURGE.planProposals, [graceCutoff], 'deleted'),
     commandDrafts: await drain(db, limits, PURGE.commandDrafts, [graceCutoff], 'deleted'),
     executionRecords: await drain(db, limits, PURGE.executionRecords, [now.toISOString()], 'deleted'),
+    budgetRateWindows: await drain(db, limits, PURGE.budgetRateWindows, [graceCutoff], 'deleted'),
+    usageQuotaOwnerWindows: await drain(db, limits, PURGE.usageQuotaOwnerWindows, [graceCutoff], 'deleted'),
+    usageQuotaGlobalWindows: await drain(db, limits, PURGE.usageQuotaGlobalWindows, [graceCutoff], 'deleted'),
+    organizationInvitations: await drain(db, limits, PURGE.organizationInvitations, [graceCutoff], 'deleted'),
   };
 }
 

@@ -23,6 +23,8 @@ const MAP = {
   referral_attributions: { kind: 'erase', userColumns: ['owner_id'] }, // DC-059
   referral_credit_events: { kind: 'erase', userColumns: ['owner_id'] }, // DC-059
   referral_audit: { kind: 'erase', userColumns: ['owner_id'] }, // DC-059
+  referral_redemptions: { kind: 'erase', userColumns: ['owner_id'] }, // DC-060: reward reservations; the store reference is kept only as a SHA-256
+  referral_redemption_events: { kind: 'erase', userColumns: ['owner_id'] }, // DC-060: append-only log; store event ids are kept only as SHA-256
   profile_goals: { kind: 'erase', userColumns: ['owner_id'] },
   profile_responsibilities: { kind: 'erase', userColumns: ['owner_id'] },
   task_lists: { kind: 'erase', userColumns: ['owner_id'] },
@@ -42,9 +44,16 @@ const MAP = {
   usage_quota_owner: { kind: 'erase', userColumns: ['owner_id'] }, // DC-048: the owner's quota counters
   store_account_bindings: { kind: 'erase', userColumns: ['owner_id'] }, // DC-056: opaque purchase binding token
   store_subscriptions: { kind: 'erase', userColumns: ['owner_id'] }, // DC-056: store subscription ids and lifecycle state, no receipts
+  plan_usage: { kind: 'erase', userColumns: ['owner_id'] }, // DC-058: the owner's plan counters for a period
+  usage_wallets: { kind: 'erase', userColumns: ['owner_id'] }, // DC-058: bought units; a SHA-256 of the purchase, no receipt
+  plan_usage_ledger: { kind: 'erase', userColumns: ['owner_id'] }, // DC-058: one row per reservation, numbers and labels only
+  budget_period_owner: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: the owner's money, token and operation counters for a period
+  budget_rate_owner: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: the owner's request windows
+  budget_reservation: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: one row per paid request; ids, labels and numbers only
+  budget_spend: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: append-only spend entries; ids, labels and numbers only
   store_events: {
-    kind: 'retain', userColumns: [], why: 'DC-056 ledger that deduplicates and orders store notifications, so a late or replayed message cannot revive an erased account. Store ids, labels, times and a SHA-256 only: no owner id, receipt, token or payload.',
-    columns: ['auto_renew', 'event_id', 'event_time', 'event_type', 'grace_end', 'mapped_state', 'outcome', 'payload_sha256', 'period_end', 'platform', 'product_id', 'received_at', 'subscription_ref'],
+    kind: 'retain', userColumns: [], why: 'DC-056 ledger that deduplicates and orders store notifications, so a late or replayed message cannot revive an erased account. Store ids, labels, times and a SHA-256 only: no owner id, receipt, token or payload. DC-060 adds the referral reservation id (a random uuid whose reservation row is erased with the account) and the store offer reference, so a notice that arrived before the purchase was bound can still confirm the redemption.',
+    columns: ['auto_renew', 'event_id', 'event_time', 'event_type', 'grace_end', 'mapped_state', 'outcome', 'payload_sha256', 'period_end', 'platform', 'product_id', 'received_at', 'redemption_id', 'redemption_offer', 'subscription_ref'],
   },
   account_deletion_receipts: {
     kind: 'retain', userColumns: ['owner_id'], why: 'The receipt proves the request. owner_id is set to NULL on completion.',
@@ -58,11 +67,37 @@ const MAP = {
     kind: 'retain', userColumns: [], why: 'Receipt id, step and row counts only. No owner id, email or content.',
     columns: ['detail', 'event', 'id', 'receipt_id', 'recorded_at'],
   },
+  revenue_store_transactions: {
+    kind: 'retain', userColumns: ['imported_by'], why: 'DC-063 financial record of store transactions. No owner id: store transaction and subscription ids are kept only as SHA-256, with amounts from the store report. imported_by names the staff operator, not an app user.',
+    columns: ['currency', 'customer_price_minor', 'imported_at', 'imported_by', 'kind', 'occurred_at', 'offer', 'platform', 'proceeds_minor', 'product_key', 'refunds_sha256', 'report_ref', 'store_fee_minor', 'subscription_sha256', 'tax_minor', 'territory', 'transaction_sha256'],
+  },
+  revenue_ad_days: {
+    kind: 'retain', userColumns: ['imported_by'], why: 'DC-063 daily ad network totals (impressions, clicks, earnings). No person data; imported_by is the staff operator.',
+    columns: ['clicks', 'currency', 'day', 'estimated_minor', 'finalized_minor', 'impressions', 'imported_at', 'imported_by', 'network', 'report_ref'],
+  },
+  revenue_costs: {
+    kind: 'retain', userColumns: ['imported_by'], why: 'DC-063 monthly bill lines. No person data; imported_by is the staff operator.',
+    columns: ['amount_minor', 'category', 'currency', 'imported_at', 'imported_by', 'month', 'note', 'source_ref'],
+  },
+  revenue_audit: {
+    kind: 'retain', userColumns: [], why: 'DC-063 log of which staff operator imported or read financial data. Counts and periods only; no app user, owner id or amount.',
+    columns: ['action', 'at', 'detail', 'id', 'operator'],
+  },
   deletion_verification_tokens: { kind: 'exempt', userColumns: [], why: 'SHA-256 of single-use links, bound to a receipt; no person column. Expired links are deleted by the job.' },
+  referral_offer_mappings: { kind: 'exempt', userColumns: [], why: 'DC-060: verified store offers (prices, offer ids, sandbox evidence id). No person, key or credential.' },
   usage_quota_global: { kind: 'exempt', userColumns: [], why: 'DC-048: system-wide counters keyed by unit and time window; no owner column.' },
+  budget_period_global: { kind: 'exempt', userColumns: [], why: 'DC-065: system-wide money and operation counters per UTC period; no owner column.' },
+  budget_policy: { kind: 'exempt', userColumns: [], why: 'DC-065: versioned ceilings (numbers and a short operator note); no person, no owner column.' },
   provider_protection: { kind: 'exempt', userColumns: [], why: 'DC-048: one row, the system-wide provider protection switch; no owner column.' },
   app_metadata: { kind: 'exempt', userColumns: [], why: 'Application settings.' },
   schema_migrations: { kind: 'exempt', userColumns: [], why: 'Migration ledger.' },
+  // DC-069: organizations. Membership is keyed by user_id (not owner_id); the foreign key to user_profiles does the erasure.
+  organizations: { kind: 'exempt', userColumns: [], why: 'DC-069: organization name and seat limit; no person column. Removed by a trigger when its last member is erased.' },
+  organization_members: { kind: 'cascade', userColumns: ['user_id'], action: 'c', why: 'DC-069: membership row; deleted with the profile (ON DELETE CASCADE). A trigger promotes a successor when the last owner goes.' },
+  organization_invitations: { kind: 'cascade', userColumns: ['accepted_by', 'created_by'], action: 'n', why: 'DC-069: stores only a SHA-256 of the token and no email; the two person references are set to NULL when the person is erased.' },
+  organization_contracts: { kind: 'exempt', userColumns: [], why: 'DC-070: licensed quantity, period and status of an organization; no person column. Removed with the organization.' },
+  organization_invoice_claims: { kind: 'cascade', userColumns: ['claimed_by', 'decided_by'], action: 'n', why: 'DC-070: an invoice reference and a status; the claimer and the deciding operator are set to NULL when their account is erased.' },
+  organization_contract_audit: { kind: 'cascade', userColumns: ['actor'], action: 'n', why: 'DC-070: append-only finance audit (references and counts, no contact data). Only the actor id is cleared on erasure; the record itself is kept as the finance evidence.' },
   task_contract_rows: { kind: 'exempt', userColumns: ['owner_id'], why: 'View over tasks; its rows go with tasks.' },
 };
 
@@ -143,6 +178,18 @@ describe('DC-040 every table that can hold a person is classified', () => {
     }
   });
 
+  it('lets organization tables (DC-069) follow erasure through their foreign keys to user_profiles', async () => {
+    for (const [table, entry] of Object.entries(MAP).filter(([, entry]) => entry.kind === 'cascade')) {
+      const { rows } = await client.query(`
+        SELECT a.attname AS col, c.confdeltype AS action FROM pg_constraint c
+        JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_class r ON r.oid = c.confrelid
+        JOIN LATERAL unnest(c.conkey) AS k(attnum) ON true JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum
+        WHERE c.contype = 'f' AND n.nspname = current_schema() AND t.relname = $1 AND r.relname = 'user_profiles'`, [table]);
+      expect(rows.map(row => row.col).sort(), `${table}: every person column references user_profiles`).toEqual([...entry.userColumns].sort());
+      for (const row of rows) expect(row.action, `${table}.${row.col}: erasure must cascade or null the reference`).toBe(entry.action);
+    }
+  });
+
   it('records why each retained or exempt table stays, and freezes the columns of retained tables', async () => {
     for (const [table, entry] of Object.entries(MAP).filter(([, entry]) => entry.kind !== 'erase')) {
       expect(entry.why, `${table}: reason`).toMatch(/\S{3}/);
@@ -150,10 +197,16 @@ describe('DC-040 every table that can hold a person is classified', () => {
     }
   });
 
-  it('has no sharing, collaboration, membership or push-token table (shared-plan decision)', async () => {
+  it('has no sharing, collaboration or push-token table beyond the DC-069 organization tables (shared-plan decision)', async () => {
     // DC-040 decision: the schema has no plan sharing. If one is added, decide what erasure
     // does to items the person shared or contributed, extend MAP, and replace this test.
     // DC-056 adds store_subscriptions: a billing record bound to one account, not a sharing or push mechanism (classified in MAP).
-    expect((await tables()).filter(table => SHARING_TABLE.test(table) && table !== 'store_subscriptions')).toEqual([]);
+    expect((await tables()).filter(table => SHARING_TABLE.test(table) && !['store_subscriptions', 'organization_members', 'organization_invitations'].includes(table))).toEqual([]);
+    // Organization administration never holds task data: no organization table references a task table, and none carries owner_id.
+    for (const table of ['organizations', 'organization_members', 'organization_invitations', 'organization_contracts', 'organization_invoice_claims', 'organization_contract_audit']) {
+      expect(await columns(table), `${table}: no owner_id`).not.toContain('owner_id');
+      const { rows } = await client.query(`SELECT r.relname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_class r ON r.oid = c.confrelid WHERE c.contype = 'f' AND t.relname = $1`, [table]);
+      expect(rows.map(row => row.relname).filter(name => !['organizations', 'user_profiles'].includes(name)), `${table}: foreign keys`).toEqual([]);
+    }
   });
 });

@@ -18,8 +18,15 @@ import { readOwnerLimits } from './security/limits.js';
 import { stdoutAccessLog } from './security/access-log.js';
 import { readClientPolicy } from './modules/compat/policy.js';
 import { readUsageLimits, UsageGovernor } from './modules/usage/governor.js';
+import { PlanMeter, readPlanPolicy } from './modules/usage/plan.js';
+import { readBudgetPolicy } from './modules/usage/budget-policy.js';
+import { BudgetLedger } from './modules/usage/ledger.js';
 import { assertTestAdapterAllowed, entitlementsEnabled, readProductMap } from './modules/entitlements/config.js';
 import { EntitlementService } from './modules/entitlements/service.js';
+import { confirmRedemptionFromStoreEvent, ReferralRedemption } from './modules/referral/redemption.js';
+import { ReferralLedger } from './modules/referral/ledger.js';
+import { readShareUrlBase, ReferralStatusReader } from './modules/referral/status.js';
+import { ContractService, readFinanceOperators } from './modules/organizations/contracts.js';
 import { TestStoreAdapter } from './modules/entitlements/test-adapter.js';
 import type { StoreAdapter } from './modules/entitlements/adapter.js';
 
@@ -38,7 +45,8 @@ async function main() {
   const accessLog = (process.env.API_ACCESS_LOG ?? '').trim().toLowerCase();
   if (!['', 'on', 'off'].includes(accessLog)) throw new ConfigurationError(['API_ACCESS_LOG']);
   const database = new PostgresDatabase(config.databaseUrl, readDatabasePoolConfig(process.env));
-  const usage = new UsageGovernor(database, readUsageLimits(process.env)); // DC-048: quotas shared through PostgreSQL by every replica
+  // DC-048: quotas shared through PostgreSQL by every replica. DC-058: plus the account's plan allowance or bought units.
+  const usage = new UsageGovernor(database, readUsageLimits(process.env), { plan: new PlanMeter(database, readPlanPolicy(process.env)), ledger: new BudgetLedger(readBudgetPolicy(process.env)) }); // DC-065: one budget ledger
   // DC-056: verified subscriptions. Off unless ENTITLEMENTS_ENABLED=true. No real Apple or Google adapter ships yet
   // (needs owner store credentials), so only the signed TEST adapter can be switched on, and only in local or test environments.
   const adapters: StoreAdapter[] = [];
@@ -48,9 +56,19 @@ async function main() {
     assertTestAdapterAllowed(process.env); // only PLANPAL_ENV=local or test; staging and production refuse
     adapters.push(new TestStoreAdapter('apple', testSecret), new TestStoreAdapter('google', testSecret));
   }
-  const entitlements = new EntitlementService(database, { adapters, products: readProductMap(process.env) });
+  const entitlements = new EntitlementService(database, { adapters, products: readProductMap(process.env), onOfferRedeemed: confirmRedemptionFromStoreEvent });
   const paid = entitlementsEnabled(process.env) ? entitlements : undefined; // feature gates use it only when enabled
-  const app = createApp({ database, clientPolicy, entitlements,
+  // DC-061: referral routes only with REFERRALS_ENABLED=true. No store offer signer ships (owner key), so an Apple
+  // promotional offer answers 503 until one is configured; Google offers need no server signature.
+  const referralsFlag = (process.env.REFERRALS_ENABLED ?? '').trim().toLowerCase();
+  if (!['', 'true', 'false'].includes(referralsFlag)) throw new ConfigurationError(['REFERRALS_ENABLED']);
+  const referrals = referralsFlag === 'true' ? (() => {
+    const ledger = new ReferralLedger(database);
+    const redemption = new ReferralRedemption(database);
+    return { ledger, redemption, status: new ReferralStatusReader(database, ledger, redemption, readShareUrlBase(process.env)) };
+  })() : undefined;
+  const app = createApp({ database, clientPolicy, entitlements, ...(referrals ? { referrals } : {}),
+    contracts: new ContractService(database, { operators: readFinanceOperators(process.env) }), // DC-070: finance operators come from the environment, never from source
     trustedProxies: readTrustedProxies(process.env),
     ...(accessLog === 'off' ? {} : { accessLog: stdoutAccessLog }), // DC-029: allow-listed fields only
     ...(verifier ? { identity: verifier } : {}),

@@ -19,6 +19,9 @@ import { configureLogging, installCrashReporter, logError } from '../observabili
 import { observedFetch } from '../observability/provider.js';
 import { purge, runNext } from '../modules/jobs/worker.js';
 import { readUsageLimits, UsageGovernor } from '../modules/usage/governor.js';
+import { PlanMeter, readPlanPolicy } from '../modules/usage/plan.js';
+import { readBudgetPolicy } from '../modules/usage/budget-policy.js';
+import { BudgetLedger } from '../modules/usage/ledger.js';
 
 async function main() {
   configureLogging({ service: 'worker' });
@@ -32,7 +35,7 @@ async function main() {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 4) throw new ConfigurationError(['CLASSIFICATION_WORKER_CONCURRENCY']);
 
   const database = new PostgresDatabase(url);
-  const usage = new UsageGovernor(database, readUsageLimits(process.env)); // DC-048: the same shared quotas as the API
+  const usage = new UsageGovernor(database, readUsageLimits(process.env), { plan: new PlanMeter(database, readPlanPolicy(process.env)), ledger: new BudgetLedger(readBudgetPolicy(process.env)) }); // DC-048 + DC-058 + DC-065: the same shared quotas, plan allowances and budget ledger as the API
   const extractEvidence = createAdapterFromEnv({ consent: databaseConsentGate(database) }, process.env, observedFetch('classification')); // DC-041: consent is read before every provider call
   const leaseMs = Number(process.env.CLASSIFIER_TIMEOUT_MS ?? DEFAULT_LIMITS.timeoutMs) + 40_000;
   const stopping = new AbortController();

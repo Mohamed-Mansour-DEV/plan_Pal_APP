@@ -92,7 +92,7 @@ export const schemas = {
   CommandResult: { oneOf: [result('task', ref('Task')), result('block', ref('ScheduleBlock')), result('plan', ref('PlanProposal')), object({ kind: { const: 'unscheduled' }, task_id: uuid })] },
   ExecutionRecord: object({ owner_id: uuid, idempotency_key: ref('IdempotencyKey'), payload_hash: { type: 'string', pattern: '^[a-f0-9]{64}$' }, result: { oneOf: [ref('AppliedPlan'), ref('CommandResult'), ref('DeletionReceipt'), ref('Task')] }, created_at: utc }),
   FieldError: object({ field: str(300, 1), message: str(500, 1) }),
-  ErrorEnvelope: object({ error: object({ code: values('UNAUTHENTICATED', 'NOT_FOUND', 'VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'QUOTA_EXHAUSTED', 'CONSENT_REQUIRED', 'PROVIDER_UNAVAILABLE', 'INTERNAL_ERROR'), message: str(1000, 1), fieldErrors: array(ref('FieldError')), requestId: str(200, 1), reset_at: utc }, ['code', 'message', 'requestId']) }),
+  ErrorEnvelope: object({ error: object({ code: values('UNAUTHENTICATED', 'NOT_FOUND', 'VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'QUOTA_EXHAUSTED', 'CONSENT_REQUIRED', 'PROVIDER_UNAVAILABLE', 'INTERNAL_ERROR', 'FORBIDDEN', 'SEAT_LIMIT_REACHED', 'LAST_OWNER_REQUIRED', 'ALREADY_MEMBER', 'CONTRACT_INACTIVE', 'CONTRACT_CONFLICT'), message: str(1000, 1), fieldErrors: array(ref('FieldError')), requestId: str(200, 1), reset_at: utc }, ['code', 'message', 'requestId']) }),
   Consent: object({ owner_id: uuid, version, ai_sharing: bool, document_version: str(100, 1), granted_at: nullable(utc), revoked_at: nullable(utc) }),
   ConsentPatch: object({ ...expected, ai_sharing: bool, document_version: str(100, 1) }),
   // DC-056: verified subscription entitlements. The server decides these from authenticated store state; a client cannot set them.
@@ -105,6 +105,73 @@ export const schemas = {
     access_until: nullable(utc), auto_renew: bool, store: nullable(values('apple', 'google')),
     account_binding_token: uuid, deletion_notice: nullable(str(500, 1)), checked_at: utc,
   }),
+  // DC-069: organizations. Every field here is administrative. Nothing in an organization schema carries or points to task content.
+  OrganizationName: { ...str(80, 1), pattern: '^\\S(?:[\\s\\S]*\\S)?$' },
+  OrganizationRole: values('owner', 'admin', 'billing', 'member'),
+  OrganizationCreate: object({ name: ref('OrganizationName') }),
+  Organization: object({ id: uuid, name: ref('OrganizationName'), role: ref('OrganizationRole'), seat_limit: integer(1, 100), seats_used: integer(0, 100), created_at: utc }),
+  OrganizationPage: object({ items: array(ref('Organization'), 100) }),
+  OrganizationMember: object({ user_id: uuid, role: ref('OrganizationRole'), joined_at: utc }),
+  OrganizationMemberPage: object({ items: array(ref('OrganizationMember'), 100) }),
+  OrganizationMemberPatch: object({ role: ref('OrganizationRole') }),
+  OrganizationInvitationCreate: object({ role: values('admin', 'billing', 'member'), label: str(80, 1) }, ['role']),
+  OrganizationInvitation: object({ id: uuid, role: values('admin', 'billing', 'member'), label: nullable(str(80, 1)), created_by: nullable(uuid), created_at: utc, expires_at: utc }),
+  OrganizationInvitationCreated: object({ invitation: ref('OrganizationInvitation'), token: str(200, 20) }),
+  OrganizationInvitationPage: object({ items: array(ref('OrganizationInvitation'), 200) }),
+  OrganizationInvitationAccept: object({ token: str(200, 20) }),
+  OrganizationOwnershipTransfer: object({ new_owner_id: uuid }),
+  OrganizationSeatsPatch: object({ seat_limit: integer(1, 100) }),
+  // DC-061: referral experience. Counts, reward state and offer terms come from the server's ledgers (DC-059, DC-060); the client sends no counts or prices.
+  ReferralStatusQuery: object({ platform: values('apple', 'google'), territory: { type: 'string', pattern: '^[A-Z]{2,3}$' } }, []),
+  ReferralStatus: object({
+    code: { type: 'string', pattern: '^[A-HJKMNP-Z2-9]{10}$' },
+    share_url: nullable({ ...str(500, 1), format: 'uri', pattern: '^https://' }),
+    friends: object({ joined: integer(0), waiting: integer(0), qualified: integer(0), under_review: integer(0) }),
+    rewards_redeemed: integer(0),
+    discount_percent: integer(0, 30),
+    next_discount_percent: nullable(integer(1, 30)),
+    qualification_days: integer(1, 365),
+    reward: values('none', 'available', 'in_progress', 'redeemed'),
+    campaign: values('open', 'blocked', 'unknown'),
+    redemption: nullable(ref('ReferralRedemption')),
+    used_code: bool,
+  }),
+  ReferralCodeEntry: object({ code: str(40, 1) }),
+  ReferralCodeAccepted: object({ accepted: { const: true } }),
+  ReferralRedeemRequest: object({
+    platform: values('apple', 'google'), product_key: values('pro_monthly', 'pro_plus_monthly'),
+    territory: { type: 'string', pattern: '^[A-Z]{2,3}$' }, idempotency_key: { ...str(100, 8), pattern: '^[A-Za-z0-9._:-]+$' },
+  }),
+  ReferralRedemption: object({
+    id: uuid, state: values('reserved', 'consumed', 'failed', 'released'),
+    platform: values('apple', 'google'), product_key: values('pro_monthly', 'pro_plus_monthly'),
+    earned_percent: integer(1, 30), effective_percent: integer(1, 100),
+    regular_price_minor: integer(1), offer_price_minor: integer(0), currency: { type: 'string', pattern: '^[A-Z]{3}$' },
+    duration: values('P1M'), expires_at: utc, store_product_id: str(150, 1), offer_ref: str(200, 1),
+  }),
+  ReferralOffer: object({
+    outcome: values('reserved', 'replayed', 'in_progress', 'already_redeemed'),
+    redemption: ref('ReferralRedemption'),
+    authorization: nullable(object({ key_id: str(200, 1), signature: str(4096, 1), issued_at: utc })),
+  }),
+  // DC-070: contract lifecycle. The client can only claim an invoice is paid; finance decisions are operator-only and audited.
+  ContractState: values('none', 'pending', 'active', 'grace', 'expired', 'suspended'),
+  OrganizationContract: object({
+    organization_id: uuid, state: ref('ContractState'), seat_quantity: nullable(integer(1, 100)), seat_limit: integer(1, 100), seats_used: integer(0, 100),
+    starts_at: nullable(utc), ends_at: nullable(utc), grace_ends_at: nullable(utc), days_to_end: nullable(integer(-100000, 100000)), days_to_grace_end: nullable(integer(-100000, 100000)),
+    activated_at: nullable(utc), admits_new_members: bool,
+  }),
+  InvoiceReference: { type: 'string', pattern: '^[A-Za-z0-9._/-]{1,64}$' },
+  InvoiceClaimCreate: object({ reference: ref('InvoiceReference'), note: str(200, 1) }, ['reference']),
+  InvoiceClaim: object({ id: uuid, reference: ref('InvoiceReference'), note: nullable(str(200, 1)), state: values('claimed', 'verified', 'rejected'), claimed_at: utc, decided_at: nullable(utc) }),
+  InvoiceClaimPage: object({ items: array(ref('InvoiceClaim'), 100) }),
+  FinanceInvoiceClaim: object({ id: uuid, organization_id: uuid, reference: ref('InvoiceReference'), note: nullable(str(200, 1)), claimed_at: utc }),
+  FinanceInvoiceClaimPage: object({ items: array(ref('FinanceInvoiceClaim'), 100) }),
+  ContractTerms: object({ seat_quantity: integer(1, 100), starts_at: utc, ends_at: utc, grace_days: integer(0, 90) }),
+  ContractDecision: object({ decision: values('verified', 'rejected'), note: str(200, 1) }, ['decision']),
+  ContractSuspend: object({ reason: str(200, 1) }),
+  ContractAuditEntry: object({ id: integer(1), action: values('terms_set', 'claim_decided', 'activated', 'suspended', 'reinstated'), summary: str(300, 0), at: utc }),
+  ContractAuditPage: object({ items: array(ref('ContractAuditEntry'), 200) }),
   JobReference: object({ job_id: uuid, status_url: { type: 'string', pattern: '^/api/v1/jobs/[0-9a-fA-F-]{36}$' } }),
   Job: object({ ...ownedVersioned, kind: values('classification', 'transcription', 'planning'), state: values('queued', 'running', 'succeeded', 'failed', 'cancelled'), source_version: version, context_version: version, attempt: integer(0), max_attempts: integer(1), result: nullable(ref('JobResult')), error: nullable(ref('ErrorEnvelope')), ...timestamps }),
   JobResult: { oneOf: [result('classification', ref('Classification')), result('transcription', ref('Transcription')), result('planning', ref('PlanProposal'))] },
@@ -164,8 +231,8 @@ schemas.PlanCreate.dependentRequired = { from: ['to'], to: ['from'] };
 // Concrete route names and JSON fields are a reviewable DC-002 design, not claims of deployed endpoints.
 export const operations = [];
 export const statusErrorCodes = {
-  401: ['UNAUTHENTICATED'], 404: ['NOT_FOUND'],
-  409: ['VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED'],
+  401: ['UNAUTHENTICATED'], 403: ['FORBIDDEN'], 404: ['NOT_FOUND'],
+  409: ['VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'SEAT_LIMIT_REACHED', 'LAST_OWNER_REQUIRED', 'ALREADY_MEMBER', 'CONTRACT_INACTIVE', 'CONTRACT_CONFLICT'],
   422: ['VALIDATION_ERROR', 'CONSENT_REQUIRED'], 429: ['RATE_LIMITED', 'QUOTA_EXHAUSTED'],
   500: ['INTERNAL_ERROR'], 503: ['PROVIDER_UNAVAILABLE'],
 };
@@ -203,9 +270,33 @@ op('get', '/jobs/{id}', 'getJob', null, 'Job');
 op('delete', '/jobs/{id}', 'cancelJob', null, 'Job', 200);
 op('get', '/consents', 'getConsent', null, 'Consent');
 op('patch', '/consents', 'patchConsent', 'ConsentPatch', 'Consent');
+op('get', '/organizations', 'listOrganizations', null, 'OrganizationPage');
+op('post', '/organizations', 'createOrganization', 'OrganizationCreate', 'Organization', 201);
+op('get', '/organizations/{id}', 'getOrganization', null, 'Organization');
+op('get', '/organizations/{id}/members', 'listOrganizationMembers', null, 'OrganizationMemberPage');
+op('patch', '/organizations/{id}/members/{user_id}', 'changeMemberRole', 'OrganizationMemberPatch', 'OrganizationMember');
+op('delete', '/organizations/{id}/members/{user_id}', 'removeMember', null, null, 204);
+op('get', '/organizations/{id}/invitations', 'listOrganizationInvitations', null, 'OrganizationInvitationPage');
+op('post', '/organizations/{id}/invitations', 'createOrganizationInvitation', 'OrganizationInvitationCreate', 'OrganizationInvitationCreated', 201);
+op('delete', '/organizations/{id}/invitations/{invitation_id}', 'revokeOrganizationInvitation', null, null, 204);
+op('post', '/organization-invitations/accept', 'acceptOrganizationInvitation', 'OrganizationInvitationAccept', 'Organization');
+op('post', '/organizations/{id}/ownership-transfer', 'transferOrganizationOwnership', 'OrganizationOwnershipTransfer', 'Organization');
+op('patch', '/organizations/{id}/seats', 'updateOrganizationSeats', 'OrganizationSeatsPatch', 'Organization');
+op('get', '/organizations/{id}/contract', 'getOrganizationContract', null, 'OrganizationContract');
+op('get', '/organizations/{id}/invoice-claims', 'listInvoiceClaims', null, 'InvoiceClaimPage');
+op('post', '/organizations/{id}/invoice-claims', 'createInvoiceClaim', 'InvoiceClaimCreate', 'InvoiceClaim', 201);
+op('get', '/finance/invoice-claims', 'listFinanceInvoiceClaims', null, 'FinanceInvoiceClaimPage');
+op('put', '/finance/organizations/{id}/contract', 'setContractTerms', 'ContractTerms', 'OrganizationContract');
+op('post', '/finance/invoice-claims/{claim_id}/decision', 'decideInvoiceClaim', 'ContractDecision', 'OrganizationContract');
+op('post', '/finance/organizations/{id}/contract/suspend', 'suspendContract', 'ContractSuspend', 'OrganizationContract');
+op('post', '/finance/organizations/{id}/contract/reinstate', 'reinstateContract', null, 'OrganizationContract');
+op('get', '/finance/organizations/{id}/contract-audit', 'listContractAudit', null, 'ContractAuditPage');
 op('get', '/entitlements', 'getEntitlements', null, 'Entitlements');
 op('post', '/entitlements/verify', 'verifyPurchase', 'PurchaseProof', 'Entitlements');
 op('post', '/entitlements/restore', 'restorePurchases', 'RestoreRequest', 'Entitlements');
+op('get', '/referrals', 'getReferralStatus', 'ReferralStatusQuery', 'ReferralStatus', 200, { input: 'query' });
+op('post', '/referrals/code', 'enterReferralCode', 'ReferralCodeEntry', 'ReferralCodeAccepted');
+op('post', '/referrals/redemptions', 'redeemReferralReward', 'ReferralRedeemRequest', 'ReferralOffer', 200, { idempotent: true });
 op('post', '/account/deletion', 'requestAccountDeletion', 'DeletionRequest', 'DeletionReceipt', 202, { idempotent: true });
 op('post', '/account/deletion-requests', 'requestPublicDeletion', 'PublicDeletionRequest', 'PublicDeletionAcknowledgment', 202, { public: true });
 op('post', '/account/deletion-requests/verify', 'verifyPublicDeletion', 'PublicDeletionVerify', 'DeletionReceipt', 202, { public: true, idempotent: true });

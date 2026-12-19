@@ -28,7 +28,7 @@ These rules decide what counts toward a limit:
 
 Override the per-owner numbers with these variables: `TRANSCRIPTIONS_PER_MINUTE` (1–60), `TRANSCRIPTIONS_PER_DAY`, `COMMANDS_PER_MINUTE` (1–120) and `COMMANDS_PER_DAY` (1–100 000). Each daily value must be at least its per-minute value. A bad value stops startup, and the error names the variable but not its value.
 
-**These per-owner limits are reliability and abuse limits, not paid quotas.** They apply equally to every funded owner. They are counted in memory **per API instance**, so with N replicas an owner can reach N times the limit. Funded quotas come from approved unit economics and use an atomic ledger shared by all replicas. They also need visible reset times. All of that is DC-065, and the single-instance limit stays a known limitation until then.
+**These per-owner limits are reliability and abuse limits, not paid quotas.** They apply equally to every funded owner. The in-memory counters are per API instance (with N replicas an owner can reach N times the limit), so they are only the cheap first line. Since DC-065 the paid provider routes also take the same request windows (per minute and per day) from the shared budget ledger in the database, together with money and token ceilings, one operation in flight per owner and the provider-wide budget, so the limits hold across replicas and devices and refusals carry a reset time. The ledger values are **ASSUMED**, not approved; see `docs/runbooks/budget-ledger.md`.
 
 ### Why voice is not retried
 

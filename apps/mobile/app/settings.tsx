@@ -45,6 +45,11 @@ export default function SettingsScreen() {
         <Button label="Plan and subscription" kind="secondary" onPress={() => router.push('/subscription')} />
       </Surface>
       <Surface>
+        <SectionTitle>Invite friends</SectionTitle>
+        <BodyText>Share your invite code and see who has joined. Rewards are shown on the invite screen.</BodyText>
+        <Button label="Invite friends" kind="secondary" onPress={() => router.push('/referrals')} />
+      </Surface>
+      <Surface>
         <SectionTitle>About this build</SectionTitle>
         <BodyText>{`Plan Pal ${config?.version ?? 'unknown'}`}</BodyText>
         <MetaText>{`Platform: ${Platform.OS} ${String(Platform.Version)}`}</MetaText>

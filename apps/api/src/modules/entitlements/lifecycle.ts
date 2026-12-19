@@ -125,6 +125,8 @@ export type StoreEvent = Readonly<{
   autoRenew?: boolean | undefined;
   periodEnd?: Date | null | undefined;
   graceEnd?: Date | null | undefined;
+  /** DC-060: set only when the store says this event redeemed one of our referral offers. `id` is the reservation id the app handed to the store. */
+  redemption?: Readonly<{ id: string; offerRef: string }> | undefined;
   payloadSha256: string;
 }>;
 
