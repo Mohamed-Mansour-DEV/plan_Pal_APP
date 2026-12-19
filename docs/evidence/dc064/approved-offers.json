@@ -1,0 +1,5 @@
+{
+  "_comment": "DC-064: offers the owner approved AND that are redeemable end to end (with test evidence). Empty until the policy (B-6) and redemption (B-4) exist. adSdks: ad/tracking packages approved with consent evidence.",
+  "offers": [],
+  "adSdks": []
+}

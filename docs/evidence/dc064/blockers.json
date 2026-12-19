@@ -1,0 +1,123 @@
+{
+  "ticket": "DC-064",
+  "checked_against": "origin/main 457a8fb (2026-12-19)",
+  "note": "State taken from the DC-055..DC-063 handoffs in main and the branch list; update a row when its evidence changes.",
+  "blockers": [
+    {
+      "id": "B-1",
+      "title": "No real Apple or Google store adapter: DC-056 verifies purchases through an interface only (no App Store Server API / JWS, no Play Developer API / RTDN); notification maps are from documentation, not sandbox events",
+      "blocks": "purchase, renew, refund, restore acceptance on a store sandbox",
+      "clears": "DC-056 follow-up (owner credentials needed)",
+      "state": "open",
+      "source": "docs/evidence/dc056/handoff.md (Not built and not verified)"
+    },
+    {
+      "id": "B-2",
+      "title": "No store purchase library in the mobile app: DC-057 paywall, restore and manage run against a test double; no iOS or Android sandbox purchase was run",
+      "blocks": "purchase and restore on iOS and Android sandbox",
+      "clears": "DC-057 follow-up (owner sandbox accounts)",
+      "state": "open",
+      "source": "docs/evidence/dc057/handoff.md"
+    },
+    {
+      "id": "B-3",
+      "title": "Production product IDs are null (DC-055 offer plan) and none exist in App Store Connect or Play Console",
+      "blocks": "acceptance: production IDs reviewed",
+      "clears": "Owner (store account holder); procedure in docs/runbooks/monetization-launch.md",
+      "state": "open",
+      "source": "docs/evidence/dc056/handoff.md (DC-055 product ids still null)"
+    },
+    {
+      "id": "B-4",
+      "title": "Store offers for referral rewards do not exist (22 per platform and territory); Apple offer-code vs promotional-offer choice and the Apple signing key are owner decisions",
+      "blocks": "refer and redeem acceptance end to end",
+      "clears": "Owner (DC-060 decisions 1-3)",
+      "state": "open",
+      "source": "docs/evidence/dc060/handoff.md",
+      "offers": [
+        {
+          "file": "apps/mobile/src/features/referrals/model.ts",
+          "text": "A free sign-up does not earn a reward."
+        },
+        {
+          "file": "apps/mobile/src/features/referrals/model.ts",
+          "text": "You earn a reward when a friend you invited subscribes and keeps their plan."
+        }
+      ]
+    },
+    {
+      "id": "B-5",
+      "title": "The web app advertises a referral discount that cannot be redeemed on the web (no web billing; store offers missing, B-4)",
+      "blocks": "acceptance: no advertised unredeemable discount",
+      "clears": "Product owner: approve the referral terms and make it redeemable, or change the web copy",
+      "state": "open",
+      "offers": [
+        {
+          "file": "apps/web/src/shell/routes.ts",
+          "text": "Invite friends to earn a discount on your next billing period."
+        }
+      ]
+    },
+    {
+      "id": "B-6",
+      "title": "Advertising (DC-062, PR #85) is not in main: no ad consent, no ad SDK, no no-reward rule on the release branch",
+      "blocks": "ad, privacy and no-reward acceptance",
+      "clears": "DC-062 merge and review",
+      "state": "open",
+      "source": "git: c-dc-062-ready not merged; no docs/evidence/dc062 in main"
+    },
+    {
+      "id": "B-7",
+      "title": "Owner-approved monetization policy does not exist: prices, trial, discounts, referral terms page (14-day window, one reward per qualified friend, monthly plans only), refund policy",
+      "blocks": "acceptance: owner-approved policy exists",
+      "clears": "Product owner (decision)",
+      "state": "open",
+      "source": "docs/evidence/dc061/handoff.md (Open items 4)"
+    },
+    {
+      "id": "B-8",
+      "title": "Customer support and refund workflow not decided (template in docs/runbooks/monetization-launch.md)",
+      "blocks": "acceptance: support/refund workflow ready",
+      "clears": "Owner + C",
+      "state": "open"
+    },
+    {
+      "id": "B-9",
+      "title": "Paid allowances are ASSUMED starting values and wallets (bought units) cannot be sold (no consumable store product)",
+      "blocks": "paid AI/voice quotas in production",
+      "clears": "Product owner (unit economics, DC-048/DC-058)",
+      "state": "open",
+      "source": "docs/evidence/dc058/handoff.md"
+    },
+    {
+      "id": "B-10",
+      "title": "DC-065 atomic AI spending ledger is not in main (arda-dc-065, PR open)",
+      "blocks": "AI spending ceilings at launch",
+      "clears": "DC-065 review and merge",
+      "state": "open"
+    },
+    {
+      "id": "B-11",
+      "title": "Revenue reporting has fixture data only: no real store report, ad report or bill imported",
+      "blocks": "economic gate (contribution with measured inputs)",
+      "clears": "Owner (store and bill exports), after launch data exists",
+      "state": "open",
+      "source": "docs/evidence/dc063/handoff.md"
+    },
+    {
+      "id": "B-12",
+      "title": "Store screenshots and privacy disclosures are not final: claims checklist has no VERIFIED row (no release candidate); App Privacy and Data safety must be redone if ads (B-6) ship",
+      "blocks": "store submission",
+      "clears": "Owner + C, after a release candidate (docs/runbooks/owner-publishing.md)",
+      "state": "open",
+      "source": "release/store-assets/claims-checklist.md"
+    },
+    {
+      "id": "B-13",
+      "title": "No load test for purchase, store-notification or redemption traffic (DC-065 load covered Free writes only)",
+      "blocks": "load acceptance",
+      "clears": "After B-1 and B-2",
+      "state": "open"
+    }
+  ]
+}
