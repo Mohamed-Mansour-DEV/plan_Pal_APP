@@ -38,6 +38,7 @@ export interface PurchaseProvider {
    * delivered at launch). Returns an unsubscribe function. A real provider must implement it.
    */
   onPurchaseUpdate?(listener: (proof: PurchaseProof) => void): () => void;
+  /**
    * DC-061, optional: the store country of the signed-in store account (Apple storefront, Play billing country), as
    * 2 or 3 capital letters. Not the device region: prices and offers follow the store account.
    */

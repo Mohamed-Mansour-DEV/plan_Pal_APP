@@ -252,6 +252,21 @@ describe(`subscription screens (${Platform.OS})`, () => {
     expect(p.calls.finish).toBe(1);
   });
 
+  it('does not finish a purchase the store completes later when the server does not grant it', async () => {
+    const s = setup();
+    s.server.verifyGrants = false;
+    let deliver: ((proof: PurchaseProof) => void) | null = null;
+    const p = provider({ onPurchaseUpdate: (listener) => { deliver = listener; return () => { deliver = null; }; } });
+    await open('/subscription');
+    await screen.findByRole('button', { name: 'Choose Pro monthly' });
+    await waitFor(() => expect(deliver).not.toBeNull());
+    deliver!({ platform: p.value.platform, token: 'approved-later' });
+    await screen.findByText(/We could not verify this purchase/);
+    expect(s.server.bodies).toContainEqual({ platform: p.value.platform, token: 'approved-later' }); // it was sent to the server
+    expect(p.calls.finish).toBe(0); // and not finished, so the store can still refund it
+    expect(screen.queryByText(/Thank you/)).toBeNull();
+  });
+
   it('Back on the plan choice means Continue with Free, and the choice is not shown again', async () => {
     const saved = new Map<string, string>();
     setChoiceStore({ get: async (key) => saved.get(key) ?? null, set: async (key, value) => void saved.set(key, value) });
