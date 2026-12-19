@@ -14,7 +14,6 @@ export const REQUEST_MICROS = 6_500;
 export const REQUEST_TOKENS = 1_400;
 
 const ROOMY = {
-  request: { maxInputTokens: 3000, maxOutputTokens: 800, maxAudioSeconds: 30 },
   owner: {
     moneyMicrosPerDay: 1_000_000_000, openOperations: 1000,
     perClass: Object.fromEntries(['pro', 'pro_plus', 'wallet', 'funded'].map((c) => [c, { moneyMicrosPerMonth: 1_000_000_000, tokensPerMonth: 1_000_000_000 }])),

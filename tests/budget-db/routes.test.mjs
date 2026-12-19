@@ -96,7 +96,7 @@ describe('quota errors keep the existing envelope and name the reset', () => {
     const owner = randomUUID();
     await subscribe(env.sql, owner);
     const provider = interpreter(OUTPUT);
-    const app = replica(0, { commands: provider, budget: roomy({ request: { maxInputTokens: 10 } }) });
+    const app = replica(0, { commands: provider, budget: roomy({ request: { command: { maxInputTokens: 10 } } }) });
     const refused = await interpret(app, owner);
     expect(refused.statusCode).toBe(422);
     expect(refused.json().error.code).toBe('VALIDATION_ERROR');

@@ -124,11 +124,12 @@ describe('one ledger across replicas: concurrent requests cannot overspend', () 
   it('per-request bounds: an oversized request is refused as such and reserves nothing', async () => {
     const [owner] = owners(1);
     const [g] = env.ledgerGovernors(roomy());
-    for (const patch of [{ inputTokens: 3001 }, { outputTokens: 801 }, { feature: 'voice', inputTokens: 0, outputTokens: 0, audioSeconds: 31 }]) {
+    for (const patch of [{ inputTokens: 3001 }, { outputTokens: 801 }, { feature: 'voice', inputTokens: 0, outputTokens: 0, audioSeconds: 31 }, { feature: 'classification', inputTokens: 3000, outputTokens: 1501 }, { audioSeconds: 1 }]) {
       expect(await g.reserve(request(owner, patch))).toMatchObject({ ok: false, refusal: { reason: 'request_too_large', scope: 'owner', unit: 'request' } });
     }
     expect((await g.reserve(request(owner, { inputTokens: 3000, outputTokens: 800 }))).ok).toBe(true); // exactly at the bound is fine
-    expect(await reservations(owner)).toBe(1);
+    expect((await g.reserve(request(owner, { feature: 'classification', inputTokens: 3000, outputTokens: 1500 }))).ok).toBe(true); // the worker's own estimate fits its bound
+    expect(await reservations(owner)).toBe(2);
   });
 });
 
