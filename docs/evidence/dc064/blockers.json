@@ -1,7 +1,7 @@
 {
   "ticket": "DC-064",
-  "checked_against": "origin/main 457a8fb (2026-12-19)",
-  "note": "State taken from the DC-055..DC-063 handoffs in main and the branch list; update a row when its evidence changes.",
+  "checked_against": "origin/main 7df894e (2026-12-20, DC-074)",
+  "note": "State taken from the DC-055..DC-073 handoffs in main and the branch list; DC-074 refreshed it. Update a row when its evidence changes.",
   "blockers": [
     {
       "id": "B-1",
@@ -80,11 +80,11 @@
     },
     {
       "id": "B-6",
-      "title": "Advertising (DC-062, PR #85) is not in main: no ad consent, no ad SDK, no no-reward rule on the release branch",
-      "blocks": "ad, privacy and no-reward acceptance",
-      "clears": "DC-062 merge and review",
+      "title": "Advertising (DC-062) is merged but PARTIAL: the AdMob SDK is not installed (no owner approval in approved-offers.json adSdks), it has never run on a device, no real ad unit, app-ads.txt or store form, and no ad can show while the template gallery has no ad slot content",
+      "blocks": "ad, privacy and no-reward acceptance on a device",
+      "clears": "Owner: approve the ad SDK and inventory, then a device run (docs/runbooks/advertising.md)",
       "state": "open",
-      "source": "git: c-dc-062-ready not merged; no docs/evidence/dc062 in main"
+      "source": "docs/evidence/dc062/handoff.md"
     },
     {
       "id": "B-7",
@@ -103,18 +103,19 @@
     },
     {
       "id": "B-9",
-      "title": "Paid allowances are ASSUMED starting values and wallets (bought units) cannot be sold (no consumable store product)",
-      "blocks": "paid AI/voice quotas in production",
-      "clears": "Product owner (unit economics, DC-048/DC-058)",
+      "title": "Paid allowances and money ceilings are ASSUMED starting values (PLAN_*, DC-065 budget policy); top-up packs are built server-side (DC-067) but no pack sizes, prices or consumable store products exist",
+      "blocks": "paid AI/voice quotas and packs in production; unit economics",
+      "clears": "Product owner (unit economics: docs/evidence/dc074/unit-economics.md)",
       "state": "open",
-      "source": "docs/evidence/dc058/handoff.md"
+      "source": "docs/evidence/dc067/handoff.md, docs/evidence/dc074/unit-economics.md"
     },
     {
       "id": "B-10",
-      "title": "DC-065 atomic AI spending ledger is not in main (arda-dc-065, PR open)",
+      "title": "DC-065 atomic AI spending ledger merged (PR #90)",
       "blocks": "AI spending ceilings at launch",
       "clears": "DC-065 review and merge",
-      "state": "open"
+      "state": "closed",
+      "evidence": "docs/evidence/dc065/handoff.md"
     },
     {
       "id": "B-11",
@@ -138,6 +139,30 @@
       "blocks": "load acceptance",
       "clears": "After B-1 and B-2",
       "state": "open"
+    },
+    {
+      "id": "B-14",
+      "title": "DC-068 usage dashboard and top-up purchase UI is not merged (PR #96, changes requested): no plan allowance or reset dates shown, no pack can be offered, native only",
+      "blocks": "billing and packs acceptance (user-facing)",
+      "clears": "DC-068 owner and reviewer",
+      "state": "open",
+      "source": "PR #96"
+    },
+    {
+      "id": "B-15",
+      "title": "Paid AI and voice have never run against the live provider in this release scope: every flow test uses a local stand-in (live evaluation needs an owner-approved key and spend, DC-025)",
+      "blocks": "paid AI/voice live flows",
+      "clears": "Owner: approve a funded live run, then record it",
+      "state": "open",
+      "source": "tests/e2e/command-live.spec.ts, tests/e2e/voice-live.spec.ts (stand-in providers)"
+    },
+    {
+      "id": "B-16",
+      "title": "No visual QA on a release candidate: no store build has been installed on the DC-053 device matrix and checked screen by screen",
+      "blocks": "actual visual QA",
+      "clears": "Owner + C, on a release candidate (docs/runbooks/owner-publishing.md)",
+      "state": "open",
+      "source": "docs/evidence/dc053"
     }
   ]
 }

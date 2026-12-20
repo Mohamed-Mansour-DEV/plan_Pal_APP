@@ -35,5 +35,8 @@ console.log(JSON.stringify({
   commit: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), dirty: status === null ? null : status !== '',
   engines: pkg.engines ?? null, workspaces, migrations, environment_variable_names: envNames,
   mobile_manifest: 'apps/mobile/scripts/release-manifest.mjs (DC-042): run for the EAS builds and keep its output beside this one',
+  // DC-074: the commercial acceptance run and the worst-case economics to keep with this release.
+  commercial_acceptance: 'scripts/release/commercial-acceptance.mjs (DC-074): run it for this commit and keep dc074-acceptance.txt beside this manifest',
+  unit_economics: 'docs/evidence/dc074/unit-economics.md (regenerate with npm run release:economics after any price, allowance or ceiling change)',
   launch_gate: { ready: gate.ready, open_blockers: gate.open.map((b) => b.id), unaccounted_offers: gate.unaccountedOffers.length, unapproved_ad_sdks: gate.unapprovedAdSdks },
 }, null, 2));

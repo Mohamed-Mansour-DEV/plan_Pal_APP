@@ -1,0 +1,103 @@
+DC-074 commercial release acceptance 2026-12-20T15:17:15.094Z | node v22.23.5 | linux
+DATABASE_URL set | mobile dependencies installed
+
+A-01 Free task-to-schedule journey with provider calls disabled
+  verdict: ACCEPTED
+  - [passed] e2e tests/e2e/journey-live.spec.ts: 1 passed (16.6s)  (manual journey sign-in to sign-out; asserts 0 provider calls)
+  - [passed] db test:budget:db -t "Free": Tests  7 passed | 61 skipped (68)  (10,000 Free writes over two replicas: 0 jobs, 0 ledger rows, 0 provider calls)
+
+A-02 Hard budget limits under concurrency
+  verdict: PASSED LOCALLY, BLOCKED  (open: B-9)
+  - [passed] db test:budget:db: Tests  68 passed (68)  (money, token and request ceilings; 60 parallel reservations on two replicas)
+  - [passed] db test:org-budgets:db: Tests  42 passed (42)  (organization per-seat and aggregate caps)
+  - [passed] db test:wallet:db -t "simultaneous": Tests  2 passed | 26 skipped (28)  (bought units never overdraw)
+  - [passed] db test:usage:db: Tests  67 passed (67)  (plan allowance metering)
+
+A-03 Paid AI and voice flows and their limits
+  verdict: PASSED LOCALLY, BLOCKED  (open: B-15)
+  - [passed] e2e tests/e2e/command-live.spec.ts: 16 passed (47.5s)  (real API, LOCAL STAND-IN provider (not live))
+  - [passed] e2e tests/e2e/voice-live.spec.ts: 1 passed (5.7s)  (real API, LOCAL STAND-IN provider (not live))
+  - [passed] db test:commands:db: Tests  17 passed (17)
+  - [passed] db test:lifecycle:db: Tests  30 passed (30)  (Pro and Pro Plus, monthly and annual allowances)
+
+A-04 Single-period referral renewal
+  verdict: PASSED LOCALLY, BLOCKED  (open: B-4)
+  - [passed] db test:redemption:db: Tests  65 passed (65)  (one billing period of the earned tier; consumed once across replicas and replays)
+  - [passed] db test:referral:db: Tests  29 passed (29)
+
+A-05 Tenant isolation
+  verdict: ACCEPTED
+  - [passed] db test:organizations:db: Tests  60 passed (60)  (another tenant's organization and contract answer like a missing one)
+  - [passed] db test:org-budgets:db -t "ANOTHER organization": Tests  1 passed | 41 skipped (42)
+  - [passed] db test:security:db: Tests  5 passed (5)
+  - [passed] e2e tests/e2e/journey-isolation-live.spec.ts: 3 passed (2.5s)
+
+A-06 Refunds
+  verdict: PASSED LOCALLY, BLOCKED  (open: B-1, B-8)
+  - [passed] db test:entitlements:db: Tests  55 passed (55)  (subscription refund revokes access)
+  - [passed] db test:wallet:db -t "refund": Tests  7 passed | 21 skipped (28)  (unused bought units revoked, used ones kept)
+  - [passed] db test:templates-ownership:db -t "refund": Tests  10 passed | 14 skipped (24)
+  - [passed] db test:revenue:db: Tests  21 passed (21)  (refunds reported apart from gross)
+
+A-07 Account restore
+  verdict: PASSED LOCALLY, BLOCKED  (open: B-2)
+  - [passed] db test:entitlements:db -t "restore": Tests  6 passed | 49 skipped (55)
+  - [passed] db test:templates-ownership:db -t "restore": Tests  7 passed | 17 skipped (24)
+  - [passed] db test:wallet:db -t "reinstall": Tests  1 passed | 27 skipped (28)
+
+A-08 No ads on both paid tiers; ads generate no grants
+  verdict: PASSED LOCALLY, BLOCKED  (open: B-6)
+  - [passed] unit tests/foundation/ads-core.test.ts: Tests  57 passed (57)  (paid ad_free requests nothing; no rewarded path)
+  - [passed] db test:lifecycle:db -t "ad-free": Tests  4 passed | 26 skipped (30)  (Pro and Pro Plus, monthly and annual, grant ad_free)
+  - [passed] mobile src/features/ads: 6 passed, 6 total  (native slot rules)
+
+A-09 Billing for all tiers and periods, and packs
+  verdict: PASSED LOCALLY, BLOCKED  (open: B-1, B-2, B-3, B-14)
+  - [passed] db test:lifecycle:db: Tests  30 passed (30)
+  - [passed] db test:entitlements:db: Tests  55 passed (55)
+  - [passed] db test:wallet:db: Tests  28 passed (28)
+
+A-10 Templates (catalog, import, paid ownership)
+  verdict: PASSED LOCALLY, BLOCKED  (open: B-3)
+  - [passed] db test:templates:db: Tests  14 passed (14)
+  - [passed] db test:templates-ownership:db: Tests  24 passed (24)
+  - [passed] e2e tests/e2e/templates-live.spec.ts: 1 passed (6.7s)
+
+A-11 Institution licenses (contracts, seats, budgets)
+  verdict: ACCEPTED
+  - [passed] db test:organizations:db: Tests  60 passed (60)
+  - [passed] db test:org-budgets:db: Tests  42 passed (42)
+
+A-12 Worst-case unit economics measured
+  verdict: PASSED LOCALLY, BLOCKED  (open: B-7, B-9)
+  - [passed] unit tests/foundation/commercial-release.test.ts: Tests  9 passed (9)  (docs/evidence/dc074/unit-economics.md is generated from the code defaults)
+
+A-13 Actual visual QA
+  verdict: NOT RUN (owner evidence only)  (open: B-12, B-16)
+
+A-14 Privacy declarations, support playbooks, revenue reports and release manifest updated
+  verdict: PASSED LOCALLY, BLOCKED  (open: B-11, B-12)
+  - [passed] gate launch gate: BLOCKED  (register, offer copy and ad SDK scan)
+
+A-15 No unresolved commercial release blockers
+  verdict: PASSED LOCALLY, BLOCKED  (open: B-1, B-2, B-3, B-4, B-5, B-6, B-7, B-8, B-9, B-11, B-12, B-13, B-14, B-15, B-16)
+  - [passed] gate launch gate: BLOCKED
+
+Open blockers (docs/evidence/dc064/blockers.json):
+  B-1: No real Apple or Google store adapter: DC-056 verifies purchases through an interface only (no App Store Server API / JWS, no Play Developer API / RTDN); notification maps are from documentation, not sandbox events
+  B-2: No store purchase library in the mobile app: DC-057 paywall, restore and manage run against a test double; no iOS or Android sandbox purchase was run
+  B-3: Production product IDs are null (DC-055 offer plan) and none exist in App Store Connect or Play Console
+  B-4: Store offers for referral rewards do not exist (22 per platform and territory); Apple offer-code vs promotional-offer choice and the Apple signing key are owner decisions
+  B-5: The web app advertises a referral discount that cannot be redeemed on the web (no web billing; store offers missing, B-4)
+  B-6: Advertising (DC-062) is merged but PARTIAL: the AdMob SDK is not installed (no owner approval in approved-offers.json adSdks), it has never run on a device, no real ad unit, app-ads.txt or store form, and no ad can show while the template gallery has no ad slot content
+  B-7: Owner-approved monetization policy does not exist: prices, trial, discounts, referral terms page (14-day window, one reward per qualified friend, monthly plans only), refund policy
+  B-8: Customer support and refund workflow not decided (template in docs/runbooks/monetization-launch.md)
+  B-9: Paid allowances and money ceilings are ASSUMED starting values (PLAN_*, DC-065 budget policy); top-up packs are built server-side (DC-067) but no pack sizes, prices or consumable store products exist
+  B-11: Revenue reporting has fixture data only: no real store report, ad report or bill imported
+  B-12: Store screenshots and privacy disclosures are not final: claims checklist has no VERIFIED row (no release candidate); App Privacy and Data safety must be redone if ads (B-6) ship
+  B-13: No load test for purchase, store-notification or redemption traffic (DC-065 load covered Free writes only)
+  B-14: DC-068 usage dashboard and top-up purchase UI is not merged (PR #96, changes requested): no plan allowance or reset dates shown, no pack can be offered, native only
+  B-15: Paid AI and voice have never run against the live provider in this release scope: every flow test uses a local stand-in (live evaluation needs an owner-approved key and spend, DC-025)
+  B-16: No visual QA on a release candidate: no store build has been installed on the DC-053 device matrix and checked screen by screen
+
+RESULT: 3 ACCEPTED, 11 PASSED LOCALLY, BLOCKED, 1 NOT RUN (owner evidence only). Commercial release NOT ACCEPTED.

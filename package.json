@@ -95,6 +95,8 @@
     "usage:alerts": "node --env-file-if-exists=.env --import tsx scripts/ops/usage-report.mjs --check",
     "revenue": "node --env-file-if-exists=.env --import tsx scripts/revenue/revenue.mjs",
     "release:acceptance": "node --env-file-if-exists=.env scripts/release/monetization-acceptance.mjs",
+    "release:commercial": "node --env-file-if-exists=.env scripts/release/commercial-acceptance.mjs",
+    "release:economics": "node --import tsx scripts/release/unit-economics.mjs",
     "release:gate": "node scripts/release/launch-gate.mjs",
     "release:manifest": "node scripts/release/manifest.mjs",
     "test:entitlements:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.entitlements-db.config.ts",

@@ -38,7 +38,17 @@ export async function dropScratchDatabase(name) {
   if (!/^planpal_dc046_[a-z0-9_]+$/.test(name)) throw new Error('Refusing to drop a database that is not a DC-046 scratch database.');
   const admin = new pg.Client({ connectionString: loopbackUrl().href });
   await admin.connect();
-  try { await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`); } finally { await admin.end(); }
+  try {
+    // DC-074: wait (up to 10 s) for the suite's own pools to finish closing. FORCE terminates any connection still open,
+    // and a pg client that is closing has no error listener left, so the termination surfaced as an uncaught error and
+    // failed suites whose tests had all passed (seen intermittently in usage, entitlements and org-budgets).
+    for (const deadline = Date.now() + 10_000; Date.now() < deadline;) {
+      const open = (await admin.query('SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()', [name])).rows[0].n;
+      if (open === 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+  } finally { await admin.end(); }
 }
 
 /**
