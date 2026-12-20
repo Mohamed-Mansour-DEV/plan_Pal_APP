@@ -1,7 +1,7 @@
 # Verified top-up wallet (DC-067)
 
 A purchased pack of AI jobs or audio seconds is granted once, spent in a fixed order, and removed again if the store refunds it.
-It builds on the DC-058 wallet (`usage_wallets`, `plan_usage_ledger`) and the DC-065 budget ledger. Migration `019`.
+It builds on the DC-058 wallet (`usage_wallets`, `plan_usage_ledger`) and the DC-065 budget ledger. Migration `020`.
 
 ## Turn it on
 
