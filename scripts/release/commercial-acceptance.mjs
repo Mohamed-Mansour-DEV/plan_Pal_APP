@@ -108,5 +108,5 @@ log(`\nRESULT: ${Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(', ')}
 writeFileSync(LOG, lines.join('\n') + '\n');
 const jsonAt = process.argv.indexOf('--json');
 if (jsonAt >= 0 && process.argv[jsonAt + 1]) writeFileSync(process.argv[jsonAt + 1], JSON.stringify({ generated_at: new Date().toISOString(), results, open_blockers: [...openIds] }, null, 2) + '\n');
-console.log(`\nlog written to ${LOG}`);
+console.log(`\nlog written to ${redact(LOG)}`); // redacted like the log itself: no user name in the path
 process.exit(results.every((r) => r.verdict === 'ACCEPTED') ? 0 : 1);

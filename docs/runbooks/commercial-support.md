@@ -2,6 +2,8 @@
 
 This is for whoever answers customers about plans, credits, referrals, templates and institution licenses. Each row says what the customer sees, what to check, what to do, and which runbook has the details. The support channel, response times and who approves a goodwill credit are owner decisions (blocker B-8): the template is in `monetization-launch.md`.
 
+**What the apps can do today.** Only subscriptions have a screen in the app (paywall, **Restore purchases**, manage; DC-057). Bought credits (top-up packs, DC-067) and template packs (DC-073) are **API only for now**: there is no purchase, restore or usage screen until DC-068 is merged (PR #96, blocker B-14). Never tell a customer to tap a button for credits or template packs; check their rows instead and escalate.
+
 **Never:**
 - ask a customer for a password, a store receipt file, or a card number;
 - edit ledger, wallet, grant or spend rows by hand;
@@ -29,9 +31,9 @@ This is for whoever answers customers about plans, credits, referrals, templates
 
 | Case | Do | Details |
 |---|---|---|
-| New phone or reinstall: plan missing | **Restore purchases** in the app (same store account and same Plan Pal account) | `subscriptions.md` |
-| Bought credits missing | Credits belong to the Plan Pal account, not the device: sign in to the same account. Restore resends old proofs, which never add twice | `topup-wallet.md` |
-| Bought templates missing | **Restore** in the template screen re-verifies store proofs | `template-ownership.md` |
+| New phone or reinstall: plan missing | **Restore purchases** in the subscription screen (same store account and same Plan Pal account) | `subscriptions.md` |
+| Bought credits missing | Credits belong to the Plan Pal account, not the device: ask them to sign in to the same account; nothing needs restoring. Check the account's wallet rows. There is no credits screen yet (DC-068 not merged, B-14). A proof sent again to `POST /api/v1/wallet/purchases` answers `duplicate` and never adds twice | `topup-wallet.md` |
+| Bought templates missing | **API only for now**: there is no template-pack screen. Check `template_pack_ownership` for the account (`revoked` means a refund). Restore is `POST /api/v1/template-packs/restore`, which only an app build with a pack screen can call; until then escalate to engineering | `template-ownership.md` |
 | "Restore says it belongs to another account" | Purchases are bound to the account that bought them and are never moved between accounts | Ask them to sign in to the account that bought it |
 
 ## Referrals (DC-059, DC-060, DC-061)
@@ -55,7 +57,7 @@ This is for whoever answers customers about plans, credits, referrals, templates
 |---|---|---|---|
 | "New members can't join" (`CONTRACT_INACTIVE`) | Contract state: pending, suspended or past grace | Finance verifies the invoice claim; nobody else can activate a contract | `institution-contracts.md` |
 | "We're out of seats" | Seat limit vs contracted quantity | The limit can't exceed the contract; a new contract term is needed | `organizations.md` |
-| "Members' AI stopped" | The organization's per-seat and aggregate budget caps | An org admin with the right role raises the caps within the contract | `organization-budgets.md` |
+| "Members' AI stopped" | The organization's per-seat and aggregate budget caps and its funding state (`GET /api/v1/organizations/{id}/budget`, readable by the org's owner, admin and billing roles) | Only a **finance operator** can change caps or funding (`PUT /api/v1/finance/organizations/{id}/budget`). The organization's owner or admin can read the report but cannot raise its own caps: send the request to a finance operator | `organization-budgets.md` |
 | Admin asks to see a member's tasks | Never possible: no organization role can read task data | Explain the privacy rule | `organizations.md` |
 
 ## Escalate to engineering
