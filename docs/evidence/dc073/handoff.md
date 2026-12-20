@@ -55,4 +55,4 @@ security 5, redemption 65, referral 29, revenue 21, compat 7. All exit 0.
 * No real Apple or Google adapter (needs the owner's store credentials and sandbox). Only the signed test double is proven; real proof and notification formats are unverified.
 * No mobile or web purchase / restore screen, and no price display.
 * DC-072's earlier behavior (a paid plan unlocks a paid pack) was replaced on purpose; the templates-db test and the web wording were updated to match.
-* Lock order: a refund notification locks the purchase owner's profile first, like purchase and restore, so a restore racing the refund of one of two purchases of the same pack no longer deadlocks (a regression test runs 40 racing rounds).
+* Lock order: a refund notification locks the purchase owner's profile first, like purchase and restore, so a restore racing the refund of one of two purchases of the same pack no longer deadlocks (a regression test runs 60 racing rounds).
