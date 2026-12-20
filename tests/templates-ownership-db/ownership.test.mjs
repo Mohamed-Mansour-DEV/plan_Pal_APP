@@ -313,6 +313,21 @@ describe('duplicates and concurrency', () => {
     }
   });
 
+  it('a restore racing the refund of one of two purchases of the same pack never answers 500 (lock order: profile, purchase, ownership)', async () => {
+    for (let round = 0; round < 60; round++) {
+      const me = await env.person();
+      const older = proof(me.binding, { product: 'test.pack.a' });
+      const newer = proof(me.binding, { product: 'test.pack.a' });
+      expect((await buy(me, older)).body.outcome).toBe('granted');
+      const [restored, refunded] = await Promise.all([
+        env.call(me.owner, 'POST', '/template-packs/restore', { proofs: [{ platform: 'apple', token: newer }, { platform: 'apple', token: older }] }, env.apps[0]),
+        env.webhook('apple', refundNotice(refOf(older)), env.apps[1]),
+      ]);
+      expect(restored.status, `restore, round ${round}`).toBe(200);
+      expect(refunded.status, `refund, round ${round}`).toBe(200);
+    }
+  });
+
   it('two different transactions for the same pack on two stores: one entitlement, kept until BOTH are refunded', async () => {
     const me = await env.person();
     const apple = proof(me.binding, { product: 'test.pack.a' });

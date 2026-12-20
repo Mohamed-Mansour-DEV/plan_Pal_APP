@@ -240,6 +240,10 @@ export class TemplatePackService {
 
   async #applyRefund(client: Client, event: PackRefundEvent): Promise<'revoked' | 'duplicate_refund' | 'noticed'> {
     const digest = packDigest(event.platform, event.purchaseRef);
+    // Same lock order as purchase and restore (owner profile, then the purchase lock, then the ownership row). Without this a restore and a
+    // refund of two purchases of one pack could deadlock.
+    const holder = (await client.query<{ owner_id: string }>('SELECT owner_id FROM template_pack_purchases WHERE purchase_digest = $1', [digest])).rows[0];
+    if (holder) await lockProfile(client, holder.owner_id);
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`template-pack:${digest}`]);
     const seen = await client.query(`
       INSERT INTO template_pack_events(platform, event_id, purchase_digest, event_time, outcome) VALUES ($1, $2, $3, $4, 'noticed')
