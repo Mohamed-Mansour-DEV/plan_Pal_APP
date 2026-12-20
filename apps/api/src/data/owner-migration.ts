@@ -54,6 +54,7 @@ export const OWNER_TABLES: readonly TableSpec[] = [
   { table: 'entitlement_transitions', keys: ['platform', 'event_id'] }, // DC-066: audit trail of plan changes
   { table: 'plan_usage', keys: ['owner_id', 'unit', 'period_start'] }, // DC-058: the owner's plan counters
   { table: 'usage_wallets', keys: ['id'] }, // DC-058: bought units (uuid ids, so ledger references survive a move)
+  { table: 'wallet_purchases', keys: ['purchase_digest'] }, // DC-067: after usage_wallets (it references them)
   { table: 'plan_usage_ledger', keys: ['operation_id'] }, // DC-058: after usage_wallets (it references them)
   { table: 'template_imports', keys: ['id'] }, // DC-072: after task_lists (it references them); task ids are uuids, so they survive a move
   { table: 'budget_period_owner', keys: ['owner_id', 'kind', 'payer', 'period_start'] }, // DC-065: the owner's money, token and operation counters (month rows per payer)

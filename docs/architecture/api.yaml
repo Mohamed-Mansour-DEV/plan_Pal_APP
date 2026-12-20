@@ -3321,6 +3321,116 @@ paths:
         idempotent: false
         requiresOwnedResources: true
         domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /wallet:
+    get:
+      operationId: getWallet
+      tags:
+        - wallet
+      summary: get Wallet
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletView'
+              example:
+                balances:
+                  ai_job: 48
+                  audio_second: 0
+                entries:
+                  - kind: debit
+                    unit: ai_job
+                    units: 2
+                    at: '2026-11-02T08:00:00Z'
+                  - kind: grant
+                    unit: ai_job
+                    units: 50
+                    at: '2026-11-02T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: null
+        input: none
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /wallet/purchases:
+    post:
+      operationId: submitTopUpPurchase
+      tags:
+        - wallet
+      summary: submit Top Up Purchase
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseProof'
+            example:
+              platform: apple
+              token: fixture-only-proof
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletPurchaseResult'
+              example:
+                outcome: granted
+                store_finish: done
+                wallet:
+                  balances:
+                    ai_job: 50
+                    audio_second: 0
+                  entries:
+                    - kind: grant
+                      unit: ai_job
+                      units: 50
+                      at: '2026-11-02T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: PurchaseProof
+        input: json
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
   /templates:
     get:
       operationId: listTemplates
@@ -6148,6 +6258,83 @@ components:
                   - active
                   - grace
                   - canceled
+    WalletUnit:
+      enum:
+        - ai_job
+        - audio_second
+    WalletEntry:
+      type: object
+      properties:
+        kind:
+          enum:
+            - grant
+            - debit
+            - revoke
+        unit:
+          $ref: '#/components/schemas/WalletUnit'
+        units:
+          type: integer
+          minimum: 1
+          maximum: 1000000000
+        at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+      required:
+        - kind
+        - unit
+        - units
+        - at
+      additionalProperties: false
+    WalletView:
+      type: object
+      properties:
+        balances:
+          type: object
+          properties:
+            ai_job:
+              type: integer
+              minimum: 0
+              maximum: 1000000000
+            audio_second:
+              type: integer
+              minimum: 0
+              maximum: 1000000000
+          required:
+            - ai_job
+            - audio_second
+          additionalProperties: false
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/WalletEntry'
+          maxItems: 50
+      required:
+        - balances
+        - entries
+      additionalProperties: false
+    WalletPurchaseResult:
+      type: object
+      properties:
+        outcome:
+          enum:
+            - granted
+            - duplicate
+            - pending
+            - refunded
+        store_finish:
+          enum:
+            - done
+            - on_device
+            - retrying
+            - not_needed
+        wallet:
+          $ref: '#/components/schemas/WalletView'
+      required:
+        - outcome
+        - store_finish
+        - wallet
+      additionalProperties: false
     OrganizationName:
       type: string
       minLength: 1
