@@ -52,6 +52,7 @@ const MAP = {
   budget_rate_owner: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: the owner's request windows
   budget_reservation: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: one row per paid request; ids, labels and numbers only
   budget_spend: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: append-only spend entries; ids, labels and numbers only
+  template_imports: { kind: 'erase', userColumns: ['owner_id'] }, // DC-072: ids, pack version and hash of an import; no task content
   store_events: {
     kind: 'retain', userColumns: [], why: 'DC-056 ledger that deduplicates and orders store notifications, so a late or replayed message cannot revive an erased account. Store ids, labels, times and a SHA-256 only: no owner id, receipt, token or payload. DC-060 adds the referral reservation id (a random uuid whose reservation row is erased with the account) and the store offer reference, so a notice that arrived before the purchase was bound can still confirm the redemption.',
     columns: ['auto_renew', 'event_id', 'event_time', 'event_type', 'grace_end', 'mapped_state', 'outcome', 'payload_sha256', 'period_end', 'platform', 'product_id', 'received_at', 'redemption_id', 'redemption_offer', 'subscription_ref'],

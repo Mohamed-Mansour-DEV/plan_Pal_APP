@@ -50,7 +50,11 @@ function isClientBodyError(error: unknown, code: unknown) {
 let shippedCatalog: Catalog | undefined;
 export const defaultCatalog = () => (shippedCatalog ??= loadCatalog());
 
+<<<<<<< m-dc-067
 export function createApp(dependencies: { wallet?: TopUpService; database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[]; clientPolicy?: ClientPolicy; entitlements?: EntitlementService; organizations?: OrganizationService; referrals?: ReferralOptions; contracts?: ContractService; templates?: TemplateOptions } = {}) {
+=======
+export function createApp(dependencies: { database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[]; clientPolicy?: ClientPolicy; entitlements?: EntitlementService; organizations?: OrganizationService; referrals?: ReferralOptions; contracts?: ContractService; templates?: TemplateOptions } = {}) {
+>>>>>>> main
   const database = dependencies.database ?? unavailableDatabase;
   // DC-041: AI-sharing consent read from the database before every provider transmission.
   const consent = dependencies.consent ?? databaseConsentGate(database);
