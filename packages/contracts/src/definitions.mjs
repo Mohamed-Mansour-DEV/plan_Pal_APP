@@ -92,7 +92,7 @@ export const schemas = {
   CommandResult: { oneOf: [result('task', ref('Task')), result('block', ref('ScheduleBlock')), result('plan', ref('PlanProposal')), object({ kind: { const: 'unscheduled' }, task_id: uuid })] },
   ExecutionRecord: object({ owner_id: uuid, idempotency_key: ref('IdempotencyKey'), payload_hash: { type: 'string', pattern: '^[a-f0-9]{64}$' }, result: { oneOf: [ref('AppliedPlan'), ref('CommandResult'), ref('DeletionReceipt'), ref('Task')] }, created_at: utc }),
   FieldError: object({ field: str(300, 1), message: str(500, 1) }),
-  ErrorEnvelope: object({ error: object({ code: values('UNAUTHENTICATED', 'NOT_FOUND', 'VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'QUOTA_EXHAUSTED', 'CONSENT_REQUIRED', 'PROVIDER_UNAVAILABLE', 'INTERNAL_ERROR', 'FORBIDDEN', 'SEAT_LIMIT_REACHED', 'LAST_OWNER_REQUIRED', 'ALREADY_MEMBER', 'CONTRACT_INACTIVE', 'CONTRACT_CONFLICT', 'TEMPLATE_ALREADY_IMPORTED'), message: str(1000, 1), fieldErrors: array(ref('FieldError')), requestId: str(200, 1), reset_at: utc }, ['code', 'message', 'requestId']) }),
+  ErrorEnvelope: object({ error: object({ code: values('UNAUTHENTICATED', 'NOT_FOUND', 'VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'VALIDATION_ERROR', 'RATE_LIMITED', 'QUOTA_EXHAUSTED', 'CONSENT_REQUIRED', 'PROVIDER_UNAVAILABLE', 'INTERNAL_ERROR', 'FORBIDDEN', 'SEAT_LIMIT_REACHED', 'LAST_OWNER_REQUIRED', 'ALREADY_MEMBER', 'CONTRACT_INACTIVE', 'CONTRACT_CONFLICT', 'TEMPLATE_ALREADY_IMPORTED', 'TEMPLATE_PACK_NOT_OWNED'), message: str(1000, 1), fieldErrors: array(ref('FieldError')), requestId: str(200, 1), reset_at: utc }, ['code', 'message', 'requestId']) }),
   Consent: object({ owner_id: uuid, version, ai_sharing: bool, document_version: str(100, 1), granted_at: nullable(utc), revoked_at: nullable(utc) }),
   ConsentPatch: object({ ...expected, ai_sharing: bool, document_version: str(100, 1) }),
   // DC-056: verified subscription entitlements. The server decides these from authenticated store state; a client cannot set them.
@@ -195,7 +195,16 @@ export const schemas = {
     id: uuid, slug: str(40, 1), version: integer(1, 999), title: str(80, 1), summary: str(300, 1), category: ref('TemplateCategory'),
     access: values('free', 'paid'), locked: bool, task_count: integer(1, 30), list_name: str(60, 1), last_imported_at: nullable(utc),
   }),
-  TemplateCatalog: object({ items: array(ref('TemplateSummary'), 200) }),
+  // DC-073: a paid pack is a non-consumable store product. 'locked' on a paid pack now means "this account does not own it"; a plan does not unlock it.
+  TemplateCatalog: object({ items: array(ref('TemplateSummary'), 200), ai_allowance_notice: str(300, 1) }),
+  OwnedTemplatePack: object({ pack_id: uuid, status: values('owned', 'revoked'), platform: values('apple', 'google'), acquired_at: utc, revoked_at: nullable(utc) }),
+  TemplatePackList: object({ items: array(ref('OwnedTemplatePack'), 200), ai_allowance_notice: str(300, 1) }),
+  TemplatePackPurchaseResult: object({
+    outcome: values('granted', 'duplicate', 'pending', 'refunded'),
+    store_finish: values('done', 'on_device', 'retrying', 'not_needed'),
+    pack_id: uuid, items: array(ref('OwnedTemplatePack'), 200), ai_allowance_notice: str(300, 1),
+  }),
+  TemplatePackRestoreResult: object({ restored: integer(0, 10), skipped: integer(0, 10), items: array(ref('OwnedTemplatePack'), 200), ai_allowance_notice: str(300, 1) }),
   TemplateVersionInfo: object({ version: integer(1, 999), published: ref('LocalDate'), changes: str(300, 1) }),
   TemplateDetail: object({
     id: uuid, slug: str(40, 1), version: integer(1, 999), title: str(80, 1), summary: str(300, 1), category: ref('TemplateCategory'),
@@ -275,7 +284,7 @@ schemas.PlanCreate.dependentRequired = { from: ['to'], to: ['from'] };
 // Concrete route names and JSON fields are a reviewable DC-002 design, not claims of deployed endpoints.
 export const operations = [];
 export const statusErrorCodes = {
-  401: ['UNAUTHENTICATED'], 403: ['FORBIDDEN'], 404: ['NOT_FOUND'],
+  401: ['UNAUTHENTICATED'], 403: ['FORBIDDEN', 'TEMPLATE_PACK_NOT_OWNED'], 404: ['NOT_FOUND'],
   409: ['VERSION_CONFLICT', 'TIME_CONFLICT', 'STALE_PROPOSAL', 'EXPIRED_PROPOSAL', 'IDEMPOTENCY_KEY_REUSED', 'SEAT_LIMIT_REACHED', 'LAST_OWNER_REQUIRED', 'ALREADY_MEMBER', 'CONTRACT_INACTIVE', 'CONTRACT_CONFLICT', 'TEMPLATE_ALREADY_IMPORTED'],
   422: ['VALIDATION_ERROR', 'CONSENT_REQUIRED'], 429: ['RATE_LIMITED', 'QUOTA_EXHAUSTED'],
   500: ['INTERNAL_ERROR'], 503: ['PROVIDER_UNAVAILABLE'],
@@ -341,6 +350,9 @@ op('post', '/entitlements/restore', 'restorePurchases', 'RestoreRequest', 'Entit
 op('get', '/wallet', 'getWallet', null, 'WalletView');
 op('post', '/wallet/purchases', 'submitTopUpPurchase', 'PurchaseProof', 'WalletPurchaseResult');
 op('get', '/templates', 'listTemplates', null, 'TemplateCatalog');
+op('get', '/template-packs', 'listTemplatePacks', null, 'TemplatePackList');
+op('post', '/template-packs/purchases', 'submitTemplatePackPurchase', 'PurchaseProof', 'TemplatePackPurchaseResult');
+op('post', '/template-packs/restore', 'restoreTemplatePacks', 'RestoreRequest', 'TemplatePackRestoreResult');
 op('get', '/templates/{id}', 'getTemplate', null, 'TemplateDetail');
 op('post', '/templates/{id}/preview', 'previewTemplate', 'TemplatePreviewRequest', 'TemplatePreview');
 op('get', '/template-imports', 'listTemplateImports', null, 'TemplateImportPage');
