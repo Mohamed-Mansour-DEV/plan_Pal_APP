@@ -27,6 +27,7 @@ import { confirmRedemptionFromStoreEvent, ReferralRedemption } from './modules/r
 import { ReferralLedger } from './modules/referral/ledger.js';
 import { readShareUrlBase, ReferralStatusReader } from './modules/referral/status.js';
 import { ContractService, readFinanceOperators } from './modules/organizations/contracts.js';
+import { OrganizationBudgetService } from './modules/organizations/budget.js';
 import { TestStoreAdapter } from './modules/entitlements/test-adapter.js';
 import { TopUpService } from './modules/wallet/service.js';
 import { readTopUpCatalog } from './modules/wallet/config.js';
@@ -98,6 +99,7 @@ async function main() {
     return { ledger, redemption, status: new ReferralStatusReader(database, ledger, redemption, readShareUrlBase(process.env)) };
   })() : undefined;
   const app = createApp({ database, clientPolicy, entitlements, wallet, templatePacks, ...(referrals ? { referrals } : {}),
+    orgBudgets: new OrganizationBudgetService(database, { operators: readFinanceOperators(process.env) }), // DC-071: the same finance operators set organization caps
     contracts: new ContractService(database, { operators: readFinanceOperators(process.env) }), // DC-070: finance operators come from the environment, never from source
     trustedProxies: readTrustedProxies(process.env),
     ...(accessLog === 'off' ? {} : { accessLog: stdoutAccessLog }), // DC-029: allow-listed fields only

@@ -51,6 +51,10 @@ All paths are relative to `/api/v1`. Generated from the contract definitions. Ex
 | GET | /organizations/{id}/invoice-claims | No body / empty query | 200 InvoiceClaimPage | Section 8 |
 | POST | /organizations/{id}/invoice-claims | InvoiceClaimCreate | 201 InvoiceClaim | Section 8 |
 | GET | /finance/invoice-claims | No body / empty query | 200 FinanceInvoiceClaimPage | Section 8 |
+| GET | /organizations/{id}/budget | No body / empty query | 200 OrganizationBudgetReport | Section 8 |
+| GET | /organizations/{id}/budget/export | No body / empty query | 200 OrganizationBudgetExport | Section 8 |
+| GET | /organizations/{id}/budget/me | No body / empty query | 200 OrganizationSeatBudget | Section 8 |
+| PUT | /finance/organizations/{id}/budget | OrganizationBudgetSet | 200 OrganizationBudgetConfig | Section 8 |
 | PUT | /finance/organizations/{id}/contract | ContractTerms | 200 OrganizationContract | Section 8 |
 | POST | /finance/invoice-claims/{claim_id}/decision | ContractDecision | 200 OrganizationContract | Section 8 |
 | POST | /finance/organizations/{id}/contract/suspend | ContractSuspend | 200 OrganizationContract | Section 8 |
