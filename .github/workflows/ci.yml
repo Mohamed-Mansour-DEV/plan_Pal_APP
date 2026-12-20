@@ -258,6 +258,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      # Public client settings for the demo APK only. Never use server credentials.
+      PLAN_PAL_API_URL: https://planpal-api.onrender.com
+      PLAN_PAL_SUPABASE_URL: https://hbyndtfufysaqmaaopdb.supabase.co
+      PLAN_PAL_SUPABASE_PUBLISHABLE_KEY: sb_publishable_J6lX2R-fSvsipdGGm_wZ0g_e7VjOOSN
       EXPO_NO_TELEMETRY: 1
       CI: 1
     steps:
@@ -296,6 +300,18 @@ jobs:
             echo "Network failure while fetching build inputs. Trying again (attempt ${attempt} of 3) in 20 seconds."
             sleep 20
           done
+      - name: Verify the release APK contains the demo sign-in configuration
+        run: |
+          python3 - <<'PY'
+          import json, os, zipfile
+          with zipfile.ZipFile("apps/mobile/android/app/build/outputs/apk/release/app-release.apk") as apk:
+              identity = json.loads(apk.read("assets/app.config")).get("extra", {}).get("identity") or {}
+          for field, var in (("apiUrl", "API_URL"), ("supabaseUrl", "SUPABASE_URL"), ("supabaseKey", "SUPABASE_PUBLISHABLE_KEY")):
+              expected = os.environ["PLAN_PAL_" + var]
+              prefix = "sb_publishable_" if field == "supabaseKey" else "https://"
+              if not expected.startswith(prefix) or identity.get(field) != expected:
+                  raise SystemExit("Missing or invalid APK setting: " + field)
+          PY
       - name: Publish the APKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
