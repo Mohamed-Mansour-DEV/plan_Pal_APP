@@ -336,11 +336,8 @@ op('get', '/finance/organizations/{id}/contract-audit', 'listContractAudit', nul
 op('get', '/entitlements', 'getEntitlements', null, 'Entitlements');
 op('post', '/entitlements/verify', 'verifyPurchase', 'PurchaseProof', 'Entitlements');
 op('post', '/entitlements/restore', 'restorePurchases', 'RestoreRequest', 'Entitlements');
-<<<<<<< m-dc-067
 op('get', '/wallet', 'getWallet', null, 'WalletView');
 op('post', '/wallet/purchases', 'submitTopUpPurchase', 'PurchaseProof', 'WalletPurchaseResult');
-=======
->>>>>>> main
 op('get', '/templates', 'listTemplates', null, 'TemplateCatalog');
 op('get', '/templates/{id}', 'getTemplate', null, 'TemplateDetail');
 op('post', '/templates/{id}/preview', 'previewTemplate', 'TemplatePreviewRequest', 'TemplatePreview');
