@@ -54,6 +54,8 @@ const MAP = {
   budget_rate_owner: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: the owner's request windows
   budget_reservation: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: one row per paid request; ids, labels and numbers only
   budget_spend: { kind: 'erase', userColumns: ['owner_id'] }, // DC-065: append-only spend entries; ids, labels and numbers only
+  template_pack_ownership: { kind: 'erase', userColumns: ['owner_id'] }, // DC-073: which paid packs the account owns; pack id, store product id, platform and a SHA-256 of the purchase
+  template_pack_purchases: { kind: 'erase', userColumns: ['owner_id'] }, // DC-073: one row per verified pack purchase; a SHA-256 of the purchase, product id and times
   template_imports: { kind: 'erase', userColumns: ['owner_id'] }, // DC-072: ids, pack version and hash of an import; no task content
   store_events: {
     kind: 'retain', userColumns: [], why: 'DC-056 ledger that deduplicates and orders store notifications, so a late or replayed message cannot revive an erased account. Store ids, labels, times and a SHA-256 only: no owner id, receipt, token or payload. DC-060 adds the referral reservation id (a random uuid whose reservation row is erased with the account) and the store offer reference, so a notice that arrived before the purchase was bound can still confirm the redemption.',
@@ -89,6 +91,8 @@ const MAP = {
   },
   deletion_verification_tokens: { kind: 'exempt', userColumns: [], why: 'SHA-256 of single-use links, bound to a receipt; no person column. Expired links are deleted by the job.' },
   referral_offer_mappings: { kind: 'exempt', userColumns: [], why: 'DC-060: verified store offers (prices, offer ids, sandbox evidence id). No person, key or credential.' },
+  template_pack_events: { kind: 'exempt', userColumns: [], why: 'DC-073: store refund notifications seen, so a repeat changes nothing. Store event id, a SHA-256 of the purchase and times; no account id. Dropped after 180 days.' },
+  template_pack_refund_notices: { kind: 'exempt', userColumns: [], why: 'DC-073: a refund that arrived before its purchase was bound. A SHA-256 of the purchase and a time; no account id. Dropped after 180 days.' },
   wallet_events: { kind: 'exempt', userColumns: [], why: 'DC-067: store refund notifications seen, so a repeat changes nothing. Store event id, a SHA-256 of the purchase and a time; no person column. Deleted after 180 days.' },
   wallet_refund_notices: { kind: 'exempt', userColumns: [], why: 'DC-067: a refund that arrived before its purchase was bound. A SHA-256 of the purchase and a time; no person column. Deleted after 180 days.' },
   usage_quota_global: { kind: 'exempt', userColumns: [], why: 'DC-048: system-wide counters keyed by unit and time window; no owner column.' },
