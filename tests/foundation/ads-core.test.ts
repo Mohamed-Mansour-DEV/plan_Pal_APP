@@ -294,11 +294,16 @@ describe('source guards', () => {
     const slot = readFileSync(path.join(root, 'apps/mobile/src/features/ads/AdSlot.tsx'), 'utf8');
     expect(slot.indexOf('decideAds(context)')).toBeLessThan(slot.indexOf('prepareAds(sdk)'));
   });
-  it('the native SDK is pinned to 17.6.1 and configured by its Expo plugin (privacy declarations: apps/mobile privacy-manifest test)', () => {
+  it('the native SDK is not installed or configured until the owner approves it in DC-064 adSdks; the slot then loads nothing', () => {
+    const approved = JSON.parse(readFileSync(path.join(root, 'docs/evidence/dc064/approved-offers.json'), 'utf8')) as { adSdks?: string[] };
     const pkg = JSON.parse(readFileSync(path.join(root, 'apps/mobile/package.json'), 'utf8')) as { dependencies: Record<string, string> };
-    expect(pkg.dependencies['react-native-google-mobile-ads']).toBe('17.6.1');
-    const lock = JSON.parse(readFileSync(path.join(root, 'apps/mobile/package-lock.json'), 'utf8')) as { packages: Record<string, { version?: string }> };
-    expect(lock.packages['node_modules/react-native-google-mobile-ads']?.version).toBe('17.6.1');
-    expect(readFileSync(path.join(root, 'apps/mobile/app.config.ts'), 'utf8')).toMatch(/\['react-native-google-mobile-ads', \{ androidAppId: adMob\.android, iosAppId: adMob\.ios, delayAppMeasurementInit: true \}\]/);
+    const lock = JSON.parse(readFileSync(path.join(root, 'apps/mobile/package-lock.json'), 'utf8')) as { packages: Record<string, unknown> };
+    const configured = /'react-native-google-mobile-ads'/.test(readFileSync(path.join(root, 'apps/mobile/app.config.ts'), 'utf8'));
+    const installed = 'react-native-google-mobile-ads' in pkg.dependencies || 'node_modules/react-native-google-mobile-ads' in lock.packages;
+    if (!(approved.adSdks ?? []).includes('react-native-google-mobile-ads')) {
+      expect({ installed, configured }).toEqual({ installed: false, configured: false });
+    }
+    // The optional require keeps the build and every slot working without the package.
+    expect(readFileSync(path.join(root, 'apps/mobile/src/features/ads/sdk.ts'), 'utf8')).toMatch(/try \{[\s\S]*require\('react-native-google-mobile-ads'\)[\s\S]*\} catch \{ return null; \}/);
   });
 });

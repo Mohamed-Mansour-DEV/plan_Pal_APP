@@ -36,18 +36,18 @@ describe('native ads build configuration', () => {
     process.env.PLAN_PAL_ADS_IOS_APP_ID = 'ca-app-pub-1234567890123456~0987654321';
     expect(load().extra?.ads).toMatchObject({ mode: 'production' });
   });
-  it('the SDK plugin gets Google sample app ids by default, the owner\'s ids when set, and refuses malformed ones', () => {
+  it('validates the AdMob app ids (Google sample ids by default, the owner\'s when set) but adds no SDK plugin while the SDK is not approved', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const plugin = () => ((require('../../../../app.config') as { default: (c: { config: object }) => { plugins?: unknown[] } }).default({ config: {} }).plugins ?? [])
-      .find((entry) => Array.isArray(entry) && entry[0] === 'react-native-google-mobile-ads') as [string, Record<string, unknown>];
-    expect(plugin()[1]).toEqual({ androidAppId: 'ca-app-pub-3940256099942544~3347511713', iosAppId: 'ca-app-pub-3940256099942544~1458002511', delayAppMeasurementInit: true });
+    const config = () => require('../../../../app.config') as { default: (c: { config: object }) => { plugins?: unknown[] }; adMobAppIds: () => { android: string; ios: string } };
+    expect(config().adMobAppIds()).toEqual({ android: 'ca-app-pub-3940256099942544~3347511713', ios: 'ca-app-pub-3940256099942544~1458002511' });
+    expect((config().default({ config: {} }).plugins ?? []).some((entry) => Array.isArray(entry) && entry[0] === 'react-native-google-mobile-ads')).toBe(false);
     jest.resetModules();
     process.env.PLAN_PAL_ADS_ANDROID_APP_ID = 'ca-app-pub-1234567890123456~1234567890';
     process.env.PLAN_PAL_ADS_IOS_APP_ID = 'ca-app-pub-1234567890123456~0987654321';
-    expect(plugin()[1]).toMatchObject({ androidAppId: 'ca-app-pub-1234567890123456~1234567890', iosAppId: 'ca-app-pub-1234567890123456~0987654321' });
+    expect(config().adMobAppIds()).toEqual({ android: 'ca-app-pub-1234567890123456~1234567890', ios: 'ca-app-pub-1234567890123456~0987654321' });
     jest.resetModules();
     process.env.PLAN_PAL_ADS_IOS_APP_ID = 'not-an-id';
-    expect(() => plugin()).toThrow(/must be AdMob app ids/);
+    expect(() => config().default({ config: {} })).toThrow(/must be AdMob app ids/);
   });
   it('rejects an unknown mode', () => {
     process.env.PLAN_PAL_ADS_MODE = 'live';
