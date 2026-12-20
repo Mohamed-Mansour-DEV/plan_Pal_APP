@@ -95,3 +95,12 @@ A non-member and a missing organization are answered alike. Every message says n
 * Rollback: stop sending funding contexts (older clients never do); the new tables can stay. Do not delete `org_budget_spend`.
 * Lock order for any new code: owner profile, then `dc071_lock_org`, then organization rows, then seat rows. Never take the organization lock after a seat row.
 * No new environment variable. `FINANCE_OPERATOR_IDS` (DC-070) decides who can set caps.
+
+### Rollout order (required)
+
+1. Deploy DC-071 to every API instance **and** to the reconcile job before any client sends a funding context. An older build never writes an `org` reservation, but its reconcile job can close one: it would subtract the organization call's estimate from the person's personal day row and never run the organization settlement, so the organization reservation would stay open and hold the cap. Nothing creates `org` rows until a client sends a funding context, so this order is safe.
+2. After the migration, validate the widened check (it was added `NOT VALID`; it is already enforced for new rows). This takes only a SHARE UPDATE EXCLUSIVE lock and does not block reservations:
+
+```sql
+ALTER TABLE budget_reservation VALIDATE CONSTRAINT budget_reservation_class_check;
+```

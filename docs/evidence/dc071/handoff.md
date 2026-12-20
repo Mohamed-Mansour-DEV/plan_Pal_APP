@@ -79,7 +79,7 @@ Operations notes: `docs/runbooks/organization-budgets.md`.
 1. The real caps per organization (money and tokens, day and month, aggregate and seat) and their approval (`org_budgets.approved`). Nothing reads `approved` at reservation time yet.
 2. Whether an organization with no DC-070 contract (`none`) may be funded when finance has set a budget row. Today it may. (`CONTRACT_STATES_THAT_BLOCK_FUNDING`.)
 3. Whether seat caps may differ per seat (today one pair of seat caps for every seat).
-4. Who may read the aggregate report: today owner, admin and billing. A different audience is one line in `permissions.ts`.
+4. Who may read the aggregate report: today owner, admin and billing. A different audience is one line in `permissions.ts`. Per-seat daily rows use pseudonymous labels, but in a small organization an admin can still tell who is who; decide whether per-seat rows are shown below a minimum organization size.
 5. Review of the `contract-approved: DC-071` marker (widening `budget_reservation.class`).
 
 ## What is NOT done

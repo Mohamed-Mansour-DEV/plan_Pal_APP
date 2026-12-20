@@ -16,7 +16,10 @@
 -- (021 is left free for the open DC-073 pull request; the number does not matter to the content.)
 
 ALTER TABLE budget_reservation DROP CONSTRAINT budget_reservation_class_check;
-ALTER TABLE budget_reservation ADD CONSTRAINT budget_reservation_class_check CHECK (class IN ('pro','pro_plus','wallet','funded','org'));
+-- NOT VALID: the migration runner holds one transaction, so a validating scan here would keep the ACCESS EXCLUSIVE lock of the DROP while
+-- it reads a table that is never purged. The new check is wider than the old one, so every existing row satisfies it. The constraint is
+-- enforced for every new row at once; validate it afterwards without a write lock (docs/runbooks/organization-budgets.md, Operations).
+ALTER TABLE budget_reservation ADD CONSTRAINT budget_reservation_class_check CHECK (class IN ('pro','pro_plus','wallet','funded','org')) NOT VALID;
 
 -- Caps per organization. Set by a finance operator, never by the organization itself. No row = the organization has no
 -- funded AI at all. 0 = nothing may be spent in that period.
