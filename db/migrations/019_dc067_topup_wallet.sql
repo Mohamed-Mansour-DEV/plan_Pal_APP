@@ -7,7 +7,7 @@
 --   * wallet_refund_notices   a refund that arrived before the purchase was bound to an account
 --   * wallet_ledger           a read-only view: credit_grant, debit and revoke entries that sum to the balance
 -- Nothing here stores a receipt, a purchase token or a raw store id: only SHA-256 digests, product ids, counts and times.
--- (018 is taken by DC-072, PR #91. If that merges first, add '018_dc072_template_imports.sql' before this file in the list in scripts/contracts/test-db.mjs.)
+-- (018 is DC-072, already in main. If merge order ever changes, rename this file and update the list in scripts/contracts/test-db.mjs.)
 
 CREATE TABLE wallet_purchases (
   -- Same digest as usage_wallets.source_digest: SHA-256 of "platform:purchase reference".
