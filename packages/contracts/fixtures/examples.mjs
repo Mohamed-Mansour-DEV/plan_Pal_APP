@@ -52,7 +52,7 @@ export const responseExamples = {
   ContractAuditEntry: { id: 1, action: 'activated', summary: 'Contract activated after invoice FIXTURE-INV-0001 was verified', at: t }, ContractAuditPage: { items: [{ id: 1, action: 'activated', summary: 'Contract activated after invoice FIXTURE-INV-0001 was verified', at: t }] },
   OrganizationInvitation: orgInvitation, OrganizationInvitationPage: { items: [orgInvitation] },
   OrganizationInvitationCreated: { invitation: orgInvitation, token: 'fixture-only-invitation-token-0000000000' },
-  Entitlements: { tier: 'pro', entitlements: ['ad_free', 'ai', 'voice'], state: 'active', access_until: '2026-12-02T08:00:00Z', auto_renew: true, store: 'apple', account_binding_token: ids.owner, deletion_notice: 'Deleting your Plan Pal account does not cancel your subscription. Cancel it in your Apple ID subscriptions first.', checked_at: t },
+  Entitlements: { tier: 'pro', entitlements: ['ad_free', 'ai', 'voice'], state: 'active', access_until: '2026-12-02T08:00:00Z', auto_renew: true, store: 'apple', billing_period: 'monthly', account_binding_token: ids.owner, deletion_notice: 'Deleting your Plan Pal account does not cancel your subscription. Cancel it in your Apple ID subscriptions first.', checked_at: t },
   DeletionReceipt: receipt, PublicDeletionAcknowledgment: { message: 'If the request is eligible, verification instructions will be sent.' },
   ReferralStatus: { code: 'ABCDEFGH23', share_url: 'https://example.invalid/r/ABCDEFGH23', friends: { joined: 3, waiting: 1, qualified: 2, under_review: 0 }, rewards_redeemed: 0, discount_percent: 12, next_discount_percent: 14, qualification_days: 14, reward: 'available', campaign: 'open', redemption: null, used_code: false },
   ReferralCodeAccepted: { accepted: true },

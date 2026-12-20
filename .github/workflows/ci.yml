@@ -102,6 +102,8 @@ jobs:
         run: npm run test:organizations:db
       - name: Verify DC-056 verified store entitlements on isolated PostgreSQL
         run: npm run test:entitlements:db
+      - name: Verify DC-066 Pro Plus and annual entitlement lifecycle on isolated PostgreSQL
+        run: npm run test:lifecycle:db
       - name: Verify DC-060 store-backed referral redemption on isolated PostgreSQL
         run: npm run test:redemption:db
       - name: Check the DC-060 verified store offers file
