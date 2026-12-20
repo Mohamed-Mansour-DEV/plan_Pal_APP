@@ -1,6 +1,6 @@
 import { createApp } from './app.js';
 import { every, samplePool, sampleQueue } from './observability/gauges.js';
-import { configureLogging, installCrashReporter } from './observability/log.js';
+import { configureLogging, installCrashReporter, logEvent } from './observability/log.js';
 import { observedFetch } from './observability/provider.js';
 import { ConfigurationError, readApiConfig, readTrustedProxies } from './config.js';
 import { PostgresDatabase } from './database.js';
@@ -21,7 +21,7 @@ import { readUsageLimits, UsageGovernor } from './modules/usage/governor.js';
 import { PlanMeter, readPlanPolicy } from './modules/usage/plan.js';
 import { readBudgetPolicy } from './modules/usage/budget-policy.js';
 import { BudgetLedger } from './modules/usage/ledger.js';
-import { assertTestAdapterAllowed, entitlementsEnabled, readProductMap } from './modules/entitlements/config.js';
+import { assertTestAdapterAllowed, catalogGaps, entitlementsEnabled, readProductMap, readProductPeriods } from './modules/entitlements/config.js';
 import { EntitlementService } from './modules/entitlements/service.js';
 import { confirmRedemptionFromStoreEvent, ReferralRedemption } from './modules/referral/redemption.js';
 import { ReferralLedger } from './modules/referral/ledger.js';
@@ -65,7 +65,16 @@ async function main() {
   }
   // DC-067: bought units. Same rule: no real store adapter ships yet, products come only from STORE_TOPUPS (none built in).
   const wallet = new TopUpService(database, planMeter, { adapters: topUpAdapters, catalog: readTopUpCatalog(process.env) });
-  const entitlements = new EntitlementService(database, { adapters, products: readProductMap(process.env), onOfferRedeemed: confirmRedemptionFromStoreEvent });
+  const products = readProductMap(process.env);
+  const periods = readProductPeriods(process.env);
+  const entitlements = new EntitlementService(database, { adapters, products, periods, onOfferRedeemed: confirmRedemptionFromStoreEvent });
+  // DC-066: say plainly (names only) when a platform's catalog lacks one of the four approved products. Not fatal: DC-055 store setup may still be open.
+  if (entitlementsEnabled(process.env)) {
+    for (const platform of ['apple', 'google'] as const) {
+      const gaps = catalogGaps(products, periods, platform);
+      if (gaps.length > 0) logEvent('entitlement_catalog_gap', { platform, missing: gaps.join(',') });
+    }
+  }
   const paid = entitlementsEnabled(process.env) ? entitlements : undefined; // feature gates use it only when enabled
   // DC-061: referral routes only with REFERRALS_ENABLED=true. No store offer signer ships (owner key), so an Apple
   // promotional offer answers 503 until one is configured; Google offers need no server signature.

@@ -50,6 +50,8 @@ export const OWNER_TABLES: readonly TableSpec[] = [
   { table: 'usage_quota_owner', keys: [] }, // DC-048: the owner's own counters move with the owner
   { table: 'store_account_bindings', keys: ['owner_id'] }, // DC-056
   { table: 'store_subscriptions', keys: ['platform', 'subscription_ref'] }, // DC-056
+  { table: 'entitlement_grants', keys: ['platform', 'subscription_ref', 'window_index'] }, // DC-066: after store_subscriptions (it references it)
+  { table: 'entitlement_transitions', keys: ['platform', 'event_id'] }, // DC-066: audit trail of plan changes
   { table: 'plan_usage', keys: ['owner_id', 'unit', 'period_start'] }, // DC-058: the owner's plan counters
   { table: 'usage_wallets', keys: ['id'] }, // DC-058: bought units (uuid ids, so ledger references survive a move)
   { table: 'wallet_purchases', keys: ['purchase_digest'] }, // DC-067: after usage_wallets (it references them)

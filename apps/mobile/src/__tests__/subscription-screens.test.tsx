@@ -121,6 +121,30 @@ describe(`subscription screens (${Platform.OS})`, () => {
     expect(screen.getByText(/You have Pro, renewing on/)).toBeTruthy();
   });
 
+  it('DC-066: offers Pro Plus monthly and yearly at the store prices, and a Pro Plus yearly purchase sends only its product and the proof', async () => {
+    const s = setup();
+    const p = provider();
+    await open('/subscription');
+    expect(await screen.findByText('Monthly: €27,99')).toBeTruthy(); // Pro Plus monthly, from the store, in the person's currency
+    expect(screen.getByText('Yearly: €259,99')).toBeTruthy();
+    for (const name of ['Choose Pro monthly', 'Choose Pro yearly', 'Choose Pro Plus monthly', 'Choose Pro Plus yearly']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
+    expect(screen.queryByText(/14\.99|139\.99|29\.99|279\.99/)).toBeNull(); // the USD reference prices are never shown
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose Pro Plus yearly' }));
+    await screen.findByText('Thank you. Your plan is active on all your devices.');
+    expect(p.calls.purchase).toEqual([['plus.y', BINDING]]);
+    expect(s.server.bodies).toEqual([{ platform: Platform.OS === 'ios' ? 'apple' : 'google', token: 'signed-proof' }]); // no tier, no price
+  });
+
+  it('DC-066: shows a Pro Plus yearly subscriber their plan with the billing period and offers no second purchase', async () => {
+    setup({ tier: 'pro_plus', billing_period: 'annual', entitlements: ['ai', 'voice', 'ad_free'], state: 'active', access_until: '2027-12-18T00:00:00Z', auto_renew: true, store: Platform.OS === 'ios' ? 'apple' : 'google' });
+    provider();
+    await open('/subscription');
+    expect(await screen.findByText(/You have Pro Plus \(yearly\), renewing on/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Choose / })).toBeNull();
+  });
+
   it('does not show buy buttons to an existing subscriber, and points a store mismatch to the right store', async () => {
     setup({ tier: 'pro', entitlements: ['ai', 'voice', 'ad_free'], state: 'active', access_until: '2027-01-18T00:00:00Z', auto_renew: true, store: Platform.OS === 'ios' ? 'google' : 'apple' });
     provider();
