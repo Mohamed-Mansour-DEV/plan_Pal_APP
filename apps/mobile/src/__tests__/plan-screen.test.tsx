@@ -6,6 +6,7 @@ import PlanScreen from '../../app/(tabs)/plan';
 import { ApiError } from '../features/identity/session';
 
 const mockApi = {
+  addFreeHours: jest.fn(),
   listSchedule: jest.fn(),
   listTasks: jest.fn(),
   proposePlan: jest.fn(),
@@ -53,6 +54,18 @@ beforeEach(() => {
 });
 
 describe('plan screen', () => {
+  it('recovers from missing availability without automatically applying the plan', async () => {
+    mockApi.proposePlan.mockResolvedValueOnce({ ...proposal, placements: [], unplaced: [
+      { task_id: 't1', reason: 'no_availability', explanation: 'Add availability.' },
+    ] }).mockResolvedValueOnce(proposal);
+    await renderPlan();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Plan my week' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save 18:00–21:00 and plan' }));
+    expect(await screen.findByText('Keep: Write report')).toBeTruthy();
+    expect(mockApi.addFreeHours).toHaveBeenCalledWith(expect.any(Object), 18, 21);
+    expect(mockApi.applyPlan).not.toHaveBeenCalled();
+  });
+
   it('shows the scheduled blocks with their task titles', async () => {
     mockApi.listSchedule.mockResolvedValue({
       items: [{ id: 'blk', task_id: 't1', start_at: '2026-12-17T09:00:00.000Z', end_at: '2026-12-17T09:30:00.000Z', source: 'auto', locked: false, version: 1, owner_id: 'o' }],
