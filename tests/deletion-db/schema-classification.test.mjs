@@ -104,6 +104,16 @@ const MAP = {
   organization_contracts: { kind: 'exempt', userColumns: [], why: 'DC-070: licensed quantity, period and status of an organization; no person column. Removed with the organization.' },
   organization_invoice_claims: { kind: 'cascade', userColumns: ['claimed_by', 'decided_by'], action: 'n', why: 'DC-070: an invoice reference and a status; the claimer and the deciding operator are set to NULL when their account is erased.' },
   organization_contract_audit: { kind: 'cascade', userColumns: ['actor'], action: 'n', why: 'DC-070: append-only finance audit (references and counts, no contact data). Only the actor id is cleared on erasure; the record itself is kept as the finance evidence.' },
+  // DC-071: organization AI budgets. Caps, counters and spend entries are organization data and hold numbers, labels and pseudonymous seat ids only.
+  org_budgets: { kind: 'exempt', userColumns: [], why: 'DC-071: caps and funding state of an organization (ASSUMED values); no person column. Removed with the organization.' },
+  org_budget_seats: { kind: 'cascade', userColumns: ['user_id'], action: 'n', why: 'DC-071: pseudonymous seat of one person in one organization (the only link from a seat to a person). The link is set to NULL when the account is erased; the seat and its counters stay as organization data.' },
+  org_budget_period: { kind: 'exempt', userColumns: [], why: 'DC-071: aggregate money and token counters per organization and period; no person column. Removed with the organization.' },
+  org_budget_seat_period: { kind: 'exempt', userColumns: [], why: 'DC-071: counters per pseudonymous seat and period; no person column. Removed with its seat.' },
+  org_budget_reservation: { kind: 'exempt', userColumns: [], why: 'DC-071: organization side of one DC-065 reservation; no person column. Goes with the reservation row when the account is erased, and an open one gives its reserved amounts back first (trigger).' },
+  org_budget_spend: {
+    kind: 'retain', userColumns: [], why: 'DC-071: append-only organization spend entries keyed by operation id. A random seat id, labels and numbers only: no person id, text or title. Organization financial data that outlives the erased account without identifying it.',
+    columns: ['basis', 'day_start', 'feature', 'id', 'micros', 'month_start', 'occurred_at', 'operation_id', 'org_id', 'outcome', 'price_version', 'seat_id', 'tokens'],
+  },
   task_contract_rows: { kind: 'exempt', userColumns: ['owner_id'], why: 'View over tasks; its rows go with tasks.' },
   wallet_ledger: { kind: 'exempt', userColumns: ['owner_id'], why: 'DC-067: view over usage_wallets and plan_usage_ledger; its rows go with them.' },
 };
@@ -210,10 +220,10 @@ describe('DC-040 every table that can hold a person is classified', () => {
     // DC-056 adds store_subscriptions: a billing record bound to one account, not a sharing or push mechanism (classified in MAP).
     expect((await tables()).filter(table => SHARING_TABLE.test(table) && !['store_subscriptions', 'organization_members', 'organization_invitations'].includes(table))).toEqual([]);
     // Organization administration never holds task data: no organization table references a task table, and none carries owner_id.
-    for (const table of ['organizations', 'organization_members', 'organization_invitations', 'organization_contracts', 'organization_invoice_claims', 'organization_contract_audit']) {
+    for (const table of ['organizations', 'organization_members', 'organization_invitations', 'organization_contracts', 'organization_invoice_claims', 'organization_contract_audit', 'org_budgets', 'org_budget_seats', 'org_budget_period', 'org_budget_seat_period', 'org_budget_spend']) {
       expect(await columns(table), `${table}: no owner_id`).not.toContain('owner_id');
       const { rows } = await client.query(`SELECT r.relname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_class r ON r.oid = c.confrelid WHERE c.contype = 'f' AND t.relname = $1`, [table]);
-      expect(rows.map(row => row.relname).filter(name => !['organizations', 'user_profiles'].includes(name)), `${table}: foreign keys`).toEqual([]);
+      expect(rows.map(row => row.relname).filter(name => !['organizations', 'user_profiles', 'org_budget_seats'].includes(name)), `${table}: foreign keys`).toEqual([]);
     }
   });
 });
