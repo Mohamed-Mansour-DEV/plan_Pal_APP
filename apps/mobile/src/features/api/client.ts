@@ -110,6 +110,22 @@ export function createApi(request: Requester) {
       return { items: data['items'] as ScheduleBlock[], schedule_version: typeof version === 'number' ? version : 0 };
     },
 
+    async addFreeHours(range: ScheduleRange, start: number, end: number) {
+      const data = await read(`/availability${queryString({ from: range.from, to: range.to })}`);
+      if (!isRecord(data) || !Array.isArray(data['items'])) throw new UnexpectedResponseError();
+      const existing = data['items'] as { start_at: string; end_at: string }[];
+      for (let day = 0; day < 7; day++) {
+        const date = new Date(range.from);
+        date.setDate(date.getDate() + day);
+        const from = date.setHours(start, 0, 0, 0);
+        const to = date.setHours(end, 0, 0, 0);
+        if (to <= Date.now() || to > Date.parse(range.to)) continue;
+        // Preserve custom windows and make retries safe after partial saves.
+        if (existing.some(w => Date.parse(w.start_at) < to && Date.parse(w.end_at) > from)) continue;
+        await send('POST', '/availability', { start_at: new Date(from).toISOString(), end_at: new Date(to).toISOString() });
+      }
+    },
+
     /** Builds a proposal. Nothing is saved until applyPlan. */
     async proposePlan(request: PlanRequest): Promise<PlanProposal> {
       const data = await send('POST', '/plans', { ...request, replan_task_ids: [] });
