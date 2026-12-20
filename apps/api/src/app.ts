@@ -27,6 +27,8 @@ import { registerOrganizations } from './modules/organizations/route.js';
 import { registerReferrals, type ReferralOptions } from './modules/referral/route.js';
 import { ContractService } from './modules/organizations/contracts.js';
 import { registerContracts } from './modules/organizations/contract-route.js';
+import { loadCatalog, type Catalog } from './modules/templates/catalog.js';
+import { registerTemplates, type TemplateOptions } from './modules/templates/route.js';
 
 declare module 'fastify' { interface FastifyInstance { accountIdle(): Promise<void> } }
 
@@ -44,7 +46,11 @@ function isClientBodyError(error: unknown, code: unknown) {
   return String(code).startsWith('FST_ERR_CTP_') && status >= 400 && status < 500;
 }
 
-export function createApp(dependencies: { wallet?: TopUpService; database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[]; clientPolicy?: ClientPolicy; entitlements?: EntitlementService; organizations?: OrganizationService; referrals?: ReferralOptions; contracts?: ContractService } = {}) {
+/** The shipped catalog, read and checked once per process. A broken catalog stops startup (file names only). */
+let shippedCatalog: Catalog | undefined;
+export const defaultCatalog = () => (shippedCatalog ??= loadCatalog());
+
+export function createApp(dependencies: { wallet?: TopUpService; database?: DatabaseDependency; identity?: IdentityVerifier; allowedOrigins?: readonly string[]; transcription?: TranscriptionOptions; commands?: CommandOptions; classification?: ClassificationJobsOptions; accessLog?: AccessLogSink; consent?: ConsentGate; account?: AccountDependencies; trustedProxies?: string[]; clientPolicy?: ClientPolicy; entitlements?: EntitlementService; organizations?: OrganizationService; referrals?: ReferralOptions; contracts?: ContractService; templates?: TemplateOptions } = {}) {
   const database = dependencies.database ?? unavailableDatabase;
   // DC-041: AI-sharing consent read from the database before every provider transmission.
   const consent = dependencies.consent ?? databaseConsentGate(database);
@@ -82,6 +88,8 @@ export function createApp(dependencies: { wallet?: TopUpService; database?: Data
   if (dependencies.referrals) registerReferrals(app, dependencies.referrals);
   // DC-070: contract lifecycle. Without an operator list nobody can use the finance routes.
   registerContracts(app, dependencies.contracts ?? new ContractService(database));
+  // DC-072: the reviewed template catalog (config/templates). Free to browse; importing creates ordinary tasks.
+  registerTemplates(app, database, dependencies.templates ?? { catalog: defaultCatalog() });
   registerTranscription(app, dependencies.transcription, consent);
   registerCommandExecution(app, database, classify);
   registerCommands(app, database, dependencies.commands, consent);
