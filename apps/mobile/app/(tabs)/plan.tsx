@@ -35,19 +35,21 @@ export default function PlanScreen() {
 
   const titles = state.status === 'ready' ? state.data.titles : {};
 
-  async function createPlan() {
+  const [includeOthers, setIncludeOthers] = useState(false);
+  async function createPlan(hours?: [number, number]) {
     if (!api || busy) return;
     setBusy(true);
     setError(null);
     setDone(null);
     try {
       const window = planWindow(new Date());
-      const next = await api.proposePlan({ ...window, include_Q3: false, include_Q4: false });
+      if (hours) await api.addFreeHours(window, ...hours);
+      const next = await api.proposePlan({ ...window, include_Q3: includeOthers, include_Q4: includeOthers });
       keyRef.current = newIdempotencyKey();
       setProposal(next);
       setSelected(next.placements.map((placement) => placement.id));
     } catch (failure) {
-      setError(describeError(failure));
+      setError(hours ? 'Some hours may already be saved. Retry the same option. ' + describeError(failure) : describeError(failure));
     } finally {
       setBusy(false);
     }
@@ -80,6 +82,18 @@ export default function PlanScreen() {
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done ? <Notice tone="info">{done}</Notice> : null}
 
+      {!proposal || proposal.placements.length === 0 ? (
+        <Button kind="secondary" label={includeOthers ? 'Use Q1 and Q2 only' : 'Include Q3 and Q4 too'}
+          disabled={busy} onPress={() => { setIncludeOthers(!includeOthers); setProposal(null); }} />
+      ) : null}
+      {proposal?.unplaced.some(item => item.reason === 'no_availability') ? (
+        <Surface>
+          <SectionTitle>When are you free?</SectionTitle>
+          <MetaText>Save daily availability for the next 7 days starting today (phone time), including weekends. We’ll suggest task times for you to review.</MetaText>
+          <Button label="Save 09:00–17:00 and plan" disabled={busy || !online} onPress={() => void createPlan([9, 17])} />
+          <Button kind="secondary" label="Save 18:00–21:00 and plan" disabled={busy || !online} onPress={() => void createPlan([18, 21])} />
+        </Surface>
+      ) : null}
       {proposal ? (
         <ProposalReview
           proposal={proposal}
@@ -145,7 +159,7 @@ function ProposalReview({
   return (
     <Surface>
       <SectionTitle>Proposed plan</SectionTitle>
-      <MetaText>Choose what to keep. Nothing is saved until you apply.</MetaText>
+      <MetaText>Choose what to keep. Task times are saved only when you apply.</MetaText>
       {proposal.warnings.map((warning) => (
         <Notice key={warning} tone="info">
           {warning}
