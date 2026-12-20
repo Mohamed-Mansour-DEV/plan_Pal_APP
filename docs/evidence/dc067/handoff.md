@@ -3,7 +3,7 @@
 ```text
 Ticket: DC-067 (SCRUM-103). Owner B, reviewer C. Estimate 24 h.
 Single final outcome: a durable wallet grants and spends purchased AI/audio credits exactly once.
-Based on main with DC-065 (PR #90, migration 017) merged. Migration: db/migrations/019_dc067_topup_wallet.sql (018 is DC-072, already merged).
+Based on main with DC-065 (PR #90, migration 017) merged. Migration: db/migrations/020_dc067_topup_wallet.sql (018 is DC-072, 019 is DC-066 in PR #94).
 ```
 
 ## What was built
@@ -36,4 +36,4 @@ build, typecheck, lint, `contracts:check`, `npm test` (978 passed), DB suites: w
 
 * Real Apple and Google store adapters and credentials (only the signed test double is exercised).
 * Pack sizes, product ids and prices (`STORE_TOPUPS`; none built in).
-* Migration number: this one is 019 because 018 is DC-072 (merged). Nothing else refers to the number except the list in `scripts/contracts/test-db.mjs`.
+* Migration number: this one is 020 because 018 is DC-072 (merged) and 019 is DC-066 (PR #94). Nothing else refers to the number except the list in `scripts/contracts/test-db.mjs`.
