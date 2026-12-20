@@ -3459,6 +3459,9 @@ paths:
                     task_count: 1
                     list_name: Exam preparation
                     last_imported_at: null
+                ai_allowance_notice: >-
+                  Template packs and the AI allowance are separate. Buying a pack gives no AI units, and an AI plan or
+                  bought AI units do not unlock paid packs.
         '401':
           $ref: '#/components/responses/Error401'
         '403':
@@ -3478,6 +3481,174 @@ paths:
       x-plan-pal-contract:
         requestSchema: null
         input: none
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /template-packs:
+    get:
+      operationId: listTemplatePacks
+      tags:
+        - template-packs
+      summary: list Template Packs
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplatePackList'
+              example:
+                items:
+                  - pack_id: a0000000-0000-4000-8000-000000000001
+                    status: owned
+                    platform: apple
+                    acquired_at: '2026-11-02T08:00:00Z'
+                    revoked_at: null
+                ai_allowance_notice: >-
+                  Template packs and the AI allowance are separate. Buying a pack gives no AI units, and an AI plan or
+                  bought AI units do not unlock paid packs.
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: null
+        input: none
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /template-packs/purchases:
+    post:
+      operationId: submitTemplatePackPurchase
+      tags:
+        - template-packs
+      summary: submit Template Pack Purchase
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseProof'
+            example:
+              platform: apple
+              token: fixture-only-proof
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplatePackPurchaseResult'
+              example:
+                outcome: granted
+                store_finish: done
+                pack_id: a0000000-0000-4000-8000-000000000001
+                items:
+                  - pack_id: a0000000-0000-4000-8000-000000000001
+                    status: owned
+                    platform: apple
+                    acquired_at: '2026-11-02T08:00:00Z'
+                    revoked_at: null
+                ai_allowance_notice: >-
+                  Template packs and the AI allowance are separate. Buying a pack gives no AI units, and an AI plan or
+                  bought AI units do not unlock paid packs.
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: PurchaseProof
+        input: json
+        paidProviderBoundary: false
+        idempotent: false
+        requiresOwnedResources: true
+        domainRules: See dc002-decisions.md; schemas do not prove authorization or paid funding.
+  /template-packs/restore:
+    post:
+      operationId: restoreTemplatePacks
+      tags:
+        - template-packs
+      summary: restore Template Packs
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreRequest'
+            example:
+              proofs:
+                - platform: apple
+                  token: fixture-only-proof
+      responses:
+        '200':
+          description: Schema-valid successful result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplatePackRestoreResult'
+              example:
+                restored: 1
+                skipped: 0
+                items:
+                  - pack_id: a0000000-0000-4000-8000-000000000001
+                    status: owned
+                    platform: apple
+                    acquired_at: '2026-11-02T08:00:00Z'
+                    revoked_at: null
+                ai_allowance_notice: >-
+                  Template packs and the AI allowance are separate. Buying a pack gives no AI units, and an AI plan or
+                  bought AI units do not unlock paid packs.
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-plan-pal-contract:
+        requestSchema: RestoreRequest
+        input: json
         paidProviderBoundary: false
         idempotent: false
         requiresOwnedResources: true
@@ -6046,6 +6217,7 @@ components:
                 - CONTRACT_INACTIVE
                 - CONTRACT_CONFLICT
                 - TEMPLATE_ALREADY_IMPORTED
+                - TEMPLATE_PACK_NOT_OWNED
             message:
               type: string
               minLength: 1
@@ -7170,8 +7342,120 @@ components:
           items:
             $ref: '#/components/schemas/TemplateSummary'
           maxItems: 200
+        ai_allowance_notice:
+          type: string
+          minLength: 1
+          maxLength: 300
       required:
         - items
+        - ai_allowance_notice
+      additionalProperties: false
+    OwnedTemplatePack:
+      type: object
+      properties:
+        pack_id:
+          type: string
+          format: uuid
+        status:
+          enum:
+            - owned
+            - revoked
+        platform:
+          enum:
+            - apple
+            - google
+        acquired_at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+        revoked_at:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$
+            - type: 'null'
+      required:
+        - pack_id
+        - status
+        - platform
+        - acquired_at
+        - revoked_at
+      additionalProperties: false
+    TemplatePackList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnedTemplatePack'
+          maxItems: 200
+        ai_allowance_notice:
+          type: string
+          minLength: 1
+          maxLength: 300
+      required:
+        - items
+        - ai_allowance_notice
+      additionalProperties: false
+    TemplatePackPurchaseResult:
+      type: object
+      properties:
+        outcome:
+          enum:
+            - granted
+            - duplicate
+            - pending
+            - refunded
+        store_finish:
+          enum:
+            - done
+            - on_device
+            - retrying
+            - not_needed
+        pack_id:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnedTemplatePack'
+          maxItems: 200
+        ai_allowance_notice:
+          type: string
+          minLength: 1
+          maxLength: 300
+      required:
+        - outcome
+        - store_finish
+        - pack_id
+        - items
+        - ai_allowance_notice
+      additionalProperties: false
+    TemplatePackRestoreResult:
+      type: object
+      properties:
+        restored:
+          type: integer
+          minimum: 0
+          maximum: 10
+        skipped:
+          type: integer
+          minimum: 0
+          maximum: 10
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnedTemplatePack'
+          maxItems: 200
+        ai_allowance_notice:
+          type: string
+          minLength: 1
+          maxLength: 300
+      required:
+        - restored
+        - skipped
+        - items
+        - ai_allowance_notice
       additionalProperties: false
     TemplateVersionInfo:
       type: object
@@ -7761,6 +8045,7 @@ components:
                       code:
                         enum:
                           - FORBIDDEN
+                          - TEMPLATE_PACK_NOT_OWNED
     Error404:
       description: Resource inaccessible or nonexistent; do not reveal ownership.
       content:
