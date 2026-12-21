@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { listTaskPages } from '../../src/features/api/pages';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { OfflineBanner, SavedNote } from '../../src/components/Offline';
@@ -13,20 +15,31 @@ import { dayLabel, localMinute, parseMinute, groupByDay, newIdempotencyKey, plan
 import { useTheme } from '../../src/theme/useTheme';
 
 interface PlanData {
+  range: string;
   version: number;
   tasks: Awaited<ReturnType<Api['listTasks']>>['items'];
   blocks: ScheduleBlock[];
   titles: Record<string, string>;
 }
 
-async function loadPlan(api: Api): Promise<PlanData> {
-  const [schedule, tasks] = await Promise.all([api.listSchedule(planWindow(new Date())), api.listTasks({ status: 'open', limit: 50 })]);
-  return { tasks: tasks.items, version: schedule.schedule_version, blocks: schedule.items, titles: Object.fromEntries(tasks.items.map((task) => [task.id, task.title])) };
+async function loadPlan(api: Api, range: ReturnType<typeof planWindow>): Promise<PlanData> {
+  const [schedule, tasks] = await Promise.all([api.listSchedule(range), listTaskPages(api, { status: 'open' }, Number.MAX_SAFE_INTEGER)]);
+  return { range: range.from, tasks: tasks.items, version: schedule.schedule_version, blocks: schedule.items, titles: Object.fromEntries(tasks.items.map((task) => [task.id, task.title])) };
 }
 
 export default function PlanScreen() {
   const api = useApi();
-  const { state, reload } = useLoad(api ? () => loadPlan(api) : null, 'plan');
+  const router = useRouter();
+  const [week, setWeek] = useState(0);
+  const anchor = new Date();
+  anchor.setDate(anchor.getDate() + 7 * week);
+  const range = planWindow(anchor);
+  const { state, reload } = useLoad(api ? () => loadPlan(api, range) : null, 'plan:' + range.from);
+  const first = useRef(true);
+  useFocusEffect(useCallback(() => {
+    if (first.current) first.current = false;
+    else reload();
+  }, [reload]));
   const { online } = useConnection();
   const [proposal, setProposal] = useState<PlanProposal | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -44,7 +57,7 @@ export default function PlanScreen() {
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [windows, setWindows] = useState<Awaited<ReturnType<Api['freeTimes']>>>([]);
-  const data = state.status === 'ready' ? state.data : null;
+  const data = state.status === 'ready' && state.data.range === range.from ? state.data : null;
   const off = busy || !api || !online;
   const auto = data?.blocks.filter(b => !b.locked && b.source === 'auto').map(b => b.task_id) ?? [];
 
@@ -59,7 +72,7 @@ export default function PlanScreen() {
         reload();
         setDone('Schedule updated.');
       }
-      setWindows(await api.freeTimes(planWindow(new Date())));
+      setWindows(await api.freeTimes(range));
       setEditing(true);
     } catch (failure) {
       setError(describeError(failure));
@@ -72,9 +85,9 @@ export default function PlanScreen() {
   function addTime() {
     const a = parseMinute(start);
     const b = parseMinute(end);
-    const range = planWindow(new Date());
+
     if (!a || !b || a >= b || a < range.from || b > range.to || Date.parse(b) <= Date.now())
-      return setError('Use YYYY-MM-DD HH:mm. Choose a remaining interval in the next seven days.');
+      return setError('Use YYYY-MM-DD HH:mm. Choose a remaining interval in the displayed week.');
     void manage(client => client.addTime(a, b));
   }
 
@@ -84,17 +97,22 @@ export default function PlanScreen() {
     if (!task?.duration_minutes || !data) return setError('Add a duration in Tasks first.');
     if (!a || Date.parse(a) < Date.now()) return setError('Enter a future start in YYYY-MM-DD HH:mm format.');
     const b = new Date(Date.parse(a) + task.duration_minutes * 60000).toISOString();
-    if (b > planWindow(new Date()).to || (task.due_at && Date.parse(b) > Date.parse(task.due_at)))
+    if (a < range.from || b > range.to || (task.due_at && Date.parse(b) > Date.parse(task.due_at)))
       return setError('Choose an earlier time within this week and before the deadline.');
     void manage(client => client.placeTask(task, data.version, a, b, block));
   }
+  function navigate(offset: number) {
+    setEditing(false); setWindows([]); setStart(''); setEnd(''); setReplan(false);
+    setWeek(offset); setDone(null); setError(null);
+  }
+
   async function createPlan(hours?: [number, number]) {
     if (!api || busy) return;
     setBusy(true);
     setError(null);
     setDone(null);
     try {
-      const window = planWindow(new Date());
+      const window = range;
       if (hours) await api.addFreeHours(window, ...hours);
       const next = await api.proposePlan({ ...window, include_Q3: q3, include_Q4: q4, ...(replan ? { replan_task_ids: auto } : {}) });
       keyRef.current = newIdempotencyKey();
@@ -131,7 +149,13 @@ export default function PlanScreen() {
   return (
     <Page testID="screen-plan">
       <OfflineBanner>Planning needs a connection. Your schedule loads again when you are connected.</OfflineBanner>
-      <Button label="Plan my week" onPress={() => void createPlan()} disabled={busy || !api || !online || proposal !== null} accessibilityHint="Suggests times for your prioritised tasks. Nothing is saved until you apply." />
+      {!proposal ? <>
+        <SectionTitle>{dayLabel(range.from) + ' – ' + dayLabel(range.to)}</SectionTitle>
+        <Button label="Previous week" kind="secondary" disabled={busy} onPress={() => navigate(week-1)} />
+        {week !== 0 ? <Button label="Return to today" kind="secondary" disabled={busy} onPress={() => navigate(0)} /> : null}
+        <Button label="Next week" kind="secondary" disabled={busy} onPress={() => navigate(week+1)} />
+      </> : null}
+      <Button label="Plan my week" onPress={() => void createPlan()} disabled={busy || !api || !online || proposal !== null || week < 0 || !data} accessibilityHint="Suggests times for your prioritised tasks. Nothing is saved until you apply." />
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done ? <Notice tone="info">{done}</Notice> : null}
 
@@ -145,7 +169,7 @@ export default function PlanScreen() {
             onPress={() => editing ? setEditing(false) : void manage()} />
           {editing && data ? (
             <Surface>
-              <SectionTitle>Next seven days</SectionTitle>
+              <SectionTitle>Selected week</SectionTitle>
               <MetaText>Phone time · YYYY-MM-DD HH:mm. Set both times for availability or just the start to move a task.</MetaText>
               <TextField label="Start" nativeID="window-start" value={start} onChangeText={setStart} />
               <TextField label="End" nativeID="window-end" value={end} onChangeText={setEnd} />
@@ -169,11 +193,15 @@ export default function PlanScreen() {
       {proposal?.unplaced.some(item => item.reason === 'no_availability') ? (
         <Surface>
           <SectionTitle>When are you free?</SectionTitle>
-          <MetaText>Save daily availability for the next 7 days starting today (phone time), including weekends. We’ll suggest task times for you to review.</MetaText>
+          <MetaText>Save daily availability for the displayed week (phone time), including weekends. We’ll suggest task times for you to review.</MetaText>
           <Button label="Save 09:00–17:00 and plan" disabled={busy || !online} onPress={() => void createPlan([9, 17])} />
           <Button kind="secondary" label="Save 18:00–21:00 and plan" disabled={busy || !online} onPress={() => void createPlan([18, 21])} />
         </Surface>
       ) : null}
+      {proposal?.unplaced.map(item => ['needs_clarification', 'missing_duration'].includes(item.reason) ?
+        <Button key={item.task_id} kind="secondary" disabled={busy} label={'Review ' + (titles[item.task_id] ?? 'task') + (item.reason === 'missing_duration' ? ' · duration' : ' · priority')}
+          onPress={() => { setProposal(null); router.push({ pathname: '/task/[id]', params: { id: item.task_id } }); }} /> : null)}
+      {proposal ? <Button kind="secondary" label="Generate a new plan" disabled={off} onPress={() => void createPlan()} /> : null}
       {proposal ? (
         <ProposalReview
           proposal={proposal}
@@ -190,7 +218,7 @@ export default function PlanScreen() {
         />
       ) : null}
 
-      <SectionTitle>This week</SectionTitle>
+      <SectionTitle>{week === 0 ? 'This week' : 'Agenda'}</SectionTitle>
       {state.status === 'loading' ? <MetaText>Loading your schedule…</MetaText> : null}
       {state.status === 'error' ? (
         <>
@@ -202,8 +230,8 @@ export default function PlanScreen() {
       {state.status === 'ready' && state.data.blocks.length === 0 ? (
         <EmptyState title="Nothing scheduled" next="Plan your week to place your prioritised tasks." note={null} />
       ) : null}
-      {state.status === 'ready'
-        ? groupByDay(state.data.blocks).map((day) => (
+      {data
+        ? groupByDay(data.blocks).map((day) => (
             <Surface key={day.key}>
               <SectionTitle>{day.label}</SectionTitle>
               {day.blocks.map((block) => (

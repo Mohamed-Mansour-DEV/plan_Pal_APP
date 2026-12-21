@@ -21,6 +21,10 @@ import type {
 /** `AccountSession.request`: attaches the bearer token and signs out on 401. */
 export type Requester = (path: string, init?: RequestInit) => Promise<unknown>;
 
+type Entry = { id: string; title: string; description: string | null; active: boolean };
+type Profile = { version: number; goals: Entry[]; responsibilities: Entry[]; timezone: string; planning_gap_minutes: number };
+type List = { id: string; version: number; name: string; is_inbox: boolean; archived_at: string | null };
+
 const BASE = '/api/v1';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -72,6 +76,22 @@ export function createApi(request: Requester) {
     });
 
   return {
+    async context() {
+      const [profile, lists] = await Promise.all([read('/me'), read('/lists')]);
+      if (!isRecord(profile) || !Array.isArray(profile.goals) || !Array.isArray(profile.responsibilities) ||
+          !isRecord(lists) || !Array.isArray(lists.items)) throw new UnexpectedResponseError();
+      return { profile: profile as Profile, lists: lists.items as List[] };
+    },
+    saveProfile(version: number, fields: Partial<Omit<Profile,'version'>>) {
+      return send('PATCH','/me',{ expected_version: version, ...fields });
+    },
+    saveList(name: string, list: List | null) {
+      return list ? send('PATCH','/lists/' + encodeURIComponent(list.id),{ expected_version: list.version, name }) : send('POST','/lists',{ name });
+    },
+    removeList(list: List, inbox: List) {
+      const query = queryString({ expected_version: list.version, target_list_id: inbox.id, expected_target_version: inbox.version });
+      return request(BASE + '/lists/' + encodeURIComponent(list.id) + query, { method: 'DELETE' });
+    },
     async listTasks(query: TaskQuery = {}): Promise<TaskPage> {
       const data = await read(`/tasks${queryString({ ...query })}`);
       if (!isRecord(data) || !Array.isArray(data['items'])) throw new UnexpectedResponseError();

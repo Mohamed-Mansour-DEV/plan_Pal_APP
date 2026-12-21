@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 
+import { Context } from '../../src/features/tasks/Context';
 import { OfflineBanner, SavedNote } from '../../src/components/Offline';
 import { BodyText, Button, MetaText, Notice, Page, SectionTitle, Surface, TextField } from '../../src/components/ui';
 import type { Api } from '../../src/features/api/client';
@@ -46,6 +47,7 @@ function DetailBody({ detail, reload }: { detail: TaskDetail; reload: () => void
   const { task, classification } = detail;
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
+  const [context, setContext] = useState({ list_id: task.list_id, goal_id: task.goal_id ?? '', consequence: task.consequence ?? '' });
   const [deadline, setDeadline] = useState(localMinute(task.due_at));
   const [duration, setDuration] = useState(task.duration_minutes == null ? '' : String(task.duration_minutes));
   const [sending, setBusy] = useState(false);
@@ -79,7 +81,11 @@ function DetailBody({ detail, reload }: { detail: TaskDetail; reload: () => void
     const due = parseMinute(deadline);
     if (deadline.trim() && !due) return setError('Enter a valid deadline as YYYY-MM-DD HH:mm.');
     void run((client) =>
-      client.patchTask(task.id, task.version, { title: parsedTitle.value, notes: notes.trim(), duration_minutes: parsedDuration.value, ...(deadline !== localMinute(task.due_at) ? { due_at: due } : {}) }),
+      client.patchTask(task.id, task.version, { title: parsedTitle.value,
+        ...(context.goal_id !== (task.goal_id ?? '') ? { goal_id: context.goal_id || null } : {}),
+        ...(context.list_id !== task.list_id ? { list_id: context.list_id } : {}),
+        ...(context.consequence !== (task.consequence ?? '') ? { consequence: context.consequence.trim() || null } : {}),
+         notes: notes.trim(), duration_minutes: parsedDuration.value, ...(deadline !== localMinute(task.due_at) ? { due_at: due } : {}) }),
     );
   }
 
@@ -106,6 +112,7 @@ function DetailBody({ detail, reload }: { detail: TaskDetail; reload: () => void
       ))}
 
       <SectionTitle>Details</SectionTitle>
+      {!busy ? <Context selection={context} change={fields => setContext(old => ({ ...old, ...fields }))} /> : null}
       <TextField label="Title" nativeID="task-title" value={title} onChangeText={setTitle} editable={!sending} />
       <TextField label="Deadline (optional, YYYY-MM-DD HH:mm, phone time)" nativeID="edit-deadline" value={deadline} onChangeText={setDeadline} editable={!sending} />
       <TextField label="Notes" nativeID="task-notes" value={notes} onChangeText={setNotes} editable={!sending} />

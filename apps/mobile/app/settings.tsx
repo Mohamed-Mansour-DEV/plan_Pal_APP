@@ -1,3 +1,4 @@
+import { Context } from '../src/features/tasks/Context';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -35,6 +36,7 @@ export default function SettingsScreen() {
         />
         <Button label="Sign out" onPress={() => void identity?.signOut()} />
       </Surface>
+      {identity ? <Context /> : null}
       {/* DC-041: AI-sharing choice, stored on the server and revocable at any time. */}
       {identity ? <AiConsentSection request={request} /> : null}
       {/* DC-062: ad choice (free sessions only); paid sessions are told there are no ads. */}

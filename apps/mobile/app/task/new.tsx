@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 
+import { Context } from '../../src/features/tasks/Context';
 import { OfflineBanner } from '../../src/components/Offline';
 import { BodyText, Button, MetaText, Notice, Page, SectionTitle, Surface, TextField } from '../../src/components/ui';
 import { useApi } from '../../src/features/api/useApi';
@@ -43,6 +44,9 @@ export default function NewTaskScreen() {
       current,
       {
         title: title.value,
+        ...(current.list_id ? { list_id: current.list_id } : {}),
+        ...(current.goal_id ? { goal_id: current.goal_id } : {}),
+        ...(current.consequence?.trim() ? { consequence: current.consequence.trim() } : {}),
         ...(due ? { due_at: due } : {}),
         ...(current.notes.trim() ? { notes: current.notes.trim() } : {}),
         ...(duration.value !== null ? { duration_minutes: duration.value } : {}),
@@ -77,6 +81,7 @@ export default function NewTaskScreen() {
       <Page testID="screen-new-task">
         <OfflineBanner>{stored ? 'You can write the task now. It stays on this device as a draft. Add it when you are connected.' : 'Add the task when you are connected.'}</OfflineBanner>
         <TextField label="Title" nativeID="new-task-title" value={draft?.title ?? ''} onChangeText={(title) => change({ title })} returnKeyType="next" editable={editable} />
+        {draft && online && !busy ? <Context selection={draft} change={change} /> : null}
         <TextField label="Deadline (optional, YYYY-MM-DD HH:mm, phone time)" nativeID="new-deadline" value={draft?.deadline ?? ''} onChangeText={(deadline) => change({ deadline })} editable={editable} />
         <TextField label="Notes" nativeID="new-task-notes" value={draft?.notes ?? ''} onChangeText={(notes) => change({ notes })} editable={editable} />
         <TextField

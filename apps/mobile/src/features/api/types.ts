@@ -69,6 +69,9 @@ export interface TaskQuery {
 
 /** Fields the native forms can create or change today. */
 export interface TaskInput {
+  goal_id?: string | null;
+  list_id?: string;
+  consequence?: string | null;
   due_at?: string;
   title: string;
   notes?: string;
@@ -76,6 +79,9 @@ export interface TaskInput {
 }
 
 export interface TaskPatchFields {
+  goal_id?: string | null;
+  list_id?: string;
+  consequence?: string | null;
   due_at?: string | null;
   title?: string;
   notes?: string;

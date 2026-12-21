@@ -56,6 +56,18 @@ beforeEach(() => {
 });
 
 describe('plan screen', () => {
+  it('loads the next week and follows the task cursor for agenda titles', async () => {
+    mockApi.listTasks.mockResolvedValueOnce({items:[], nextCursor:'page2'}).mockResolvedValue({items:[{ id:'t1', title:'From second page' }], nextCursor:null});
+    mockApi.listSchedule.mockResolvedValue({schedule_version:2, items:[{id:'s', task_id:'t1', start_at:proposal.placements[0]!.start_at, end_at:proposal.placements[0]!.end_at}]});
+    await renderPlan();
+    expect(await screen.findByText(/From second page/)).toBeTruthy();
+    expect(mockApi.listTasks).toHaveBeenCalledWith(expect.objectContaining({cursor:'page2'}));
+    const initial = mockApi.listSchedule.mock.calls[0][0];
+    await fireEvent.press(screen.getByRole('button', {name:'Next week'}));
+    await waitFor(() => expect(mockApi.listSchedule).toHaveBeenCalledTimes(2));
+    expect(Date.parse(mockApi.listSchedule.mock.calls[1][0].from)).toBe(Date.parse(initial.to) + 1);
+  });
+
   it('replans automatic tasks only and respects independent quadrant choices', async () => {
     mockApi.listSchedule.mockResolvedValue({ schedule_version: 8, items:
       ['auto', 'manual', 'auto'].map((source, i) => ({ source, task_id: 't' + (i+1), locked: i === 2,
