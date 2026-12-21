@@ -2,7 +2,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef } from 'react';
 
 import { DraftNotice, OfflineBanner, SavedNote } from '../../src/components/Offline';
-import { BodyText, Button, EmptyState, MetaText, Notice, Page, SectionTitle, Surface } from '../../src/components/ui';
+import { ActionRow, Choice, BodyText, Button, EmptyState, MetaText, Notice, Page, SectionTitle, Surface } from '../../src/components/ui';
+import { listTaskPages } from '../../src/features/api/pages';
 import type { Api } from '../../src/features/api/client';
 import { useApi } from '../../src/features/api/useApi';
 import { useLoad } from '../../src/features/api/useLoad';
@@ -13,10 +14,11 @@ import { timeRange } from '../../src/features/planner/time';
 async function loadToday(api: Api): Promise<TodayData> {
   const start = new Date();
   start.setHours(0, 0, 0, 0);
-  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1);
+  const end = new Date(start);
+  end.setHours(23, 59, 59, 999);
   const [schedule, tasks] = await Promise.all([
     api.listSchedule({ from: start.toISOString(), to: end.toISOString() }),
-    api.listTasks({ status: 'open', limit: 50 }),
+    listTaskPages(api, { status: 'open' }, Number.MAX_SAFE_INTEGER),
   ]);
   return {
     blocks: [...schedule.items].sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at)),
@@ -45,8 +47,15 @@ export default function TodayScreen() {
     <Page testID="screen-today">
       <OfflineBanner>You can still read saved data and write a task draft. Commands, planning and changes need a connection.</OfflineBanner>
       <DraftNotice />
+      <Surface>
+      <MetaText>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</MetaText>
       <Button label="Add task" onPress={() => router.push('/task/new')} />
-      <Button label="Type a command" kind="secondary" onPress={() => router.push('/command')} disabled={!online} accessibilityHint="Describe what you want and check it before it happens" />
+      <ActionRow>
+        <Choice label="Build schedule" onPress={() => router.push('/plan')} disabled={!online} />
+        <Choice label="Type a command" onPress={() => router.push('/command')} disabled={!online} />
+        <Choice label="Browse templates" onPress={() => router.push('/templates')} disabled={!online} />
+      </ActionRow>
+      </Surface>
       {state.status === 'loading' ? <MetaText>Loading today…</MetaText> : null}
       {state.status === 'error' ? (
         <>

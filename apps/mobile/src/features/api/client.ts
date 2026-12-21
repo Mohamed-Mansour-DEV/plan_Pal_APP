@@ -144,6 +144,13 @@ export function createApi(request: Requester) {
       await request(`${BASE}/availability/${encodeURIComponent(id)}?expected_version=${version}`, { method: 'DELETE' });
     },
 
+    async lockTime(block: ScheduleBlock, task: Task, version: number) {
+      await send('PATCH', '/schedule/' + encodeURIComponent(block.id), {
+        expected_version: block.version, expected_task_version: task.version,
+        expected_schedule_version: version, locked: !block.locked,
+      });
+    },
+
     async unschedule(block: ScheduleBlock, version: number) {
       await request(`${BASE}/schedule/${encodeURIComponent(block.id)}${queryString({ expected_version: block.version, expected_schedule_version: version })}`, { method: 'DELETE' });
     },

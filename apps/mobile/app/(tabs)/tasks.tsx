@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { DraftNotice, OfflineBanner, SavedNote } from '../../src/components/Offline';
-import { BodyText, Button, EmptyState, MetaText, Notice, Page, Surface, TextField } from '../../src/components/ui';
+import { ActionRow, Choice, BodyText, Button, EmptyState, MetaText, Notice, Page, Surface, TextField } from '../../src/components/ui';
 import { useApi } from '../../src/features/api/useApi';
 import { listTaskPages } from '../../src/features/api/pages';
 import { useLoad } from '../../src/features/api/useLoad';
@@ -43,14 +43,19 @@ export default function TasksScreen() {
       <OfflineBanner>You can still read this list and write a task draft. Opening or changing a task needs a connection.</OfflineBanner>
       <DraftNotice />
       <Button label="Add task" onPress={() => router.push('/task/new')} />
-      <TextField label="Search tasks" nativeID="task-search" value={search} onChangeText={setSearch} />
-      <Button kind="secondary" label="Search" disabled={!online || search.trim().length > 200} onPress={() => { setPages(1); setQuery(search.trim()); }} />
-      <Button kind="secondary" label={status === 'open' ? 'Show completed' : 'Show open'} disabled={!online} onPress={() => { setPages(1); setStatus(status === 'open' ? 'completed' : 'open'); }} />
-      <Button kind="secondary" label={'Priority: ' + (quadrant ?? 'All') + ' · Tap to cycle'} disabled={!online} onPress={() => {
-        setPages(1);
-        setQuadrant(quadrant === null ? 'Q1' : quadrant === 'Q1' ? 'Q2' : quadrant === 'Q2' ? 'Q3' : quadrant === 'Q3' ? 'Q4' : null);
-      }} />
-      {!normal ? <Button kind="secondary" label="Reset filters" onPress={() => { setPages(1); setQuery(''); setSearch(''); setStatus('open'); setQuadrant(null); }} /> : null}
+      <Surface>
+        <TextField label="Search tasks" nativeID="task-search" value={search} onChangeText={setSearch}
+          onSubmitEditing={() => { if (online && search.trim().length <= 200) { setPages(1); setQuery(search.trim()); } }} />
+        <ActionRow>
+          <Choice label="Search" disabled={!online || search.trim().length > 200} onPress={() => { setPages(1); setQuery(search.trim()); }} />
+          <Choice label={status === 'open' ? 'Show completed' : 'Show open'} disabled={!online} onPress={() => { setPages(1); setStatus(status === 'open' ? 'completed' : 'open'); }} />
+          {!normal ? <Choice label="Reset filters" title="Reset" onPress={() => { setPages(1); setQuery(''); setSearch(''); setStatus('open'); setQuadrant(null); }} /> : null}
+        </ActionRow>
+        <ActionRow>
+          {([null,'Q1','Q2','Q3','Q4'] as const).map(k => <Choice key={k ?? 'All'} title={k ?? 'All'} label={'Priority: ' + (k ?? 'All')} active={quadrant === k} disabled={!online}
+            onPress={() => { setPages(1); setQuadrant(k); }} />)}
+        </ActionRow>
+      </Surface>
       {state.status === 'loading' ? <MetaText>Loading tasks…</MetaText> : null}
       {state.status === 'error' ? (
         <>

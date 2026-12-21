@@ -192,3 +192,24 @@ const styles = StyleSheet.create({
   surface: { borderWidth: StyleSheet.hairlineWidth },
   button: { alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
 });
+
+/** Wrap rather than truncate actions on narrow phones and at larger text sizes. */
+export function ActionRow({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.space[1] }}>{children}</View>;
+}
+
+export function Choice({ label, title, active = false, disabled = false, onPress }: {
+  label: string; title?: string; active?: boolean; disabled?: boolean; onPress: () => void;
+}) {
+  const t = useTheme();
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active, disabled }}
+    disabled={disabled} onPress={onPress} style={({ pressed }) => ({
+      justifyContent: 'center', alignItems: 'center', minHeight: t.touchTarget, minWidth: t.touchTarget,
+      maxWidth: '100%', paddingHorizontal: t.space[2], paddingVertical: t.space[1], borderRadius: t.radius.control,
+      backgroundColor: active || pressed ? t.color['selected-surface'] : t.color.surface,
+      borderWidth: 1, borderColor: active ? t.color.primary : t.color.divider,
+    })}>
+    <Text style={[t.text.meta, { fontWeight: '600', color: disabled ? t.color['text-secondary'] : t.color.primary }]}>{title ?? label}</Text>
+  </Pressable>;
+}

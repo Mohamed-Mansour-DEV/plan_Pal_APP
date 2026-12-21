@@ -1,6 +1,6 @@
 import type { Api } from '../api/client';
 import { describeError } from '../api/errors';
-import type { TaskInput } from '../api/types';
+import type { Quadrant, Task, TaskInput } from '../api/types';
 import { ApiError, SessionExpiredError } from '../identity/session';
 import { newIdempotencyKey } from '../planner/time';
 
@@ -10,6 +10,7 @@ export type TaskDraft = Readonly<{
   notes: string;
   duration: string;
   deadline?: string;
+  priority?: Quadrant | null;
   goal_id?: string;
   list_id?: string;
   consequence?: string;
@@ -24,7 +25,7 @@ export const KEY_LIFETIME_MS = 23 * 60 * 60 * 1000;
 
 export const emptyDraft = (): TaskDraft => ({ title: '', notes: '', duration: '', key: newIdempotencyKey(), attemptedAt: null });
 
-export const hasText = (draft: TaskDraft) => [draft.title, draft.notes, draft.duration, draft.deadline ?? '', draft.consequence ?? '', draft.list_id ?? '', draft.goal_id ?? ''].some((text) => text.trim() !== '');
+export const hasText = (draft: TaskDraft) => [draft.title, draft.notes, draft.duration, draft.priority ?? '', draft.deadline ?? '', draft.consequence ?? '', draft.list_id ?? '', draft.goal_id ?? ''].some((text) => text.trim() !== '');
 
 /** Accepts only the stored shape; anything else is treated as no draft. */
 export function readDraft(data: unknown): TaskDraft | null {
@@ -35,14 +36,15 @@ export function readDraft(data: unknown): TaskDraft | null {
   const attemptedAt = value['attemptedAt'];
   if (attemptedAt !== null && typeof attemptedAt !== 'number') return null;
   const context = Object.fromEntries(['goal_id','list_id','consequence'].filter(k => typeof value[k] === 'string').map(k => [k, value[k]]));
-  return { ...context, ...(typeof value['deadline'] === 'string' ? { deadline: value['deadline'] } : {}), title: value['title'] as string, notes: value['notes'] as string, duration: value['duration'] as string, key: value['key'] as string, attemptedAt };
+  const q = value['priority'];
+  return { ...context, ...(q === 'Q1' || q === 'Q2' || q === 'Q3' || q === 'Q4' ? { priority: q } : {}), ...(typeof value['deadline'] === 'string' ? { deadline: value['deadline'] } : {}), title: value['title'] as string, notes: value['notes'] as string, duration: value['duration'] as string, key: value['key'] as string, attemptedAt };
 }
 
 /** The earlier send is too old for the server to recognise, so a retry could add a second task. */
 export const needsReview = (draft: TaskDraft, now = Date.now()) => draft.attemptedAt !== null && now - draft.attemptedAt > KEY_LIFETIME_MS;
 
 export type SubmitResult =
-  | { kind: 'added' }
+  | { kind: 'added'; task: Task }
   /** No clear answer. The draft stays, and sending it again with the same key is safe. */
   | { kind: 'unconfirmed' }
   /** The earlier version of this draft is already a task, or may be: the person decides. */
@@ -64,8 +66,8 @@ export async function submitDraft(
   // The first unconfirmed send decides how old the key is, so later tries keep its time.
   await remember(draft.attemptedAt ?? now());
   try {
-    await api.createTask(input, draft.key);
-    return { kind: 'added' };
+    const task = await api.createTask(input, draft.key);
+    return { kind: 'added', task };
   } catch (error) {
     if (error instanceof SessionExpiredError) return { kind: 'rejected', message: error.message };
     if (error instanceof ApiError && error.code === 'IDEMPOTENCY_KEY_REUSED') return { kind: 'review' };

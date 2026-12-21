@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform } from 'react-native';
 
 import { Context } from '../../src/features/tasks/Context';
 import { OfflineBanner } from '../../src/components/Offline';
-import { BodyText, Button, MetaText, Notice, Page, SectionTitle, Surface, TextField } from '../../src/components/ui';
+import { ActionRow, Choice, BodyText, Button, MetaText, Notice, Page, SectionTitle, Surface, TextField } from '../../src/components/ui';
 import { useApi } from '../../src/features/api/useApi';
 import { useConnection } from '../../src/features/offline/connection';
 import { hasText, needsReview, submitDraft, type TaskDraft } from '../../src/features/offline/draft';
@@ -55,6 +55,15 @@ export default function NewTaskScreen() {
     );
     if (result.kind === 'added') {
       await clear();
+      if (current.priority) {
+        try {
+          await api.setPriority(result.task.id, result.task.version, current.priority);
+        } catch {
+          // The task exists. Never resubmit it because a separate priority write failed.
+          router.replace({ pathname: '/task/[id]', params: { id: result.task.id } });
+          return;
+        }
+      }
       router.back();
       return;
     }
@@ -92,7 +101,16 @@ export default function NewTaskScreen() {
           keyboardType="number-pad"
           editable={editable}
         />
-        <MetaText>A duration lets the planner place this task. You can add it later.</MetaText>
+        <ActionRow>
+          {[15,30,60,90].map(n => <Choice key={n} label={n + ' min'} active={draft?.duration === String(n)}
+            disabled={!editable} onPress={() => change({ duration: String(n) })} />)}
+        </ActionRow>
+        <SectionTitle>Priority</SectionTitle>
+        <MetaText>Choose a priority and duration to schedule this task. Tap again to clear.</MetaText>
+        <ActionRow>
+          {(['Q1','Q2','Q3','Q4'] as const).map(q => <Choice key={q} label={q + ' · ' + ({Q1:'Do first',Q2:'Schedule',Q3:'Quick',Q4:'Later'})[q]}
+            active={draft?.priority === q} disabled={!editable} onPress={() => change({ priority: draft?.priority === q ? null : q })} />)}
+        </ActionRow>
         {unsaved ? <Notice tone="error">This draft could not be saved on this device. Keep this screen open until the task is added.</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
         {review ? (

@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { OfflineBanner, SavedNote } from '../../src/components/Offline';
-import { BodyText, Button, EmptyState, MetaText, Notice, Page, SectionTitle, Surface, TextField } from '../../src/components/ui';
+import { ActionRow, Choice, BodyText, Button, EmptyState, MetaText, Notice, Page, SectionTitle, Surface, TextField } from '../../src/components/ui';
 import type { Api } from '../../src/features/api/client';
 import { describeError } from '../../src/features/api/errors';
 import type { PlanProposal, ScheduleBlock } from '../../src/features/api/types';
@@ -149,24 +149,32 @@ export default function PlanScreen() {
   return (
     <Page testID="screen-plan">
       <OfflineBanner>Planning needs a connection. Your schedule loads again when you are connected.</OfflineBanner>
-      {!proposal ? <>
+      {!proposal ? <Surface>
         <SectionTitle>{dayLabel(range.from) + ' – ' + dayLabel(range.to)}</SectionTitle>
-        <Button label="Previous week" kind="secondary" disabled={busy} onPress={() => navigate(week-1)} />
-        {week !== 0 ? <Button label="Return to today" kind="secondary" disabled={busy} onPress={() => navigate(0)} /> : null}
-        <Button label="Next week" kind="secondary" disabled={busy} onPress={() => navigate(week+1)} />
-      </> : null}
-      <Button label="Plan my week" onPress={() => void createPlan()} disabled={busy || !api || !online || proposal !== null || week < 0 || !data} accessibilityHint="Suggests times for your prioritised tasks. Nothing is saved until you apply." />
+        <MetaText>{data ? data.blocks.length + ' scheduled · ' + data.tasks.length + ' open tasks' : 'Weekly agenda'}</MetaText>
+        <ActionRow>
+          <Choice label="Previous week" title="‹ Previous" disabled={busy} onPress={() => navigate(week-1)} />
+          <Choice label="Return to today" title="Today" active={week === 0} disabled={busy} onPress={() => navigate(0)} />
+          <Choice label="Next week" title="Next ›" disabled={busy} onPress={() => navigate(week+1)} />
+        </ActionRow>
+      </Surface> : null}
+      {data && !data.tasks.length && !proposal ? <Button label="Add task" onPress={() => router.push('/task/new')} /> : null}
+      {!proposal && week >= 0 && data?.tasks.length !== 0 ? <Button label="Plan my week" onPress={() => void createPlan()} disabled={busy || !api || !online || proposal !== null || week < 0 || !data} accessibilityHint="Suggests times for your prioritised tasks. Nothing is saved until you apply." /> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done ? <Notice tone="info">{done}</Notice> : null}
 
       {!proposal ? (
         <>
-          <MetaText>Q1 and Q2 are included. Choose any additional priorities.</MetaText>
-          <Button kind="secondary" label={q3 ? 'Exclude Q3' : 'Include Q3'} disabled={busy} onPress={() => setQ3(!q3)} />
-          <Button kind="secondary" label={q4 ? 'Exclude Q4' : 'Include Q4'} disabled={busy} onPress={() => setQ4(!q4)} />
-          {auto.length ? <Button kind="secondary" label={replan ? 'Keep existing times' : 'Replan unlocked automatic tasks'} disabled={busy} onPress={() => setReplan(!replan)} /> : null}
-          <Button kind="secondary" label={editing ? 'Close schedule editor' : 'Manage availability and schedule'} disabled={off}
-            onPress={() => editing ? setEditing(false) : void manage()} />
+          <Surface>
+            <MetaText>Q1 and Q2 included · Add other priorities</MetaText>
+            <ActionRow>
+              <Choice active={q3} title={q3 ? '✓ Q3' : '+ Q3'} label={q3 ? 'Exclude Q3' : 'Include Q3'} disabled={busy} onPress={() => setQ3(!q3)} />
+              <Choice active={q4} title={q4 ? '✓ Q4' : '+ Q4'} label={q4 ? 'Exclude Q4' : 'Include Q4'} disabled={busy} onPress={() => setQ4(!q4)} />
+              {auto.length ? <Choice active={replan} title={replan ? '✓ Replan' : 'Replan'} label={replan ? 'Keep existing times' : 'Replan unlocked automatic tasks'} disabled={busy} onPress={() => setReplan(!replan)} /> : null}
+            </ActionRow>
+            <Choice label={editing ? 'Close schedule editor' : 'Manage availability and schedule'} disabled={off || !data}
+              onPress={() => editing ? setEditing(false) : void manage()} />
+          </Surface>
           {editing && data ? (
             <Surface>
               <SectionTitle>Selected week</SectionTitle>
@@ -179,11 +187,12 @@ export default function PlanScreen() {
               <SectionTitle>Manual scheduling</SectionTitle>
               {data.tasks.map(task => {
                 const block = data.blocks.find(b => b.task_id === task.id);
-                if (block?.locked) return <MetaText key={task.id}>{task.title} · Locked</MetaText>;
+                
                 return <Surface key={task.id}>
                   <BodyText>{task.title + (block ? ' · ' + localMinute(block.start_at) : '')}</BodyText>
-                  <Button kind="secondary" label={block ? 'Move to start' : 'Schedule at start'} disabled={off} onPress={() => place(task.id, block)} />
-                  {block ? <Button kind="secondary" label="Unschedule" disabled={off} onPress={() => void manage(client => client.unschedule(block, data.version))} /> : null}
+                  {block ? <Choice label={block.locked ? 'Unlock time' : 'Lock time'} disabled={off} onPress={() => void manage(client => client.lockTime(block, task, data.version))} /> : null}
+                  {!block?.locked ? <Button kind="secondary" label={block ? 'Move to start' : 'Schedule at start'} disabled={off} onPress={() => place(task.id, block)} /> : null}
+                  {block && !block.locked ? <Button kind="secondary" label="Unschedule" disabled={off} onPress={() => void manage(client => client.unschedule(block, data.version))} /> : null}
                 </Surface>;
               })}
             </Surface>
@@ -235,7 +244,10 @@ export default function PlanScreen() {
             <Surface key={day.key}>
               <SectionTitle>{day.label}</SectionTitle>
               {day.blocks.map((block) => (
-                <BodyText key={block.id}>{`${timeRange(block.start_at, block.end_at)}: ${titles[block.task_id] ?? 'Task'}`}</BodyText>
+                <Pressable key={block.id} accessibilityRole="button" onPress={() => router.push({ pathname:'/task/[id]', params:{id:block.task_id} })} style={{minHeight:48,justifyContent:'center'}}>
+                  <BodyText>{titles[block.task_id] ?? 'Task'}</BodyText>
+                  <MetaText>{timeRange(block.start_at, block.end_at) + ' · ' + (block.source === 'auto' ? 'Auto' : 'Manual') + (block.locked ? ' · Locked' : '')}</MetaText>
+                </Pressable>
               ))}
             </Surface>
           ))

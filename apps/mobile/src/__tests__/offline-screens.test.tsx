@@ -61,6 +61,7 @@ function setup() {
       }
       return answer(201, task);
     }
+    if (url.endsWith('/priority')) return answer(200,{task_id:'t2',state:'classified',quadrant:'Q1'});
     if (url.includes('/schedule')) return answer(200, { items: [], schedule_version: 1 });
     if (url.includes('/tasks')) return answer(200, { items: server.tasks, nextCursor: null });
     return answer(200, { ok: true });
@@ -94,6 +95,19 @@ async function writeDraft(title: string) {
 }
 
 describe(`offline screens (${Platform.OS})`, () => {
+  it('saves duration and priority from the new task form without a second creation', async () => {
+    const app = setup();
+    await launchOnTasks();
+    await writeDraft('Submit homework');
+    await fireEvent.press(screen.getByRole('button', {name:'30 min'}));
+    await fireEvent.press(screen.getByRole('button', {name:'Q1 · Do first'}));
+    await fireEvent.press(addButton());
+    await waitFor(() => expect(app.api.fetchImpl).toHaveBeenCalledWith(expect.stringContaining('/tasks/t2/priority'), expect.objectContaining({
+      method:'PATCH', body:expect.stringContaining('"quadrant":"Q1"')
+    })));
+    expect(app.server.posts).toEqual([expect.objectContaining({duration_minutes:30})]);
+  });
+
   it('the saved list is readable after a restart offline, marked as saved, and holds no notes', async () => {
     const first = setup();
     await launchOnTasks();
