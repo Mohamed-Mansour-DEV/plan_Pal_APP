@@ -110,6 +110,30 @@ export function createApi(request: Requester) {
       return { items: data['items'] as ScheduleBlock[], schedule_version: typeof version === 'number' ? version : 0 };
     },
 
+    async freeTimes(range: ScheduleRange) {
+      const data = await read(`/availability${queryString({ ...range })}`);
+      if (!isRecord(data) || !Array.isArray(data['items'])) throw new UnexpectedResponseError();
+      return data['items'] as { id: string; version: number; start_at: string; end_at: string }[];
+    },
+
+    async addTime(start_at: string, end_at: string) {
+      await send('POST', '/availability', { start_at, end_at });
+    },
+
+    async removeTime(id: string, version: number) {
+      await request(`${BASE}/availability/${encodeURIComponent(id)}?expected_version=${version}`, { method: 'DELETE' });
+    },
+
+    async unschedule(block: ScheduleBlock, version: number) {
+      await request(`${BASE}/schedule/${encodeURIComponent(block.id)}${queryString({ expected_version: block.version, expected_schedule_version: version })}`, { method: 'DELETE' });
+    },
+
+    async placeTask(task: Task, version: number, start_at: string, end_at: string, block?: ScheduleBlock) {
+      const body = { start_at, end_at, expected_task_version: task.version, expected_schedule_version: version };
+      if (block) await send('PATCH', '/schedule/' + encodeURIComponent(block.id), { ...body, expected_version: block.version });
+      else await send('POST', '/schedule', { ...body, task_id: task.id });
+    },
+
     async addFreeHours(range: ScheduleRange, start: number, end: number) {
       const data = await read(`/availability${queryString({ from: range.from, to: range.to })}`);
       if (!isRecord(data) || !Array.isArray(data['items'])) throw new UnexpectedResponseError();
@@ -128,7 +152,7 @@ export function createApi(request: Requester) {
 
     /** Builds a proposal. Nothing is saved until applyPlan. */
     async proposePlan(request: PlanRequest): Promise<PlanProposal> {
-      const data = await send('POST', '/plans', { ...request, replan_task_ids: [] });
+      const data = await send('POST', '/plans', { replan_task_ids: [], ...request });
       if (!isRecord(data) || typeof data['id'] !== 'string' || !Array.isArray(data['placements'])) throw new UnexpectedResponseError();
       return {
         id: data['id'],

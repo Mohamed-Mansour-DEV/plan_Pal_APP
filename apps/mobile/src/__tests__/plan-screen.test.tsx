@@ -6,6 +6,8 @@ import PlanScreen from '../../app/(tabs)/plan';
 import { ApiError } from '../features/identity/session';
 
 const mockApi = {
+  freeTimes: jest.fn(),
+  addTime: jest.fn(),
   addFreeHours: jest.fn(),
   listSchedule: jest.fn(),
   listTasks: jest.fn(),
@@ -54,6 +56,18 @@ beforeEach(() => {
 });
 
 describe('plan screen', () => {
+  it('replans automatic tasks only and respects independent quadrant choices', async () => {
+    mockApi.listSchedule.mockResolvedValue({ schedule_version: 8, items:
+      ['auto', 'manual', 'auto'].map((source, i) => ({ source, task_id: 't' + (i+1), locked: i === 2,
+        id: String(i), start_at: proposal.placements[0]!.start_at, end_at: proposal.placements[0]!.end_at })) });
+    mockApi.proposePlan.mockResolvedValue(proposal);
+    await renderPlan();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Replan unlocked automatic tasks' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Include Q3' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Plan my week' }));
+    expect(mockApi.proposePlan).toHaveBeenCalledWith(expect.objectContaining({ include_Q3: true, include_Q4: false, replan_task_ids: ['t1'] }));
+  });
+
   it('recovers from missing availability without automatically applying the plan', async () => {
     mockApi.proposePlan.mockResolvedValueOnce({ ...proposal, placements: [], unplaced: [
       { task_id: 't1', reason: 'no_availability', explanation: 'Add availability.' },

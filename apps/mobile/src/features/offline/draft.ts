@@ -9,6 +9,7 @@ export type TaskDraft = Readonly<{
   title: string;
   notes: string;
   duration: string;
+  deadline?: string;
   /** Sent with the task. The server adds at most one task per key. */
   key: string;
   /** When this draft was last sent without a clear answer. Null: never, or the server refused it. */
@@ -20,7 +21,7 @@ export const KEY_LIFETIME_MS = 23 * 60 * 60 * 1000;
 
 export const emptyDraft = (): TaskDraft => ({ title: '', notes: '', duration: '', key: newIdempotencyKey(), attemptedAt: null });
 
-export const hasText = (draft: TaskDraft) => [draft.title, draft.notes, draft.duration].some((text) => text.trim() !== '');
+export const hasText = (draft: TaskDraft) => [draft.title, draft.notes, draft.duration, draft.deadline ?? ''].some((text) => text.trim() !== '');
 
 /** Accepts only the stored shape; anything else is treated as no draft. */
 export function readDraft(data: unknown): TaskDraft | null {
@@ -30,7 +31,7 @@ export function readDraft(data: unknown): TaskDraft | null {
   if (texts.some((text) => typeof text !== 'string') || value['key'] === '') return null;
   const attemptedAt = value['attemptedAt'];
   if (attemptedAt !== null && typeof attemptedAt !== 'number') return null;
-  return { title: value['title'] as string, notes: value['notes'] as string, duration: value['duration'] as string, key: value['key'] as string, attemptedAt };
+  return { ...(typeof value['deadline'] === 'string' ? { deadline: value['deadline'] } : {}), title: value['title'] as string, notes: value['notes'] as string, duration: value['duration'] as string, key: value['key'] as string, attemptedAt };
 }
 
 /** The earlier send is too old for the server to recognise, so a retry could add a second task. */

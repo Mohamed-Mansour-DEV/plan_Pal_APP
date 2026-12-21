@@ -1,12 +1,26 @@
 import type { ScheduleBlock } from '../api/types';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export function localMinute(iso: string | null) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace('T', ' ');
+}
+
+export function parseMinute(text: string) {
+  const input = text.trim();
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(input)) return null;
+  const date = new Date(input.replace(' ', 'T') + ':00');
+  if (!Number.isFinite(date.getTime())) return null;
+  return localMinute(date.toISOString()) === input ? date.toISOString() : null;
+}
 
 /** From the start of today (device time) for seven days. Instants are UTC ISO strings, as the API expects. */
 export function planWindow(now: Date): { from: string; to: string } {
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
-  return { from: start.toISOString(), to: new Date(start.getTime() + 7 * DAY_MS - 1).toISOString() };
+  const end = new Date(start);
+  end.setDate(end.getDate() + 7);
+  return { from: start.toISOString(), to: new Date(end.getTime() - 1).toISOString() };
 }
 
 export function dayLabel(iso: string): string {

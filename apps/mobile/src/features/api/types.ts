@@ -69,12 +69,14 @@ export interface TaskQuery {
 
 /** Fields the native forms can create or change today. */
 export interface TaskInput {
+  due_at?: string;
   title: string;
   notes?: string;
   duration_minutes?: number | null;
 }
 
 export interface TaskPatchFields {
+  due_at?: string | null;
   title?: string;
   notes?: string;
   duration_minutes?: number | null;
@@ -115,6 +117,7 @@ export interface PlanProposal {
 }
 
 export interface PlanRequest extends ScheduleRange {
+  replan_task_ids?: string[];
   include_Q3: boolean;
   include_Q4: boolean;
 }

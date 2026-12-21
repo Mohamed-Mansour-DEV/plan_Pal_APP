@@ -10,6 +10,7 @@ import type { Quadrant, TaskDetail } from '../../src/features/api/types';
 import { useApi } from '../../src/features/api/useApi';
 import { useLoad } from '../../src/features/api/useLoad';
 import { useConnection } from '../../src/features/offline/connection';
+import { localMinute, parseMinute } from '../../src/features/planner/time';
 import { parseDuration, parseTitle } from '../../src/features/tasks/form';
 import { useTheme } from '../../src/theme/useTheme';
 
@@ -45,6 +46,7 @@ function DetailBody({ detail, reload }: { detail: TaskDetail; reload: () => void
   const { task, classification } = detail;
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
+  const [deadline, setDeadline] = useState(localMinute(task.due_at));
   const [duration, setDuration] = useState(task.duration_minutes == null ? '' : String(task.duration_minutes));
   const [sending, setBusy] = useState(false);
   const { online } = useConnection();
@@ -74,8 +76,10 @@ function DetailBody({ detail, reload }: { detail: TaskDetail; reload: () => void
     if (!parsedTitle.ok) return setError(parsedTitle.message);
     const parsedDuration = parseDuration(duration);
     if (!parsedDuration.ok) return setError(parsedDuration.message);
+    const due = parseMinute(deadline);
+    if (deadline.trim() && !due) return setError('Enter a valid deadline as YYYY-MM-DD HH:mm.');
     void run((client) =>
-      client.patchTask(task.id, task.version, { title: parsedTitle.value, notes: notes.trim(), duration_minutes: parsedDuration.value }),
+      client.patchTask(task.id, task.version, { title: parsedTitle.value, notes: notes.trim(), duration_minutes: parsedDuration.value, ...(deadline !== localMinute(task.due_at) ? { due_at: due } : {}) }),
     );
   }
 
@@ -103,6 +107,7 @@ function DetailBody({ detail, reload }: { detail: TaskDetail; reload: () => void
 
       <SectionTitle>Details</SectionTitle>
       <TextField label="Title" nativeID="task-title" value={title} onChangeText={setTitle} editable={!sending} />
+      <TextField label="Deadline (optional, YYYY-MM-DD HH:mm, phone time)" nativeID="edit-deadline" value={deadline} onChangeText={setDeadline} editable={!sending} />
       <TextField label="Notes" nativeID="task-notes" value={notes} onChangeText={setNotes} editable={!sending} />
       <TextField
         label="Duration in minutes (optional)"

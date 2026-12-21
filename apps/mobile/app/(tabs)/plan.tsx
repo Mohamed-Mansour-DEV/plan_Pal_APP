@@ -2,24 +2,26 @@ import { useRef, useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { OfflineBanner, SavedNote } from '../../src/components/Offline';
-import { BodyText, Button, EmptyState, MetaText, Notice, Page, SectionTitle, Surface } from '../../src/components/ui';
+import { BodyText, Button, EmptyState, MetaText, Notice, Page, SectionTitle, Surface, TextField } from '../../src/components/ui';
 import type { Api } from '../../src/features/api/client';
 import { describeError } from '../../src/features/api/errors';
 import type { PlanProposal, ScheduleBlock } from '../../src/features/api/types';
 import { useApi } from '../../src/features/api/useApi';
 import { useLoad } from '../../src/features/api/useLoad';
 import { useConnection } from '../../src/features/offline/connection';
-import { groupByDay, newIdempotencyKey, planWindow, timeRange } from '../../src/features/planner/time';
+import { dayLabel, localMinute, parseMinute, groupByDay, newIdempotencyKey, planWindow, timeRange } from '../../src/features/planner/time';
 import { useTheme } from '../../src/theme/useTheme';
 
 interface PlanData {
+  version: number;
+  tasks: Awaited<ReturnType<Api['listTasks']>>['items'];
   blocks: ScheduleBlock[];
   titles: Record<string, string>;
 }
 
 async function loadPlan(api: Api): Promise<PlanData> {
   const [schedule, tasks] = await Promise.all([api.listSchedule(planWindow(new Date())), api.listTasks({ status: 'open', limit: 50 })]);
-  return { blocks: schedule.items, titles: Object.fromEntries(tasks.items.map((task) => [task.id, task.title])) };
+  return { tasks: tasks.items, version: schedule.schedule_version, blocks: schedule.items, titles: Object.fromEntries(tasks.items.map((task) => [task.id, task.title])) };
 }
 
 export default function PlanScreen() {
@@ -35,7 +37,57 @@ export default function PlanScreen() {
 
   const titles = state.status === 'ready' ? state.data.titles : {};
 
-  const [includeOthers, setIncludeOthers] = useState(false);
+  const [q3, setQ3] = useState(false);
+  const [q4, setQ4] = useState(false);
+  const [replan, setReplan] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const [windows, setWindows] = useState<Awaited<ReturnType<Api['freeTimes']>>>([]);
+  const data = state.status === 'ready' ? state.data : null;
+  const off = busy || !api || !online;
+  const auto = data?.blocks.filter(b => !b.locked && b.source === 'auto').map(b => b.task_id) ?? [];
+
+  async function manage(action?: (client: Api) => Promise<void>) {
+    if (!api || busy || !online) return;
+    setBusy(true);
+    setError(null);
+    setDone(null);
+    try {
+      if (action) {
+        await action(api);
+        reload();
+        setDone('Schedule updated.');
+      }
+      setWindows(await api.freeTimes(planWindow(new Date())));
+      setEditing(true);
+    } catch (failure) {
+      setError(describeError(failure));
+      reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function addTime() {
+    const a = parseMinute(start);
+    const b = parseMinute(end);
+    const range = planWindow(new Date());
+    if (!a || !b || a >= b || a < range.from || b > range.to || Date.parse(b) <= Date.now())
+      return setError('Use YYYY-MM-DD HH:mm. Choose a remaining interval in the next seven days.');
+    void manage(client => client.addTime(a, b));
+  }
+
+  function place(id: string, block?: ScheduleBlock) {
+    const task = data?.tasks.find(t => t.id === id);
+    const a = parseMinute(start);
+    if (!task?.duration_minutes || !data) return setError('Add a duration in Tasks first.');
+    if (!a || Date.parse(a) < Date.now()) return setError('Enter a future start in YYYY-MM-DD HH:mm format.');
+    const b = new Date(Date.parse(a) + task.duration_minutes * 60000).toISOString();
+    if (b > planWindow(new Date()).to || (task.due_at && Date.parse(b) > Date.parse(task.due_at)))
+      return setError('Choose an earlier time within this week and before the deadline.');
+    void manage(client => client.placeTask(task, data.version, a, b, block));
+  }
   async function createPlan(hours?: [number, number]) {
     if (!api || busy) return;
     setBusy(true);
@@ -44,8 +96,9 @@ export default function PlanScreen() {
     try {
       const window = planWindow(new Date());
       if (hours) await api.addFreeHours(window, ...hours);
-      const next = await api.proposePlan({ ...window, include_Q3: includeOthers, include_Q4: includeOthers });
+      const next = await api.proposePlan({ ...window, include_Q3: q3, include_Q4: q4, ...(replan ? { replan_task_ids: auto } : {}) });
       keyRef.current = newIdempotencyKey();
+      setEditing(false);
       setProposal(next);
       setSelected(next.placements.map((placement) => placement.id));
     } catch (failure) {
@@ -82,9 +135,36 @@ export default function PlanScreen() {
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done ? <Notice tone="info">{done}</Notice> : null}
 
-      {!proposal || proposal.placements.length === 0 ? (
-        <Button kind="secondary" label={includeOthers ? 'Use Q1 and Q2 only' : 'Include Q3 and Q4 too'}
-          disabled={busy} onPress={() => { setIncludeOthers(!includeOthers); setProposal(null); }} />
+      {!proposal ? (
+        <>
+          <MetaText>Q1 and Q2 are included. Choose any additional priorities.</MetaText>
+          <Button kind="secondary" label={q3 ? 'Exclude Q3' : 'Include Q3'} disabled={busy} onPress={() => setQ3(!q3)} />
+          <Button kind="secondary" label={q4 ? 'Exclude Q4' : 'Include Q4'} disabled={busy} onPress={() => setQ4(!q4)} />
+          {auto.length ? <Button kind="secondary" label={replan ? 'Keep existing times' : 'Replan unlocked automatic tasks'} disabled={busy} onPress={() => setReplan(!replan)} /> : null}
+          <Button kind="secondary" label={editing ? 'Close schedule editor' : 'Manage availability and schedule'} disabled={off}
+            onPress={() => editing ? setEditing(false) : void manage()} />
+          {editing && data ? (
+            <Surface>
+              <SectionTitle>Next seven days</SectionTitle>
+              <MetaText>Phone time · YYYY-MM-DD HH:mm. Set both times for availability or just the start to move a task.</MetaText>
+              <TextField label="Start" nativeID="window-start" value={start} onChangeText={setStart} />
+              <TextField label="End" nativeID="window-end" value={end} onChangeText={setEnd} />
+              <Button label="Add availability" onPress={addTime} disabled={off} />
+              {windows.map(w => <Button key={w.id} kind="secondary" label={'Remove availability: ' + localMinute(w.start_at) + ' – ' + localMinute(w.end_at)}
+                disabled={off} onPress={() => void manage(client => client.removeTime(w.id, w.version))} />)}
+              <SectionTitle>Manual scheduling</SectionTitle>
+              {data.tasks.map(task => {
+                const block = data.blocks.find(b => b.task_id === task.id);
+                if (block?.locked) return <MetaText key={task.id}>{task.title} · Locked</MetaText>;
+                return <Surface key={task.id}>
+                  <BodyText>{task.title + (block ? ' · ' + localMinute(block.start_at) : '')}</BodyText>
+                  <Button kind="secondary" label={block ? 'Move to start' : 'Schedule at start'} disabled={off} onPress={() => place(task.id, block)} />
+                  {block ? <Button kind="secondary" label="Unschedule" disabled={off} onPress={() => void manage(client => client.unschedule(block, data.version))} /> : null}
+                </Surface>;
+              })}
+            </Surface>
+          ) : null}
+        </>
       ) : null}
       {proposal?.unplaced.some(item => item.reason === 'no_availability') ? (
         <Surface>
@@ -180,7 +260,7 @@ function ProposalReview({
             style={{ minHeight: theme.touchTarget, justifyContent: 'center' }}
           >
             <BodyText>{`${checked ? 'Keep' : 'Skip'}: ${title}`}</BodyText>
-            <MetaText>{timeRange(placement.start_at, placement.end_at)}</MetaText>
+            <MetaText>{dayLabel(placement.start_at) + ' · ' + timeRange(placement.start_at, placement.end_at)}</MetaText>
             {placement.explanation ? <MetaText>{placement.explanation}</MetaText> : null}
           </Pressable>
         );

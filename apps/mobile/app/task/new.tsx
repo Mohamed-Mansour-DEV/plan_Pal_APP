@@ -8,7 +8,7 @@ import { useApi } from '../../src/features/api/useApi';
 import { useConnection } from '../../src/features/offline/connection';
 import { hasText, needsReview, submitDraft, type TaskDraft } from '../../src/features/offline/draft';
 import { useTaskDraft } from '../../src/features/offline/useTaskDraft';
-import { newIdempotencyKey } from '../../src/features/planner/time';
+import { newIdempotencyKey, parseMinute } from '../../src/features/planner/time';
 import { parseDuration, parseTitle } from '../../src/features/tasks/form';
 
 /**
@@ -34,6 +34,8 @@ export default function NewTaskScreen() {
     if (!title.ok) return setError(title.message);
     const duration = parseDuration(current.duration);
     if (!duration.ok) return setError(duration.message);
+    const due = parseMinute(current.deadline ?? '');
+    if (current.deadline?.trim() && !due) return setError('Enter the deadline as YYYY-MM-DD HH:mm in phone time.');
     setBusy(true);
     setError(null);
     const result = await submitDraft(
@@ -41,6 +43,7 @@ export default function NewTaskScreen() {
       current,
       {
         title: title.value,
+        ...(due ? { due_at: due } : {}),
         ...(current.notes.trim() ? { notes: current.notes.trim() } : {}),
         ...(duration.value !== null ? { duration_minutes: duration.value } : {}),
       },
@@ -74,6 +77,7 @@ export default function NewTaskScreen() {
       <Page testID="screen-new-task">
         <OfflineBanner>{stored ? 'You can write the task now. It stays on this device as a draft. Add it when you are connected.' : 'Add the task when you are connected.'}</OfflineBanner>
         <TextField label="Title" nativeID="new-task-title" value={draft?.title ?? ''} onChangeText={(title) => change({ title })} returnKeyType="next" editable={editable} />
+        <TextField label="Deadline (optional, YYYY-MM-DD HH:mm, phone time)" nativeID="new-deadline" value={draft?.deadline ?? ''} onChangeText={(deadline) => change({ deadline })} editable={editable} />
         <TextField label="Notes" nativeID="new-task-notes" value={draft?.notes ?? ''} onChangeText={(notes) => change({ notes })} editable={editable} />
         <TextField
           label="Duration in minutes (optional)"
